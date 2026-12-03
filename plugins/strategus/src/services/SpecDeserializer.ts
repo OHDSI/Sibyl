@@ -134,6 +134,24 @@ export function parseTciRestriction(operators: Array<Record<string, unknown>>): 
   return restriction;
 }
 
+/**
+ * Import JSON into the open study: replace its design/module content with the
+ * spec, but keep the study's own name, description and dates. deserializeSpec
+ * resets the whole store (correct when opening a stored study), so the
+ * metadata is captured first and put back afterwards.
+ */
+export function importSpec(
+  spec: AnalysisSpecification,
+  store: StrategusStore & { studyName: string; description: string }
+): void {
+  const { studyName, description, studyStartDate, studyEndDate } = store;
+  deserializeSpec(spec, store);
+  store.studyName = studyName;
+  store.description = description;
+  store.studyStartDate = studyStartDate;
+  store.studyEndDate = studyEndDate;
+}
+
 export function deserializeSpec(spec: AnalysisSpecification, store: StrategusStore): void {
   // Step 1: Reset store to defaults
   store.resetToDefaults();

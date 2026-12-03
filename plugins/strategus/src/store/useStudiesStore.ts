@@ -177,7 +177,8 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
    */
   async function saveCurrent(): Promise<string> {
     const strategus = useStrategusStore() as unknown as StrategusLike;
-    const name = (strategus.studyName || '').trim() || 'Untitled study';
+    const name = (strategus.studyName || '').trim();
+    if (!name) throw new Error('Study name is required');
     const description = strategus.description || '';
     const spec = serializeSpec(strategus as unknown as Parameters<typeof serializeSpec>[0]);
 
