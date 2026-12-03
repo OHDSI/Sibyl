@@ -82,6 +82,20 @@ export type PluginMode = 'list' | 'editor';
 export const useStudiesStore = defineStore('strategus-studies', () => {
   const mode = ref<PluginMode>('list');
   const currentRowId = ref<string | null>(null);
+  let savedFingerprint: string | null = null;
+
+  function buildPayload(): { name: string; description: string; spec: AnalysisSpecification } {
+    const strategus = useStrategusStore() as unknown as StrategusLike;
+    const name = (strategus.studyName || '').trim() || 'Untitled study';
+    const description = strategus.description || '';
+    const spec = serializeSpec(strategus as unknown as Parameters<typeof serializeSpec>[0]);
+    return { name, description, spec };
+  }
+
+  // serializeSpec is deterministic, so equal editor content gives an equal string.
+  function fingerprint(payload: ReturnType<typeof buildPayload>): string {
+    return JSON.stringify(payload);
+  }
 
   let migrated = false;
 
@@ -156,16 +170,19 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     if (typeof def.description === 'string') strategus.description = def.description;
 
     currentRowId.value = rowId;
+    savedFingerprint = fingerprint(buildPayload());
     mode.value = 'editor';
   }
 
   function openNew(): void {
     currentRowId.value = null;
+    savedFingerprint = null;
     mode.value = 'editor';
   }
 
   function closeEditor(): void {
     currentRowId.value = null;
+    savedFingerprint = null;
     mode.value = 'list';
   }
 
@@ -176,10 +193,8 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
    * definition instead of creating a duplicate.
    */
   async function saveCurrent(): Promise<string> {
-    const strategus = useStrategusStore() as unknown as StrategusLike;
-    const name = (strategus.studyName || '').trim() || 'Untitled study';
-    const description = strategus.description || '';
-    const spec = serializeSpec(strategus as unknown as Parameters<typeof serializeSpec>[0]);
+    const payload = buildPayload();
+    const { name, description, spec } = payload;
 
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
     if (!currentRowId.value) {
@@ -193,7 +208,22 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
         patch: { name, description, spec, updatedAt: new Date().toISOString() },
       });
     }
+    // Only after the mutation succeeds: a failed save stays dirty.
+    savedFingerprint = fingerprint(payload);
     return currentRowId.value;
+  }
+
+  /**
+   * Save unless the open study is persisted and unchanged since it was opened
+   * or last saved. Skipping keeps its updatedAt (and list position) intact.
+   * Returns whether a save happened.
+   */
+  async function saveIfChanged(): Promise<boolean> {
+    if (currentRowId.value && savedFingerprint !== null && fingerprint(buildPayload()) === savedFingerprint) {
+      return false;
+    }
+    await saveCurrent();
+    return true;
   }
 
   /** Soft-delete the open study on the server (patch `deletedAt`), then return to the list. */
@@ -216,6 +246,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     openNew,
     closeEditor,
     saveCurrent,
+    saveIfChanged,
     deleteCurrent,
   };
 });
