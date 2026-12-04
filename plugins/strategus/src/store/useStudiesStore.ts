@@ -86,7 +86,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
 
   function buildPayload(): { name: string; description: string; spec: AnalysisSpecification } {
     const strategus = useStrategusStore() as unknown as StrategusLike;
-    const name = (strategus.studyName || '').trim() || 'Untitled study';
+    const name = (strategus.studyName || '').trim();
     const description = strategus.description || '';
     const spec = serializeSpec(strategus as unknown as Parameters<typeof serializeSpec>[0]);
     return { name, description, spec };
@@ -195,6 +195,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   async function saveCurrent(): Promise<string> {
     const payload = buildPayload();
     const { name, description, spec } = payload;
+    if (!name) throw new Error('Study name is required');
 
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
     if (!currentRowId.value) {

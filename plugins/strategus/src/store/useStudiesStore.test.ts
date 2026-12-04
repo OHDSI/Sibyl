@@ -15,7 +15,7 @@ vi.mock('../api/graphqlClient', () => ({
 
 import { useStudiesStore } from './useStudiesStore';
 import { useStrategusStore } from './useStrategusStore';
-import { deserializeSpec, parseTciRestriction } from '../services/SpecDeserializer';
+import { deserializeSpec, importSpec, parseTciRestriction } from '../services/SpecDeserializer';
 import type { serializeSpec as SerializeSpecFn } from '../services/SpecSerializer';
 
 describe('useStudiesStore (GraphQL-backed)', () => {
@@ -226,6 +226,51 @@ describe('saveIfChanged (skip unchanged saved study)', () => {
     expect(await s.saveIfChanged()).toBe(true);
     expect(request.mock.calls[0][0]).toContain('createNotebookAnalysisDefinition');
     expect(s.currentRowId).toBe('R9');
+  });
+});
+
+describe('import keeps study metadata; save requires a name', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    request.mockReset();
+  });
+
+  it('importSpec keeps name, description and dates but takes the imported design', async () => {
+    const { serializeSpec } = await vi.importActual<{ serializeSpec: typeof SerializeSpecFn }>(
+      '../services/SpecSerializer'
+    );
+    // The file being imported carries different metadata and its own dates.
+    const src = useStrategusStore(createPinia());
+    src.studyName = 'Imported name';
+    src.description = 'imported desc';
+    src.studyStartDate = '2001-01-01';
+    src.studyEndDate = '2002-12-31';
+    src.cohorts = [
+      { cohortId: 7, cohortName: 'Imported T', role: 'Target', subjectCount: 5, cohortDefinition: '{"x":1}' },
+    ] as never;
+    const spec = serializeSpec(src as unknown as Parameters<typeof serializeSpec>[0]);
+
+    const open = useStrategusStore();
+    open.studyName = 'My study';
+    open.description = 'mine';
+    open.studyStartDate = '2015-01-01';
+    open.studyEndDate = '2020-12-31';
+
+    importSpec(spec, open as unknown as Parameters<typeof importSpec>[1]);
+
+    expect(open.studyName).toBe('My study');
+    expect(open.description).toBe('mine');
+    expect(open.studyStartDate).toBe('2015-01-01');
+    expect(open.studyEndDate).toBe('2020-12-31');
+    expect(open.cohorts.map((c) => c.cohortId)).toEqual([7]);
+  });
+
+  it('saveCurrent rejects a blank name without calling the server', async () => {
+    const s = useStudiesStore();
+    s.currentRowId = 'R1';
+    useStrategusStore().studyName = '   ';
+    await expect(s.saveCurrent()).rejects.toThrow('Study name is required');
+    expect(request).not.toHaveBeenCalled();
   });
 });
 
