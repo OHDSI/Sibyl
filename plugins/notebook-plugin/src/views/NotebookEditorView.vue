@@ -106,7 +106,7 @@
 //
 // Entry point is unchanged — the Studies overview deep-links here with
 // ?open=<rowId> or ?new=1 and NotebookApp.vue passes that through as `id`.
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import {
   Notebook,
   PyodideKernel,
@@ -130,7 +130,11 @@ import { getWebApiToken } from '../api/authToken'
 import type { NotebookDocument, NotebookTemplateDto } from '../api/types'
 
 const props = defineProps<{ id: string | null }>()
-const emit = defineEmits<{ (e: 'back'): void; (e: 'saved', id: string): void }>()
+const emit = defineEmits<{
+  (e: 'back'): void
+  (e: 'saved', id: string): void
+  (e: 'active-change', id: string | null): void
+}>()
 
 const store = useNotebooksStore()
 
@@ -176,6 +180,10 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const createDialogRef = ref<{ templates: NotebookTemplateDto[] } | null>(null)
 
 const activeId = ref<string | null>(props.id)
+// Every way the notebook on screen can change (picker, New, import, delete)
+// ends in an assignment to activeId, so one watcher tells the parent about all
+// of them. It does not fire for the notebook the view was mounted with.
+watch(activeId, (id) => emit('active-change', id))
 const activeNotebook = ref<NotebookDocument | null>(null)
 const initialData = ref<NotebookData>(createEmptyNotebook())
 const current = ref<NotebookData>(initialData.value)
