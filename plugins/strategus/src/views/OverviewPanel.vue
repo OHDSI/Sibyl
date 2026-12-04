@@ -146,7 +146,7 @@ import { ref, computed } from 'vue';
 import { AtlasAlert, AtlasButton, AtlasRow, AtlasCol, AtlasChip, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useValidation } from '../store/validation';
-import { deserializeSpec } from '../services/SpecDeserializer';
+import { importSpec } from '../services/SpecDeserializer';
 import { getPreset } from '../services/StudyTypePresets';
 import type { AnalysisSpecification } from '../models/AnalysisSpec';
 import type { SidebarItem } from '../models/Validation';
@@ -314,7 +314,7 @@ function handleFileImport(event: Event) {
     try {
       const text = e.target?.result as string;
       const json = JSON.parse(text) as AnalysisSpecification;
-      deserializeSpec(json, store);
+      importSpec(json, store);
     } catch {
       importErrorMessage.value = 'Failed to import: invalid JSON or unrecognized format.';
       importError.value = true;

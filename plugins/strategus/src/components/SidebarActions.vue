@@ -1,7 +1,7 @@
 <template>
   <div class="sidebar-actions">
     <div class="sidebar-actions__row">
-      <AtlasButton size="sm" :loading="saving" @click="onSave">Save</AtlasButton>
+      <AtlasButton size="sm" :loading="saving" :disabled="!store.studyName.trim()" @click="onSave">Save</AtlasButton>
       <AtlasButton size="sm" variant="ghost" :disabled="!validation.canExport.value" @click="runOpen = true">Run</AtlasButton>
       <AtlasButton v-if="canSubmitToNetwork" size="sm" variant="ghost" @click="submitOpen = true">Submit</AtlasButton>
     </div>
