@@ -25,7 +25,7 @@ const LIST_DEFINITIONS = `query {
 
 const GET_DEFINITION = `query($id: UUID!) {
   allNotebookAnalysisDefinitions(condition: { rowId: $id }) {
-    nodes { rowId name description spec }
+    nodes { rowId name description spec deletedAt }
   }
 }`;
 
@@ -49,6 +49,7 @@ interface ServerDefinition {
   name: string;
   description: string;
   spec: AnalysisSpecification;
+  deletedAt: string | null;
 }
 
 interface ServerSummaryNode {
@@ -98,6 +99,9 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   }
 
   let migrated = false;
+  // Bumped by every openStudy/openNew/closeEditor. A request that finds it
+  // changed after an await has been superseded and must not touch any state.
+  let loadSeq = 0;
 
   // One-time best-effort migration of studies persisted under the old
   // localStorage scheme to server-backed analysis_definition rows. Any record
@@ -154,33 +158,59 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   /**
    * Fetch a server-stored analysis definition by its rowId (uuid) over GraphQL
    * and hydrate the strategus editor with it, then switch into editor mode.
+   * Resolves true when applied, false when a newer open/new/close superseded it
+   * (nothing changed). Rejects for a missing or soft-deleted row, a fetch error
+   * or a deserialise error, leaving the editor as it was.
    */
-  async function openStudy(rowId: string): Promise<void> {
+  async function openStudy(rowId: string): Promise<boolean> {
+    const seq = ++loadSeq;
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
-    const data = await gql.request<{ allNotebookAnalysisDefinitions: { nodes: ServerDefinition[] } }>(
-      GET_DEFINITION,
-      { id: rowId }
-    );
+    let data: { allNotebookAnalysisDefinitions: { nodes: ServerDefinition[] } };
+    try {
+      data = await gql.request<typeof data>(GET_DEFINITION, { id: rowId });
+    } catch (e) {
+      if (seq !== loadSeq) return false;
+      throw e;
+    }
+    if (seq !== loadSeq) return false;
     const def = data.allNotebookAnalysisDefinitions.nodes[0];
-    if (!def) return;
+    if (!def || def.deletedAt != null)
+      throw new Error(`Study ${rowId} not found`);
 
     const strategus = useStrategusStore();
-    deserializeSpec(def.spec, strategus as unknown as Parameters<typeof deserializeSpec>[1]);
-    if (typeof def.name === 'string' && def.name) strategus.studyName = def.name;
-    if (typeof def.description === 'string') strategus.description = def.description;
+    // deserializeSpec resets the editor first, so undo that if it throws midway.
+    const before = strategus.snapshot();
+    const panel = strategus.activePanel;
+    try {
+      deserializeSpec(
+        def.spec,
+        strategus as unknown as Parameters<typeof deserializeSpec>[1],
+      );
+      if (typeof def.name === 'string' && def.name)
+        strategus.studyName = def.name;
+      if (typeof def.description === 'string')
+        strategus.description = def.description;
+    } catch (e) {
+      strategus.restore(before);
+      strategus.activePanel = panel;
+      throw e;
+    }
 
     currentRowId.value = rowId;
     savedFingerprint = fingerprint(buildPayload());
     mode.value = 'editor';
+    return true;
   }
 
   function openNew(): void {
+    loadSeq++;
     currentRowId.value = null;
     savedFingerprint = null;
     mode.value = 'editor';
   }
 
   function closeEditor(): void {
+    loadSeq++;
     currentRowId.value = null;
     savedFingerprint = null;
     mode.value = 'list';
@@ -198,20 +228,29 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     if (!name) throw new Error('Study name is required');
 
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
+    const seq = loadSeq;
     if (!currentRowId.value) {
       const data = await gql.request<{
         createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: string } };
       }>(CREATE_DEFINITION, { name, description, spec });
-      currentRowId.value = data.createNotebookAnalysisDefinition.notebookAnalysisDefinition.rowId;
-    } else {
-      await gql.request(UPDATE_DEFINITION, {
-        id: currentRowId.value,
-        patch: { name, description, spec, updatedAt: new Date().toISOString() },
-      });
+      const id = data.createNotebookAnalysisDefinition.notebookAnalysisDefinition.rowId;
+      // If another study was opened meanwhile, keep the created row on the server
+      // but do not adopt it, or the next save would write that study into it.
+      if (seq === loadSeq) {
+        currentRowId.value = id;
+        savedFingerprint = fingerprint(payload);
+      }
+      return id;
     }
-    // Only after the mutation succeeds: a failed save stays dirty.
-    savedFingerprint = fingerprint(payload);
-    return currentRowId.value;
+    const id = currentRowId.value;
+    await gql.request(UPDATE_DEFINITION, {
+      id,
+      patch: { name, description, spec, updatedAt: new Date().toISOString() },
+    });
+    // Only after the mutation succeeds (a failed save stays dirty), and only if
+    // no other study was opened meanwhile, or this payload would mark it clean.
+    if (seq === loadSeq) savedFingerprint = fingerprint(payload);
+    return id;
   }
 
   /**
