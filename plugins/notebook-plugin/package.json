@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:r": "Rscript tests/r/rD2EResults.test.R && Rscript tests/r/results-examples.test.R",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "@tailwindcss/vite": "^4.1.18",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.6",
+    "fake-indexeddb": "^6.2.8",
     "happy-dom": "^15.11.2",
     "single-spa-vue": "^3.0.0",
     "tailwindcss": "^4.1.18",

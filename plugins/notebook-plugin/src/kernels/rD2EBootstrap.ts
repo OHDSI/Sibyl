@@ -14,6 +14,42 @@ declare const __RD2E_SOURCE__: string
 const rD2ESource: string =
   typeof __RD2E_SOURCE__ !== 'undefined' ? __RD2E_SOURCE__ : ''
 
+// Result-exploration functions (src/kernels/rD2EResults.R), sourced right after
+// rD2E.R, and the OHDSI result-table schema CSVs that file needs, as an object
+// { "<csv base name>": "<csv text>" } built from src/kernels/schemas/*.csv. Both
+// come from Vite `define` (see vite.config.ts).
+declare const __RD2E_RESULTS_SOURCE__: string
+declare const __RD2E_RESULTS_SCHEMAS__: Record<string, string>
+
+const rD2EResultsSource: string =
+  typeof __RD2E_RESULTS_SOURCE__ !== 'undefined' ? __RD2E_RESULTS_SOURCE__ : ''
+
+const rD2EResultsSchemas: Record<string, string> =
+  typeof __RD2E_RESULTS_SCHEMAS__ !== 'undefined' ? __RD2E_RESULTS_SCHEMAS__ : {}
+
+/**
+ * R expression for a string literal with arbitrary content, with no escaping
+ * to get wrong: an R 4.0+ raw string r"-(...)-". The number of dashes is
+ * grown until the closing sequence `)---"` cannot occur inside the text.
+ */
+function rRawString(text: string): string {
+  let dashes = '---'
+  while (text.includes(`)${dashes}"`)) dashes += '-'
+  return `r"${dashes}(${text})${dashes}"`
+}
+
+/**
+ * R code defining the global named character vector `.rD2E_schema_text`
+ * (names = schema file base names, values = CSV text). rD2EResults.R reads it
+ * to type columns; it must be defined before that file is sourced.
+ */
+export function buildSchemaTextR(schemas: Record<string, string>): string {
+  const names = Object.keys(schemas).sort()
+  if (names.length === 0) return '.rD2E_schema_text <- character(0)'
+  const entries = names.map((n) => `  ${JSON.stringify(n)} = ${rRawString(schemas[n])}`)
+  return `.rD2E_schema_text <- c(\n${entries.join(',\n')}\n)`
+}
+
 // Functions defined by rD2E.R that get attached to the search path under the
 // "rD2E" name (kept in sync with the top-level defs in src/kernels/rD2E.R).
 const RD2E_FUNCTIONS = [
@@ -21,6 +57,13 @@ const RD2E_FUNCTIONS = [
   'create_cohort_definition',
   'run_strategus_flow',
   'create_options',
+  'list_results',
+  'load_result',
+  'list_result_tables',
+  'describe_result_table',
+  'get_result_table',
+  'query_result',
+  'result_connection',
   '.rD2E_to_json',
   '.rD2E_from_json',
   '.rD2E_js_escape',
@@ -31,12 +74,24 @@ const RD2E_FUNCTIONS = [
 ]
 
 /**
+ * R packages rD2EResults.R calls through `pkg::` without attaching them. Nothing else in the
+ * WebR session installs them, so RD2EReadyWebRKernel.connect() installs any that are missing
+ * (explicitly, with webr::install), before this bootstrap runs. rD2EBootstrap.spec.ts checks
+ * that the list matches the R source.
+ */
+export const RESULTS_R_PACKAGES = ['tibble', 'DBI', 'duckdb'] as const
+
+/**
  * Build the R code that loads rD2E into a freshly-connected WebR session.
  *
  * NOTE: the WebR kernel's execute() pre-scans code for `library(...)` /
- * `require(...)` calls and tries to install them. This bootstrap deliberately
- * contains no such literal calls (it only ever references "library"/"require"
- * as quoted binding names) so it does not trigger spurious installs.
+ * `require(...)` calls and tries to install them. The only literal call in this
+ * bootstrap is the intended one: jsonlite (attached). Everything else only
+ * references "library"/"require" as quoted binding names, so it does not trigger
+ * spurious installs (rD2E itself is not installable). tibble, DBI and duckdb,
+ * which rD2EResults.R uses without attaching, are NOT installed by the scanner:
+ * RD2EReadyWebRKernel.connect() installs `RESULTS_R_PACKAGES` explicitly before
+ * this code runs.
  */
 export function buildRD2EBootstrapCode(): string {
   const fnVector = RD2E_FUNCTIONS.map((f) => `"${f}"`).join(', ')
@@ -48,8 +103,18 @@ export function buildRD2EBootstrapCode(): string {
 #    pre-install scanner installs it from the (mirrored) repo OUTSIDE captureR.
 library(jsonlite)
 
+# 0b) tibble, DBI and duckdb (used by rD2EResults.R as tibble::, DBI::, duckdb::) are not
+#     installed here: RD2EReadyWebRKernel.connect() installs them explicitly before this
+#     code runs, so nothing depends on the kernel's library() scanner for them.
+
 # 1) Define the rD2E functions in the global environment.
 ${rD2ESource}
+
+# 1b) Result exploration: the embedded OHDSI result-table schemas (read by the
+#     loader), then the helpers themselves.
+${buildSchemaTextR(rD2EResultsSchemas)}
+
+${rD2EResultsSource}
 
 # 2) Attach them to the search path under the name "rD2E".
 local({

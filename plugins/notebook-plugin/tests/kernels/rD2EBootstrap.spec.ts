@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { RD2EReadyWebRKernel } from '../../src/kernels/rD2EReadyWebRKernel'
 import { buildRD2EBootstrapCode } from '../../src/kernels/rD2EBootstrap'
 import type { KernelOutput } from '@trex/notebook'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 async function collect(iter: AsyncIterable<KernelOutput>): Promise<KernelOutput[]> {
   const out: KernelOutput[] = []
@@ -276,4 +278,194 @@ describe('WebR kernel — message() and warning() output (real WebR)', () => {
     const outputs = await collect(kernel.execute(`cat("z-out\\n")`, 'r'))
     expect(stdout(outputs)).toContain('z-out')
   }, 60000)
+})
+
+// The result-exploration helpers call tibble::, DBI:: and duckdb:: without
+// attaching them. RD2EReadyWebRKernel.connect() installs them explicitly (see
+// installResultsPackages); a fresh kernel used to fail list_results() with
+// "there is no package called 'tibble'".
+describe('rD2E bootstrap — results exploration dependencies (real WebR)', () => {
+  let kernel: RD2EReadyWebRKernel
+
+  beforeAll(async () => {
+    kernel = new RD2EReadyWebRKernel()
+    await kernel.connect({ type: 'webr' } as any)
+  }, 120000)
+
+  afterAll(async () => {
+    await kernel?.disconnect().catch(() => {})
+  })
+
+  async function run(code: string): Promise<{ outputs: KernelOutput[]; out: string }> {
+    const outputs = await collect(kernel.execute(code, 'r'))
+    return { outputs, out: stdout(outputs) }
+  }
+
+  it('library(rD2E); tibble::tibble(a = 1) works in a fresh kernel', async () => {
+    const { outputs, out } = await run(`library(rD2E); cat(tibble::tibble(a = 1)$a)`)
+    expect(errorsAndStderr(outputs)).toEqual([])
+    expect(out).toBe('1')
+  }, 60000)
+
+  it('tibble, DBI and duckdb are installed but not attached to the search path', async () => {
+    const { outputs, out } = await run(
+      `cat(vapply(c("tibble", "DBI", "duckdb"), requireNamespace, logical(1), quietly = TRUE), ` +
+        `any(c("package:tibble", "package:DBI", "package:duckdb") %in% search()))`
+    )
+    expect(errorsAndStderr(outputs)).toEqual([])
+    expect(out).toBe('TRUE TRUE TRUE FALSE')
+  }, 60000)
+
+  it('list_results() returns a tibble (no results service, no stored results)', async () => {
+    const { outputs, out } = await run(
+      `r <- suppressWarnings(list_results()); cat(inherits(r, "tbl_df"), nrow(r))`
+    )
+    expect(errorsAndStderr(outputs)).toEqual([])
+    expect(out).toBe('TRUE 0')
+  }, 60000)
+
+  const examplePath = resolve(
+    __dirname,
+    '../../../results-viewer/examples/ohdsi-report-example-results.zip'
+  )
+
+  it.skipIf(!existsSync(examplePath))(
+    'load_result() loads the example ZIP into DuckDB and leaves no temp files behind',
+    async () => {
+      const webR = (kernel as any).webR
+      await webR.FS.mkdir('/tmp/d2e-results-test')
+      await webR.FS.writeFile('/tmp/d2e-results-test/res-zip', new Uint8Array(readFileSync(examplePath)))
+      await webR.FS.writeFile(
+        '/tmp/d2e-results-test/index.json',
+        new TextEncoder().encode(
+          JSON.stringify([{ id: 'res-zip', name: 'example.zip', size: 1, addedAt: 1767225600000 }])
+        )
+      )
+      const { outputs, out } = await run(`
+options(rD2E.results_dir = "/tmp/d2e-results-test", rD2E.results_index = "/tmp/d2e-results-test/index.json")
+r <- suppressWarnings(load_result(id = "res-zip"))
+t <- list_result_tables()
+cat("|", r$tables, sum(t$rows), .rD2E_results$backend, length(list.files(tempdir(), pattern = "^d2e-")))
+`)
+      expect(errorsAndStderr(outputs)).toEqual([])
+      expect(out).toContain('Loaded "example.zip": 167 tables (0 skipped)')
+      // 167 tables, 111,798 rows in total (research R4), DuckDB, no d2e-* temp entries left.
+      expect(out).toContain('| 167 111798 duckdb 0')
+    },
+    120000
+  )
+
+  it.skipIf(!existsSync(examplePath))(
+    'describe/get/query/connection work in WebR: plain numbers, read-only, no file access',
+    async () => {
+      const webR = (kernel as any).webR
+      await webR.FS.mkdir('/tmp/d2e-results-test2').catch(() => {})
+      await webR.FS.writeFile('/tmp/d2e-results-test2/res-zip', new Uint8Array(readFileSync(examplePath)))
+      await webR.FS.writeFile(
+        '/tmp/d2e-results-test2/index.json',
+        new TextEncoder().encode(
+          JSON.stringify([{ id: 'res-zip', name: 'example.zip', size: 1, addedAt: 1767225600000 }])
+        )
+      )
+      const { outputs, out } = await run(`
+options(rD2E.results_dir = "/tmp/d2e-results-test2", rD2E.results_index = "/tmp/d2e-results-test2/index.json")
+invisible(suppressWarnings(load_result(id = "res-zip")))
+g <- get_result_table("cd_incidence_rate", columns = c("cohort_id", "incidence_rate"),
+                      filter = "cohort_id = 1 AND gender = 'Female'", limit = 3)
+q <- query_result("SELECT COUNT(*) AS n, SUM(cohort_entries) AS s FROM cg_cohort_count")
+ro <- tryCatch({ query_result("DROP TABLE cg_cohort_count"); "ran" }, error = function(e) "refused")
+cp <- tryCatch({ DBI::dbExecute(result_connection(), "COPY cg_cohort_count TO '/tmp/d2e-x.csv'"); "ran" },
+               error = function(e) "refused")
+d <- capture.output(describe_result_table("ci_incidence_summary"))
+cat("|", class(g)[1], nrow(g), ncol(g), typeof(q$n), typeof(q$s), inherits(q$n, "integer64"), ro, cp,
+    file.exists("/tmp/d2e-x.csv"), nrow(get_result_table("cg_cohort_count")),
+    max(nchar(d)) <= 120, any(grepl("more variable", d)), DBI::dbIsValid(result_connection()))
+`)
+      expect(errorsAndStderr(outputs)).toEqual([])
+      expect(out).toContain('| tbl_df 3 2 double double FALSE refused refused FALSE 17 TRUE TRUE TRUE')
+    },
+    120000
+  )
+})
+
+// Pure string checks on the generated bootstrap (no WebR): results-exploration
+// registration. The R source itself is owned by src/kernels/rD2EResults.R.
+describe('rD2E bootstrap — results exploration registration', () => {
+  const code = buildRD2EBootstrapCode()
+  const resultsPath = resolve(__dirname, '../../src/kernels/rD2EResults.R')
+
+  it('inlines the rD2EResults.R source', () => {
+    expect(existsSync(resultsPath)).toBe(true)
+    const source = readFileSync(resultsPath, 'utf-8')
+    expect(source.length).toBeGreaterThan(100)
+    // Injected verbatim by the __RD2E_RESULTS_SOURCE__ define.
+    expect(code).toContain(source)
+  })
+
+  it('sources rD2EResults.R after rD2E.R', () => {
+    const rd2e = readFileSync(resolve(__dirname, '../../src/kernels/rD2E.R'), 'utf-8')
+    const results = readFileSync(resultsPath, 'utf-8')
+    const iBase = code.indexOf(rd2e)
+    const iResults = code.indexOf(results)
+    expect(iBase).toBeGreaterThanOrEqual(0)
+    expect(iResults).toBeGreaterThan(iBase)
+  })
+
+  const RESULT_FUNCTIONS = [
+    'list_results',
+    'load_result',
+    'list_result_tables',
+    'describe_result_table',
+    'get_result_table',
+    'query_result',
+    'result_connection',
+  ]
+
+  it.each(RESULT_FUNCTIONS)('registers %s on the rD2E search-path entry', (fn) => {
+    // It must be inside the c(...) vector of the attach step, i.e. before attach().
+    const fns = code.match(/fns <- c\(([^)]*)\)/)
+    expect(fns).not.toBeNull()
+    expect(fns![1]).toContain(`"${fn}"`)
+    expect(code.indexOf(`"${fn}"`)).toBeLessThan(code.indexOf('attach(e, name = "rD2E")'))
+  })
+
+  it.each(RESULT_FUNCTIONS)('defines %s at top level of rD2EResults.R', (fn) => {
+    const source = readFileSync(resultsPath, 'utf-8')
+    expect(source).toMatch(new RegExp(`^${fn} <- function\\(`, 'm'))
+  })
+
+  it('registers each result function exactly once', () => {
+    const fns = code.match(/fns <- c\(([^)]*)\)/)![1]
+    for (const fn of RESULT_FUNCTIONS) {
+      expect(fns.split(`"${fn}"`).length - 1).toBe(1)
+    }
+  })
+
+  it('does not attach the internal helpers (only the contract functions)', () => {
+    const fns = code.match(/fns <- c\(([^)]*)\)/)![1]
+    // Internal .rD2E_* helpers of rD2EResults.R stay in the global environment, not on the
+    // search-path entry (the existing .rD2E_* names registered from rD2E.R are unchanged).
+    expect(fns).not.toMatch(/"\.rD2E_(check_|run_read|as_tibble|lock_)/)
+  })
+
+  it('defines .rD2E_schema_text before rD2EResults.R is sourced', () => {
+    const results = readFileSync(resultsPath, 'utf-8')
+    const iSchema = code.indexOf('.rD2E_schema_text <-')
+    expect(iSchema).toBeGreaterThanOrEqual(0)
+    expect(iSchema).toBeLessThan(code.indexOf(results))
+  })
+
+  it('embeds every schema CSV verbatim, keyed by base name', () => {
+    const dir = resolve(__dirname, '../../src/kernels/schemas')
+    const csvs = readdirSync(dir).filter((f: string) => f.endsWith('.csv'))
+    expect(csvs.length).toBeGreaterThan(0)
+    for (const f of csvs) {
+      expect(code).toContain(`"${f.replace(/\.csv$/, '')}" = `)
+      expect(code).toContain(readFileSync(resolve(dir, f), 'utf-8'))
+    }
+  })
+
+  it('still contains no literal library(rD2E)/require(rD2E) call', () => {
+    expect(code).not.toMatch(/\b(library|require)\s*\(\s*rD2E\s*\)/)
+  })
 })

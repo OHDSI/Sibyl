@@ -2,8 +2,11 @@
  * Unit tests for WebRKernel
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { WebRKernel } from '@/kernels/webr/WebRKernel'
+
+// Images that the mocked captureR() returns (webR returns ImageBitmap objects, not strings).
+const captured = vi.hoisted(() => ({ images: [] as unknown[] }))
 
 // Mock the webr module
 vi.mock('webr', () => {
@@ -12,7 +15,7 @@ vi.mock('webr', () => {
     async captureR() {
       return {
         output: [{ type: 'stdout', data: 'Hello from R' }],
-        images: [],
+        images: captured.images,
         result: null,
       }
     }
@@ -128,6 +131,61 @@ describe('WebRKernel', () => {
 
       expect(outputs.length).toBeGreaterThan(0)
       expect(outputs[0]).toHaveProperty('type', 'stream')
+    })
+
+    describe('plot images', () => {
+      const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+
+      afterEach(() => {
+        captured.images = []
+        vi.unstubAllGlobals()
+      })
+
+      async function displayData(): Promise<Array<{ data: Record<string, string> }>> {
+        const out: Array<{ type: string; data: Record<string, string> }> = []
+        for await (const o of kernel.execute('plot(1)', 'r')) {
+          out.push(o as never)
+        }
+        return out.filter((o) => o.type === 'display_data')
+      }
+
+      it('encodes each ImageBitmap as base64 PNG, in order (not "[object ImageBitmap]")', async () => {
+        const drawn: unknown[] = []
+        vi.stubGlobal(
+          'OffscreenCanvas',
+          class {
+            constructor(public width: number, public height: number) {}
+            getContext() {
+              return { drawImage: (bmp: unknown) => drawn.push(bmp) }
+            }
+            async convertToBlob() {
+              // Distinguish the two images by their size.
+              const bytes = new Uint8Array([...PNG_BYTES, this.width])
+              return { arrayBuffer: async () => bytes.buffer }
+            }
+          }
+        )
+        captured.images = [
+          { width: 10, height: 10 },
+          { width: 20, height: 20 },
+        ]
+
+        const out = await displayData()
+
+        expect(out).toHaveLength(2)
+        for (const o of out) expect(o.data['image/png']).not.toContain('object')
+        const decoded = out.map((o) => Buffer.from(o.data['image/png'], 'base64'))
+        expect(decoded[0].subarray(0, 8)).toEqual(Buffer.from(PNG_BYTES.subarray(0, 8)))
+        expect(decoded[0].at(-1)).toBe(10)
+        expect(decoded[1].at(-1)).toBe(20)
+        expect(drawn).toHaveLength(2)
+      })
+
+      it('passes an already-encoded string through unchanged', async () => {
+        captured.images = ['QUJD']
+        const out = await displayData()
+        expect(out.map((o) => o.data['image/png'])).toEqual(['QUJD'])
+      })
     })
 
     it('throws error for non-R language', async () => {

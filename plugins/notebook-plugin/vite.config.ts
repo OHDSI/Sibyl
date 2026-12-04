@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue';
 import vuetify from 'vite-plugin-vuetify';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,11 +48,55 @@ const rD2ESource = readFileSync(
   'utf-8'
 );
 
+// Result-exploration helpers (list_results, load_result, ...) live in their own
+// R file, sourced after rD2E.R, plus the OHDSI result-table schema CSVs the R
+// loader needs to type columns like the results-viewer does. Both are embedded
+// at build time: WebR has no access to this repo's files. A missing file is a
+// hard error for `vite build` (shipping a bundle whose bootstrap silently
+// defines nothing would make library(rD2E) "work" with the functions absent);
+// dev server and vitest only warn so work can start before the files exist.
+const RESULTS_SOURCE_PATH = path.resolve(__dirname, 'src/kernels/rD2EResults.R');
+const RESULTS_SCHEMAS_DIR = path.resolve(__dirname, 'src/kernels/schemas');
+
+function missing(command: string, what: string): string {
+  const msg = `[notebook-plugin] ${what} not found`;
+  if (command === 'build') throw new Error(msg);
+  console.warn(`${msg} (continuing: dev/test only)`);
+  return '';
+}
+
+function readResultsSource(command: string): string {
+  if (!existsSync(RESULTS_SOURCE_PATH)) {
+    return missing(command, `${RESULTS_SOURCE_PATH}`);
+  }
+  return readFileSync(RESULTS_SOURCE_PATH, 'utf-8');
+}
+
+// { "<csv base name>": "<csv text>" }, sorted by name for a stable bundle.
+function readResultsSchemas(command: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!existsSync(RESULTS_SCHEMAS_DIR)) {
+    missing(command, `${RESULTS_SCHEMAS_DIR}`);
+    return out;
+  }
+  const files = readdirSync(RESULTS_SCHEMAS_DIR)
+    .filter((f) => f.toLowerCase().endsWith('.csv'))
+    .sort();
+  if (files.length === 0) {
+    missing(command, `any .csv file in ${RESULTS_SCHEMAS_DIR}`);
+    return out;
+  }
+  for (const f of files) {
+    out[f.replace(/\.csv$/i, '')] = readFileSync(path.join(RESULTS_SCHEMAS_DIR, f), 'utf-8');
+  }
+  return out;
+}
+
 const OUT_DIR = process.env.OUT_DIR
   ? path.join(__dirname, process.env.OUT_DIR)
   : path.join(__dirname, '../sibyl/public/plugins/notebook-plugin');
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
     vuetify({ autoImport: true, styles: 'none' }),
@@ -98,6 +142,9 @@ export default defineConfig({
   define: {
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
     __RD2E_SOURCE__: JSON.stringify(rD2ESource),
+    __RD2E_RESULTS_SOURCE__: JSON.stringify(readResultsSource(command)),
+    // An object literal ({ name: csvText }), not a string.
+    __RD2E_RESULTS_SCHEMAS__: JSON.stringify(readResultsSchemas(command)),
     __PYODIDE_VERSION__: JSON.stringify(pyodideVersion),
   },
   test: {
@@ -112,4 +159,4 @@ export default defineConfig({
       '@ohdsi/atlas-ui': path.resolve(__dirname, './tests/stubs/atlas-ui.ts'),
     },
   },
-});
+}));

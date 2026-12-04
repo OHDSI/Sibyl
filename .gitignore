@@ -41,7 +41,7 @@ npm-debug.log*
 test-results/
 playwright-report/
 
-docs/
+docs/*
 
 # SAM / deploy artifacts (central stack)
 .aws-sam/
@@ -50,3 +50,4 @@ central/template.deploy.yaml
 samconfig.toml
 plugins/*/deno.lock
 docs/specs/
+!docs/user-guide/

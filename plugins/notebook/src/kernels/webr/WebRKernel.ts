@@ -25,6 +25,37 @@ async function extractConditionMessage(data: unknown): Promise<string | null> {
   }
 }
 
+/**
+ * webR's captureR() returns plot images as `ImageBitmap` objects (its type says string[]).
+ * Interpolating one into a `data:image/png;base64,...` URL gives "[object ImageBitmap]" and a
+ * broken image, so draw it to a canvas and encode a real PNG. Strings (older webR builds that
+ * return base64 already) pass through unchanged.
+ */
+async function imageToPngBase64(image: unknown): Promise<string> {
+  if (typeof image === 'string') return image
+  const bitmap = image as ImageBitmap
+  let blob: Blob
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+    blob = await canvas.convertToBlob({ type: 'image/png' })
+  } else {
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+    blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png')
+    )
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
 export class WebRKernel implements KernelPlugin {
   readonly id = 'webr'
   readonly name = 'R (WebR)'
@@ -32,7 +63,7 @@ export class WebRKernel implements KernelPlugin {
 
   private _status: KernelStatus = 'disconnected'
   private statusCallbacks: Set<(status: KernelStatus) => void> = new Set()
-  private webR: unknown = null
+  protected webR: unknown = null
   private config: WebRKernelConfig | null = null
   private executionCount = 0
   private executionAborted = false
@@ -257,7 +288,7 @@ local({
             options?: { env?: unknown }
           ) => Promise<{
             output: Array<{ type: string; data: string }>
-            images: string[]
+            images: unknown[] // ImageBitmap in practice, see imageToPngBase64
             result: unknown
           }>
           purge: () => void
@@ -334,7 +365,7 @@ local({
         }
 
         for (const imageData of result.images) {
-          const img = imageData
+          const img = await imageToPngBase64(imageData)
           yield {
             type: 'display_data',
             data: {
