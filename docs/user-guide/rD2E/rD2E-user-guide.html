@@ -1,0 +1,1702 @@
+<title>rD2E User Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: sticky sidebar of pages on the left, one reading column on the right; stacks on phones. */
+:root {
+  --bg: #fbfbfd; --surface: #ffffff; --fg: #1b1f2e; --muted: #5a6074; --line: #e3e5ee;
+  --accent: #23268f; --accent-soft: #eceefb; --code-bg: #f3f4f9;
+  --ok: #1f6f43; --ok-bg: #e4f3ea; --src: #4a5170; --src-bg: #eceef4;
+  --flag: #8a4b06; --flag-bg: #fdf0d9;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12131c; --surface: #191b26; --fg: #e6e8f2; --muted: #a0a6bd; --line: #2b2e3e;
+  --accent: #a9adff; --accent-soft: #23264a; --code-bg: #1f2130;
+  --ok: #7fd3a1; --ok-bg: #173225; --src: #b6bcd6; --src-bg: #262a3b;
+  --flag: #f5c27a; --flag-bg: #3a2a12; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12131c; --surface: #191b26; --fg: #e6e8f2; --muted: #a0a6bd; --line: #2b2e3e;
+  --accent: #a9adff; --accent-soft: #23264a; --code-bg: #1f2130;
+  --ok: #7fd3a1; --ok-bg: #173225; --src: #b6bcd6; --src-bg: #262a3b;
+  --flag: #f5c27a; --flag-bg: #3a2a12; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--font-body); }
+.shell { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 3rem; max-width: 76rem; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 2.5rem 4rem; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; }
+.brand { font-weight: 600; font-size: 1.15rem; color: var(--fg); margin: 0 0 .25rem; }
+.brand code { font-family: var(--font-mono); color: var(--accent); background: none; padding: 0; font-size: 1em; }
+.tagline { color: var(--muted); font-size: .85rem; margin: 0 0 1.5rem; }
+.toc h2 { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 1.25rem 0 .4rem; }
+.toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.toc a { display: block; padding: .3rem .6rem; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: .92rem; }
+.toc a.fn { font-family: var(--font-mono); font-size: .84rem; }
+.toc a:hover, .toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+main { min-width: 0; max-width: 46rem; }
+section.page { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--line); scroll-margin-top: 1.5rem; }
+section.page:last-child { border-bottom: 0; }
+.kicker { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .3rem; }
+h1, h2, h3, h4 { text-wrap: balance; line-height: 1.25; }
+section.page > h2 { font-size: 1.9rem; margin: 0 0 1rem; font-weight: 600; }
+section.page h2 code { font-size: .92em; color: var(--accent); background: none; padding: 0; }
+h3 { font-size: 1.2rem; margin: 2rem 0 .6rem; font-weight: 600; }
+h4 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+p, li { max-width: 65ch; }
+img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+a { color: var(--accent); }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: .85rem; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .8rem; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+td:first-child code { white-space: normal; }
+mark.flag { color: var(--flag); background: var(--flag-bg); font-weight: 600; font-size: .85em; padding: .05em .4em; border-radius: 4px; white-space: nowrap; }
+blockquote { margin: 1rem 0; padding: .8rem 1rem; border-left: 3px solid var(--flag); background: var(--flag-bg); border-radius: 0 8px 8px 0; }
+blockquote p { margin: 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0 1rem; }
+hr + p { color: var(--muted); font-size: .85rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; color: var(--muted); font-size: .85rem; margin: 1rem 0 0; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 1.5rem 3rem; }
+  nav.toc { position: static; max-height: none; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+  .toc ul { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+  section.page > h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<div class="shell">
+  <nav class="toc" aria-label="Contents">
+    <p class="brand"><code>rD2E</code> user guide</p>
+    <p class="tagline">Cohorts, Strategus runs and results from the D2E notebook</p>
+    <h2>Start</h2><ul><li><a href="#overview">Overview</a></li><li><a href="#getting-started">Getting started</a></li></ul><h2>Reference</h2><ul><li><a class="fn" href="#get-cohort-definition-set">get_cohort_definition_set()</a></li><li><a class="fn" href="#create-cohort-definition">create_cohort_definition()</a></li><li><a class="fn" href="#create-options">create_options()</a></li><li><a class="fn" href="#run-strategus-flow">run_strategus_flow()</a></li></ul><h2>Results reference</h2><ul><li><a class="fn" href="#list-results">list_results()</a></li><li><a class="fn" href="#load-result">load_result()</a></li><li><a class="fn" href="#list-result-tables">list_result_tables()</a></li><li><a class="fn" href="#describe-result-table">describe_result_table()</a></li><li><a class="fn" href="#get-result-table">get_result_table()</a></li><li><a class="fn" href="#query-result">query_result()</a></li><li><a class="fn" href="#result-connection">result_connection()</a></li></ul><h2>Guides</h2><ul><li><a href="#working-with-cohorts">Working with cohorts</a></li><li><a href="#submitting-a-study">Submitting a study</a></li><li><a href="#exploring-results">Exploring results</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul>
+    <div class="legend"><mark class="flag">TO VERIFY</mark> not yet confirmed</div>
+  </nav>
+  <main>
+    <section class="page" id="overview"><h2>rD2E user guide</h2>
+<p>rD2E connects R code in the D2E notebook to D2E. With it you can load cohort definitions from ATLAS, create new ones, and submit a Strategus analysis specification to run on a D2E dataset. When a run has results, you can explore them in the notebook too.</p>
+<h3>Where it works</h3>
+<ul>
+<li>In <strong>R cells</strong> of the D2E notebook (ATLAS → <strong>Studies</strong> → open or create a notebook).</li>
+<li>It is loaded for you. You don't need to install anything. <code>library(rD2E)</code> is accepted but not required.</li>
+<li>R's built-in help (<code>?get_cohort_definition_set</code>) is not available for rD2E. This guide is the reference.</li>
+</ul>
+<h3>The four functions</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#get-cohort-definition-set"><code>get_cohort_definition_set()</code></a></td>
+<td>Load cohort definitions from ATLAS by ID</td>
+</tr>
+<tr>
+<td><a href="#create-cohort-definition"><code>create_cohort_definition()</code></a></td>
+<td>Create a new cohort definition in ATLAS</td>
+</tr>
+<tr>
+<td><a href="#create-options"><code>create_options()</code></a></td>
+<td>Choose the dataset and result settings for a run</td>
+</tr>
+<tr>
+<td><a href="#run-strategus-flow"><code>run_strategus_flow()</code></a></td>
+<td>Submit an analysis specification to D2E</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Results helpers</h3>
+<p>Seven more functions let you explore the results of a Strategus run in R.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#list-results"><code>list_results()</code></a></td>
+<td>List the results you can explore</td>
+</tr>
+<tr>
+<td><a href="#load-result"><code>load_result()</code></a></td>
+<td>Load one result into the notebook</td>
+</tr>
+<tr>
+<td><a href="#list-result-tables"><code>list_result_tables()</code></a></td>
+<td>List the tables of the loaded result</td>
+</tr>
+<tr>
+<td><a href="#describe-result-table"><code>describe_result_table()</code></a></td>
+<td>Show the columns and first rows of a table</td>
+</tr>
+<tr>
+<td><a href="#get-result-table"><code>get_result_table()</code></a></td>
+<td>Read a table into a data frame</td>
+</tr>
+<tr>
+<td><a href="#query-result"><code>query_result()</code></a></td>
+<td>Run a read-only SQL query on the loaded result</td>
+</tr>
+<tr>
+<td><a href="#result-connection"><code>result_connection()</code></a></td>
+<td>Get the database connection, for DBI users</td>
+</tr>
+</tbody>
+</table></div>
+<h3>How they fit together</h3>
+<pre><code>ATLAS cohort IDs
+   → get_cohort_definition_set()      load the cohorts
+   → build the analysis specification  (Strategus functions)
+   → create_options()                  pick the dataset, name the results
+   → run_strategus_flow()              submit; returns a flow run ID
+</code></pre>
+<p>Exploring results:</p>
+<pre><code>Result downloaded in Studies → Results
+   → list_results()                    find the result
+   → load_result()                     load it into the notebook
+   → list_result_tables()              see which tables it has
+   → describe_result_table()           look at one table
+   → get_result_table() / query_result()   read data into R
+   → your own R code                   tables and charts
+</code></pre>
+<h3>Contents</h3>
+<ul>
+<li><a href="#getting-started">Getting started</a>: a complete example, start to finish</li>
+<li>Reference: <a href="#get-cohort-definition-set">get_cohort_definition_set</a> · <a href="#create-cohort-definition">create_cohort_definition</a> · <a href="#create-options">create_options</a> · <a href="#run-strategus-flow">run_strategus_flow</a></li>
+<li>Results reference: <a href="#list-results">list_results</a> · <a href="#load-result">load_result</a> · <a href="#list-result-tables">list_result_tables</a> · <a href="#describe-result-table">describe_result_table</a> · <a href="#get-result-table">get_result_table</a> · <a href="#query-result">query_result</a> · <a href="#result-connection">result_connection</a></li>
+<li>Guides: <a href="#working-with-cohorts">Working with cohorts</a> · <a href="#submitting-a-study">Submitting a study</a> · <a href="#exploring-results">Exploring results</a> · <a href="#troubleshooting">Troubleshooting</a></li>
+</ul></section><section class="page" id="getting-started"><h2>Getting started</h2>
+<p>This walkthrough follows an example study: the incidence of postpartum type 2 diabetes in pregnancies with and without gestational diabetes (GDM). Replace the cohort IDs, dataset code and results name with your own.</p>
+<h3>1. Find your cohort IDs</h3>
+<p>In ATLAS, open <strong>Cohort Definitions</strong>. The <strong>ID</strong> column is the number you use in R. This example uses:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Cohort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>44</td>
+<td>GDM Cohort</td>
+</tr>
+<tr>
+<td>49</td>
+<td>Non-GDM Cohort</td>
+</tr>
+<tr>
+<td>50</td>
+<td>Postpartum T2D Outcome Cohort</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2. Load the cohorts</h3>
+<pre><code class="language-r">library(Strategus)
+library(CohortIncidence)
+
+cohortDefinitionSet &lt;- get_cohort_definition_set(
+  cohortIds = c(44, 49, 50),
+  generateStats = TRUE
+)
+</code></pre>
+<p>The notebook prints one line per cohort (in red; these are progress messages, not errors):</p>
+<pre><code>Fetching cohortId: 44
+Fetching cohortId: 49
+Fetching cohortId: 50
+</code></pre>
+<p>Check what you loaded:</p>
+<pre><code class="language-r">print(cohortDefinitionSet[, c(&quot;cohortId&quot;, &quot;cohortName&quot;, &quot;generateStats&quot;)])
+</code></pre>
+<pre><code>  cohortId                    cohortName generateStats
+1       44                    GDM Cohort          TRUE
+2       49                Non-GDM Cohort          TRUE
+3       50 Postpartum T2D Outcome Cohort          TRUE
+</code></pre>
+<h3>3. Build the analysis specification</h3>
+<p>Building the specification uses Strategus functions, not rD2E. See the <a target="_blank" rel="noopener" href="https://ohdsi.github.io/Strategus/">Strategus documentation</a> for the modules and their settings. In this study:</p>
+<pre><code class="language-r"># The analysis: incidence of cohort 50 in cohorts 44 and 49 (irDesign is defined in an earlier cell)
+ciModule &lt;- Strategus::CohortIncidenceModule$new()
+ciSpecs  &lt;- ciModule$createModuleSpecifications(irDesign = irDesign)
+
+# The cohorts, shared by every module, and the step that generates them
+cohortResources &lt;- createCohortSharedResourceSpecifications(
+  cohortDefinitionSet = cohortDefinitionSet)
+cgSpecs &lt;- createCohortGeneratorModuleSpecifications(generateStats = TRUE)
+
+# Put it together: cohorts first, then Cohort Generator, then the analysis
+analysisSpecifications &lt;- createEmptyAnalysisSpecifications()
+analysisSpecifications$sharedResources &lt;- list(cohortResources)
+analysisSpecifications &lt;- addModuleSpecifications(analysisSpecifications, cgSpecs)
+analysisSpecifications &lt;- addModuleSpecifications(analysisSpecifications, ciSpecs)
+</code></pre>
+<h3>4. Choose the run options</h3>
+<pre><code class="language-r">options &lt;- create_options(
+  source_token_study_code = &quot;my_dataset&quot;,
+  analysis_results_name   = &quot;t2d_incidence_v1&quot;
+)
+options[c(&quot;datasetId&quot;, &quot;analysisResultsName&quot;)]
+</code></pre>
+<pre><code>$datasetId
+[1] &quot;my_dataset&quot;
+$analysisResultsName
+[1] &quot;t2d_incidence_v1&quot;
+</code></pre>
+<h3>5. Submit</h3>
+<p>Run this once. Every run of this cell submits a new study run.</p>
+<pre><code class="language-r">result &lt;- run_strategus_flow(
+  analysisSpecification = analysisSpecifications,
+  executionSettings     = NULL,
+  options               = options
+)
+</code></pre>
+<pre><code>Strategus flow run triggered successfully with id: 923fb707-c76f-45cd-ba05-4a8c8d03a214
+</code></pre>
+<pre><code class="language-r">print(result)
+</code></pre>
+<pre><code>$flowrunId
+[1] &quot;923fb707-c76f-45cd-ba05-4a8c8d03a214&quot;
+$status
+[1] &quot;Successfully created a flow run&quot;
+</code></pre>
+<p>The flow run ID means D2E accepted the run. It does not mean the analysis has finished. See <a href="#submitting-a-study">Submitting a study</a> for what happens next.</p></section><section class="page" id="get-cohort-definition-set"><p class="kicker">Function reference</p><h2>get_cohort_definition_set()</h2>
+<p>Load cohort definitions from ATLAS into R, ready to use in a Strategus analysis specification.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">get_cohort_definition_set(cohortIds, generateStats = FALSE)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cohortIds</code></td>
+<td>numeric vector</td>
+<td>required</td>
+<td>ATLAS cohort definition IDs (the <strong>ID</strong> column in ATLAS → Cohort Definitions). At least one.</td>
+</tr>
+<tr>
+<td><code>generateStats</code></td>
+<td><code>TRUE</code> / <code>FALSE</code></td>
+<td><code>FALSE</code></td>
+<td>Stored in the <code>generateStats</code> column of every row. Set it to match the <code>generateStats</code> you give the Cohort Generator module.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Value</h3>
+<p>A data frame with one row per cohort, in the order you asked for them:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atlasId</code></td>
+<td>The ATLAS ID</td>
+</tr>
+<tr>
+<td><code>cohortId</code></td>
+<td>The same ID; this is the one Strategus uses</td>
+</tr>
+<tr>
+<td><code>cohortName</code></td>
+<td>The name in ATLAS</td>
+</tr>
+<tr>
+<td><code>sql</code></td>
+<td>Always empty in the notebook</td>
+</tr>
+<tr>
+<td><code>json</code></td>
+<td>The cohort definition, as JSON text</td>
+</tr>
+<tr>
+<td><code>logicDescription</code></td>
+<td>The description in ATLAS, or <code>NA</code> if there is none</td>
+</tr>
+<tr>
+<td><code>generateStats</code></td>
+<td>The value you passed</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-r">print(cohortDefinitionSet[, c(&quot;cohortId&quot;, &quot;cohortName&quot;, &quot;generateStats&quot;)])
+</code></pre>
+<pre><code>  cohortId                    cohortName generateStats
+1       44                    GDM Cohort          TRUE
+2       49                Non-GDM Cohort          TRUE
+3       50 Postpartum T2D Outcome Cohort          TRUE
+</code></pre>
+<h3>Examples</h3>
+<pre><code class="language-r"># Load three cohorts and keep inclusion statistics
+cohortDefinitionSet &lt;- get_cohort_definition_set(
+  cohortIds = c(44, 49, 50),
+  generateStats = TRUE
+)
+
+# Check you got what you expected before building the specification
+stopifnot(identical(as.integer(cohortDefinitionSet$cohortId), c(44L, 49L, 50L)))
+print(cohortDefinitionSet[, c(&quot;cohortId&quot;, &quot;cohortName&quot;)])
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#working-with-cohorts">Working with cohorts</a></li>
+<li><a href="#create-cohort-definition">create_cohort_definition()</a> to create a new cohort</li>
+<li><a href="#getting-started">Getting started</a></li>
+</ul></section><section class="page" id="create-cohort-definition"><p class="kicker">Function reference</p><h2>create_cohort_definition()</h2>
+<p>Create a new cohort definition in ATLAS from R.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">create_cohort_definition(name, description, cohort_definition)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>text</td>
+<td>required</td>
+<td>Name of the new cohort. Must not be empty.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>text</td>
+<td>required</td>
+<td>Description of the new cohort. Must not be empty.</td>
+</tr>
+<tr>
+<td><code>cohort_definition</code></td>
+<td>list or JSON text</td>
+<td>required</td>
+<td>The cohort definition. Either the definition itself, or an ATLAS export that has an <code>expression</code> field (and optionally <code>expressionType</code>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>If <code>expressionType</code> is not given, <code>SIMPLE_EXPRESSION</code> is used.</p>
+<h3>Value</h3>
+<p>The new cohort definition as stored in ATLAS, as a list. Its <code>id</code> is the new cohort ID to use in <a href="#get-cohort-definition-set">get_cohort_definition_set()</a>. <mark class="flag">TO VERIFY</mark> the other fields returned.</p>
+<p>The new cohort is tagged <code>created_by_rD2E</code>, so you can find it in ATLAS → Cohort Definitions.</p>
+<h3>Examples</h3>
+<p>Copy an existing cohort under a new name:</p>
+<pre><code class="language-r">existing &lt;- get_cohort_definition_set(50)
+
+newCohort &lt;- create_cohort_definition(
+  name              = &quot;Postpartum T2D (copy for sensitivity analysis)&quot;,
+  description       = &quot;Copy of cohort 50, created from the notebook&quot;,
+  cohort_definition = existing$json[1]
+)
+
+newCohort$id   # the new cohort's ID
+</code></pre>
+<p>Running this creates a real cohort definition in ATLAS. <mark class="flag">TO VERIFY</mark></p>
+<h3>See also</h3>
+<ul>
+<li><a href="#get-cohort-definition-set">get_cohort_definition_set()</a></li>
+<li><a href="#working-with-cohorts">Working with cohorts</a></li>
+</ul></section><section class="page" id="create-options"><p class="kicker">Function reference</p><h2>create_options()</h2>
+<p>Choose which dataset a study runs on and how its results are named, before you submit it with <a href="#run-strategus-flow">run_strategus_flow()</a>.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">create_options(source_token_study_code, analysis_results_name = NULL)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_token_study_code</code></td>
+<td>text</td>
+<td>the current session's dataset</td>
+<td>The code of the dataset to run on, for example <code>"my_dataset"</code>. <mark class="flag">TO VERIFY</mark> which dataset is used when you leave it out, and where researchers find a dataset's code.</td>
+</tr>
+<tr>
+<td><code>analysis_results_name</code></td>
+<td>text</td>
+<td>none</td>
+<td>A name for this set of results, for example <code>"t2d_incidence_v1"</code>. One string, at most 255 characters, no control characters. Spaces at either end are removed; an empty name is ignored.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Value</h3>
+<p>A list of run options to pass as <code>options</code> to <a href="#run-strategus-flow">run_strategus_flow()</a>. Nothing is sent to D2E by this function.</p>
+<pre><code class="language-r">options &lt;- create_options(
+  source_token_study_code = &quot;my_dataset&quot;,
+  analysis_results_name   = &quot;t2d_incidence_v1&quot;
+)
+options[c(&quot;datasetId&quot;, &quot;analysisResultsName&quot;)]
+</code></pre>
+<pre><code>$datasetId
+[1] &quot;my_dataset&quot;
+$analysisResultsName
+[1] &quot;t2d_incidence_v1&quot;
+</code></pre>
+<p><code>datasetId</code> is the code you passed as <code>source_token_study_code</code>.</p>
+<h3>See also</h3>
+<ul>
+<li><a href="#run-strategus-flow">run_strategus_flow()</a></li>
+<li><a href="#submitting-a-study">Submitting a study</a></li>
+</ul></section><section class="page" id="run-strategus-flow"><p class="kicker">Function reference</p><h2>run_strategus_flow()</h2>
+<p>Submit a Strategus analysis specification to D2E. D2E starts a run (a "flow run") on the dataset chosen in your options.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">run_strategus_flow(analysisSpecification, executionSettings = NULL, options = list())
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>analysisSpecification</code></td>
+<td>analysis specification</td>
+<td>required</td>
+<td>The specification you built: cohorts plus modules.</td>
+</tr>
+<tr>
+<td><code>executionSettings</code></td>
+<td></td>
+<td><code>NULL</code></td>
+<td>Leave as <code>NULL</code>.</td>
+</tr>
+<tr>
+<td><code>options</code></td>
+<td>list</td>
+<td>required</td>
+<td>The result of <a href="#create-options">create_options()</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Value</h3>
+<p>A list with two elements:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flowrunId</code></td>
+<td>The ID of the new run. Keep it: it identifies your run when you ask about it.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>"Successfully created a flow run"</code></td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-r">print(result)
+</code></pre>
+<pre><code>$flowrunId
+[1] &quot;923fb707-c76f-45cd-ba05-4a8c8d03a214&quot;
+$status
+[1] &quot;Successfully created a flow run&quot;
+</code></pre>
+<p>A flow run ID means D2E <strong>accepted</strong> the run. It does not mean the analysis has finished or succeeded.</p>
+<h3>Important</h3>
+<ul>
+<li><strong>Every call submits a new run.</strong> Running the cell twice submits the study twice.</li>
+<li><strong>Run All</strong> in the notebook runs this cell too. Keep the submit cell last, and run it on purpose.</li>
+</ul>
+<h3>Examples</h3>
+<pre><code class="language-r">result &lt;- run_strategus_flow(
+  analysisSpecification = analysisSpecifications,
+  executionSettings     = NULL,
+  options               = options
+)
+
+result$flowrunId   # keep this
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#create-options">create_options()</a></li>
+<li><a href="#submitting-a-study">Submitting a study</a></li>
+</ul></section><section class="page" id="list-results"><p class="kicker">Function reference</p><h2>list_results()</h2>
+<p>List the Strategus results you can explore, and show which ones are ready to load.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">list_results()
+</code></pre>
+<h3>Arguments</h3>
+<p>None.</p>
+<h3>Value</h3>
+<p>A data frame with one row per result, newest first:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The name of the result. Use it in <a href="#load-result">load_result()</a>.</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>The size of the result file, for example <code>15.6 KB</code></td>
+</tr>
+<tr>
+<td><code>added</code></td>
+<td>When the result was added (UTC)</td>
+</tr>
+<tr>
+<td><code>available</code></td>
+<td><code>TRUE</code> if the result is in this browser and can be loaded. <code>FALSE</code> if you need to download it first in ATLAS → <strong>Studies</strong> → <strong>Results</strong>.</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>The ID of the result. Use it in <code>load_result(id = ...)</code> when two results have the same name.</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-r">print(list_results())
+</code></pre>
+<pre><code># A tibble: 3 × 5
+  name            size    added               available id
+  &lt;chr&gt;           &lt;chr&gt;   &lt;dttm&gt;              &lt;lgl&gt;     &lt;chr&gt;
+1 my_result       15.6 KB 2026-10-15 09:01:42 TRUE      3f2a9c1e-5b7d-4e8a-9c21-7d4f0a6b1e52
+2 my_other_result 10.5 MB 2026-10-09 08:20:28 FALSE     8d41b7f0-2c6a-4f39-b5e8-1a9c3d7e6f04
+3 my_other_result 23.4 MB 2026-10-02 07:50:48 FALSE     c7e5a2d9-9b1f-4a63-8e0d-5f2b4c8a1d37
+</code></pre>
+<p>When the list is wide, the notebook shortens long values with <code>…</code>.</p>
+<h3>Examples</h3>
+<pre><code class="language-r"># Everything you can see
+results &lt;- list_results()
+print(results)
+
+# Only the results that are ready to load
+print(results[results$available, c(&quot;name&quot;, &quot;added&quot;)])
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#load-result">load_result()</a> to load one of the results</li>
+<li><a href="#exploring-results">Exploring results</a></li>
+</ul></section><section class="page" id="load-result"><p class="kicker">Function reference</p><h2>load_result()</h2>
+<p>Load one Strategus result into the notebook, so you can read its tables. The other results helpers work on the result you loaded.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">load_result(name, id = NULL)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>text</td>
+<td>required, unless you give <code>id</code></td>
+<td>The name of the result, as shown by <a href="#list-results">list_results()</a>. Upper and lower case don't matter. The name as shown in ATLAS → <strong>Studies</strong> → <strong>Results</strong> works too.</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>text</td>
+<td><code>NULL</code></td>
+<td>The <code>id</code> of the result from <code>list_results()</code>. Use it when two results have the same name.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Value</h3>
+<p>Prints one line that says what was loaded:</p>
+<pre><code>Loaded &quot;my_result&quot;: 19 tables (2 skipped)
+</code></pre>
+<p>It also returns a list. You only see it if you keep it in a variable:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The name of the loaded result</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>Its ID</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td><code>"zip-csv"</code> for a ZIP file of CSV tables, <code>"duckdb"</code> for a database file</td>
+</tr>
+<tr>
+<td><code>tables</code></td>
+<td>The number of tables loaded</td>
+</tr>
+<tr>
+<td><code>skipped</code></td>
+<td>A data frame of the files that were not loaded (<code>file</code>, <code>reason</code>). Empty when everything was loaded.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Important</h3>
+<ul>
+<li><strong>The result must already be in this browser.</strong> <code>load_result()</code> does not download anything. Download the result first in ATLAS → <strong>Studies</strong> → <strong>Results</strong>.</li>
+<li><strong>One result is loaded at a time.</strong> Loading another result replaces the one you had.</li>
+<li><strong>The loaded result does not survive a kernel restart.</strong> Run the <code>load_result()</code> cell again after a restart or a page reload.</li>
+<li>When some files are skipped, you also get a warning that lists them. See <a href="#troubleshooting">Troubleshooting</a>.</li>
+</ul>
+<h3>Examples</h3>
+<pre><code class="language-r"># Load by name
+load_result(&quot;my_result&quot;)
+</code></pre>
+<pre><code class="language-r"># Two results have the same name: load by ID
+results &lt;- list_results()
+print(results[, c(&quot;name&quot;, &quot;added&quot;, &quot;id&quot;)])
+
+load_result(id = &quot;3f2a9c1e-5b7d-4e8a-9c21-7d4f0a6b1e52&quot;)
+</code></pre>
+<pre><code class="language-r"># Keep the summary and look at the skipped files
+loaded &lt;- load_result(&quot;my_result&quot;)
+print(loaded$tables)
+print(loaded$skipped$file)
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#list-results">list_results()</a> to find the name or the ID</li>
+<li><a href="#list-result-tables">list_result_tables()</a> to see what you loaded</li>
+<li><a href="#exploring-results">Exploring results</a></li>
+</ul></section><section class="page" id="list-result-tables"><p class="kicker">Function reference</p><h2>list_result_tables()</h2>
+<p>List the tables of the loaded result, with the module each one comes from and its number of rows.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">list_result_tables()
+</code></pre>
+<h3>Arguments</h3>
+<p>None. Load a result first with <a href="#load-result">load_result()</a>.</p>
+<h3>Value</h3>
+<p>A data frame with one row per table, ordered by module, then by table name:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>table</code></td>
+<td>The table name. Use it exactly as written here in the other helpers: upper and lower case matter.</td>
+</tr>
+<tr>
+<td><code>module</code></td>
+<td>The Strategus module the table comes from (see below)</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>The number of rows</td>
+</tr>
+</tbody>
+</table></div>
+<p>The module is taken from the start of the table name:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Table name starts with</th>
+<th>Module</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cg_</code></td>
+<td>Cohort generator</td>
+</tr>
+<tr>
+<td><code>ci_</code></td>
+<td>Cohort incidence</td>
+</tr>
+<tr>
+<td><code>c_</code></td>
+<td>Characterization</td>
+</tr>
+<tr>
+<td><code>cd_</code></td>
+<td>Cohort diagnostics</td>
+</tr>
+<tr>
+<td><code>cm_</code></td>
+<td>Cohort method</td>
+</tr>
+<tr>
+<td><code>sccs_</code></td>
+<td>Self-controlled case series</td>
+</tr>
+<tr>
+<td><code>plp_</code></td>
+<td>Patient-level prediction</td>
+</tr>
+<tr>
+<td><code>es_</code></td>
+<td>Evidence synthesis</td>
+</tr>
+<tr>
+<td><code>tp_</code></td>
+<td>Treatment patterns</td>
+</tr>
+<tr>
+<td>anything else</td>
+<td>Other</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-r">print(list_result_tables())
+</code></pre>
+<pre><code># A tibble: 19 × 3
+   table                         module            rows
+   &lt;chr&gt;                         &lt;chr&gt;            &lt;int&gt;
+ 1 cg_cohort_count               Cohort generator     3
+ 2 cg_cohort_count_neg_ctrl      Cohort generator     0
+ 3 cg_cohort_definition          Cohort generator     3
+ 4 cg_cohort_definition_neg_ctrl Cohort generator     0
+ 5 cg_cohort_generation          Cohort generator     3
+ 6 cg_cohort_inc_result          Cohort generator    18
+ 7 cg_cohort_inc_stats           Cohort generator    10
+ 8 cg_cohort_inclusion           Cohort generator     5
+ 9 cg_cohort_subset_definition   Cohort generator     0
+10 cg_cohort_summary_stats       Cohort generator     6
+11 ci_age_group_def              Cohort incidence    13
+12 ci_incidence_summary          Cohort incidence    50
+13 ci_outcome_def                Cohort incidence     1
+14 ci_subgroup_def               Cohort incidence     1
+15 ci_tar_def                    Cohort incidence     1
+16 ci_target_def                 Cohort incidence     2
+17 ci_target_outcome_ref         Cohort incidence     2
+18 database_meta_data            Other                1
+19 resultsDataModelSpecification Other               53
+</code></pre>
+<h3>Examples</h3>
+<pre><code class="language-r"># A result with more than 20 tables shows only the first 10. Show them all:
+print(list_result_tables(), n = 100)
+</code></pre>
+<pre><code class="language-r"># Only the tables of one module
+tables &lt;- list_result_tables()
+print(tables[tables$module == &quot;Cohort incidence&quot;, ])
+
+# Check that the table you need is there
+print(&quot;ci_incidence_summary&quot; %in% tables$table)
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#describe-result-table">describe_result_table()</a> to look at one table</li>
+<li><a href="#get-result-table">get_result_table()</a> to read one table</li>
+<li><a href="#exploring-results">Exploring results</a></li>
+</ul></section><section class="page" id="describe-result-table"><p class="kicker">Function reference</p><h2>describe_result_table()</h2>
+<p>Show what one table of the loaded result looks like: its columns, their types, and its first rows.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">describe_result_table(table, n = 5)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>table</code></td>
+<td>text</td>
+<td>required</td>
+<td>A table name from <a href="#list-result-tables">list_result_tables()</a>, written exactly as shown there.</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>whole number</td>
+<td><code>5</code></td>
+<td>How many rows to show. <code>0</code> shows the columns only.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Value</h3>
+<p>Prints the description. You don't need <code>print()</code> around it.</p>
+<pre><code class="language-r">describe_result_table(&quot;cg_cohort_count&quot;, n = 3)
+</code></pre>
+<pre><code>cg_cohort_count (Cohort generator): 3 rows, 4 columns
+
+Columns:
+# A tibble: 4 × 2
+  column          type
+  &lt;chr&gt;           &lt;chr&gt;
+1 database_id     VARCHAR
+2 cohort_id       INTEGER
+3 cohort_entries  INTEGER
+4 cohort_subjects INTEGER
+
+First 3 rows:
+# A tibble: 3 × 4
+  database_id cohort_id cohort_entries cohort_subjects
+  &lt;chr&gt;           &lt;int&gt;          &lt;int&gt;           &lt;int&gt;
+1 my_database         2             61              61
+2 my_database         3            183             183
+3 my_database         4             71              71
+</code></pre>
+<p>The types are database types: <code>VARCHAR</code> is text, <code>INTEGER</code> is a whole number, <code>DOUBLE</code> is a number with decimals.</p>
+<p>A table with many columns does not fit on the screen. The first rows then show the first columns, and the rest are listed below them as "more variables". The <strong>Columns</strong> list is always complete.</p>
+<p>It also returns the column list (<code>column</code>, <code>type</code>) as a data frame. You only see it if you keep it in a variable.</p>
+<h3>Examples</h3>
+<pre><code class="language-r"># Columns only
+describe_result_table(&quot;ci_incidence_summary&quot;, n = 0)
+</code></pre>
+<pre><code class="language-r"># Keep the column list and use it
+columns &lt;- describe_result_table(&quot;cg_cohort_count&quot;, n = 0)
+print(columns$column)
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#list-result-tables">list_result_tables()</a> for the table names</li>
+<li><a href="#get-result-table">get_result_table()</a> to read the table into a data frame</li>
+</ul></section><section class="page" id="get-result-table"><p class="kicker">Function reference</p><h2>get_result_table()</h2>
+<p>Read one table of the loaded result into a data frame. You can pick columns, filter rows, and limit the number of rows.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">get_result_table(table, columns = NULL, filter = NULL, limit = NULL)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>table</code></td>
+<td>text</td>
+<td>required</td>
+<td>A table name from <a href="#list-result-tables">list_result_tables()</a>, written exactly as shown there.</td>
+</tr>
+<tr>
+<td><code>columns</code></td>
+<td>character vector</td>
+<td><code>NULL</code> (all columns)</td>
+<td>The columns to read, in the order you want them. Upper and lower case don't matter: <code>"start_year"</code> finds <code>START_YEAR</code>.</td>
+</tr>
+<tr>
+<td><code>filter</code></td>
+<td>text</td>
+<td><code>NULL</code> (all rows)</td>
+<td>One SQL condition that says which rows to keep, for example <code>"cohort_id = 2 AND cohort_subjects &gt; 100"</code>. Put text values in single quotes: <code>"database_id = 'my_database'"</code>. Column names in the condition ignore case.</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>whole number</td>
+<td><code>NULL</code> (no limit)</td>
+<td>The largest number of rows to read. 1 or more.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>filter</code> only reads. It must be a single condition: it cannot contain a <code>;</code> that starts another statement.</p>
+<h3>Value</h3>
+<p>A data frame with the rows and columns you asked for. With no options you get the whole table. When no row matches the filter, you get a data frame with no rows.</p>
+<p>The column names are the real names of the table, also when you wrote them in another case. Some tables have upper-case names (for example the Cohort Incidence tables), others lower-case names. To always work with lower-case names:</p>
+<pre><code class="language-r">names(my_table) &lt;- tolower(names(my_table))
+</code></pre>
+<pre><code class="language-r">cohort_counts &lt;- get_result_table(&quot;cg_cohort_count&quot;)
+print(cohort_counts)
+</code></pre>
+<pre><code># A tibble: 3 × 4
+  database_id cohort_id cohort_entries cohort_subjects
+  &lt;chr&gt;           &lt;int&gt;          &lt;int&gt;           &lt;int&gt;
+1 my_database         2             61              61
+2 my_database         3            183             183
+3 my_database         4             71              71
+</code></pre>
+<h3>Examples</h3>
+<pre><code class="language-r"># Two columns, only the larger cohorts
+big_cohorts &lt;- get_result_table(
+  &quot;cg_cohort_count&quot;,
+  columns = c(&quot;cohort_id&quot;, &quot;cohort_subjects&quot;),
+  filter  = &quot;cohort_subjects &gt; 100&quot;
+)
+print(big_cohorts)
+</code></pre>
+<pre><code># A tibble: 1 × 2
+  cohort_id cohort_subjects
+      &lt;int&gt;           &lt;int&gt;
+1         3             183
+</code></pre>
+<pre><code class="language-r"># A first look at a large table: three rows only
+print(get_result_table(&quot;ci_incidence_summary&quot;, limit = 3))
+</code></pre>
+<pre><code class="language-r"># Rows where a value is missing or present
+with_rate &lt;- get_result_table(
+  &quot;ci_incidence_summary&quot;,
+  columns = c(&quot;target_cohort_definition_id&quot;, &quot;start_year&quot;, &quot;incidence_rate_p100py&quot;),
+  filter  = &quot;incidence_rate_p100py IS NOT NULL&quot;
+)
+names(with_rate) &lt;- tolower(names(with_rate))
+print(with_rate)
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#describe-result-table">describe_result_table()</a> to see the columns first</li>
+<li><a href="#query-result">query_result()</a> for joins, totals and anything a filter can't do</li>
+<li><a href="#exploring-results">Exploring results</a></li>
+</ul></section><section class="page" id="query-result"><p class="kicker">Function reference</p><h2>query_result()</h2>
+<p>Run one SQL query on the loaded result and get the answer as a data frame. Use it to join tables, count, sum, or sort.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">query_result(sql)
+</code></pre>
+<h3>Arguments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sql</code></td>
+<td>text</td>
+<td>required</td>
+<td>One SQL query. The tables are the ones listed by <a href="#list-result-tables">list_result_tables()</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules for the query:</p>
+<ul>
+<li><strong>Read-only.</strong> The query must read data: it starts with <code>SELECT</code>, <code>WITH</code>, <code>FROM</code>, <code>VALUES</code>, <code>TABLE</code>, <code>SUMMARIZE</code>, <code>DESCRIBE</code>, <code>SHOW</code> or <code>EXPLAIN</code>. Statements that change something (<code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>CREATE</code>, <code>DROP</code> and so on) are refused. The loaded result is never changed.</li>
+<li><strong>One statement per call.</strong> Two statements separated by <code>;</code> are refused.</li>
+<li>Table and column names in the SQL ignore case.</li>
+</ul>
+<h3>Value</h3>
+<p>A data frame with the result of the query.</p>
+<pre><code class="language-r">totals &lt;- query_result(&quot;
+  SELECT database_id, COUNT(*) AS cohorts, SUM(cohort_subjects) AS subjects
+  FROM cg_cohort_count
+  GROUP BY database_id
+&quot;)
+print(totals)
+</code></pre>
+<pre><code># A tibble: 1 × 3
+  database_id cohorts subjects
+  &lt;chr&gt;         &lt;dbl&gt;    &lt;dbl&gt;
+1 my_database       3      315
+</code></pre>
+<p>Counts and sums come back as ordinary numbers (<code>&lt;dbl&gt;</code>).</p>
+<p>A column keeps the name it has in the table, and some tables have upper-case names. Give a column the name you want with <code>AS</code>, as the join example below does.</p>
+<h3>Examples</h3>
+<pre><code class="language-r"># Sort and keep the top rows
+print(query_result(&quot;
+  SELECT cohort_id, cohort_subjects
+  FROM cg_cohort_count
+  ORDER BY cohort_subjects DESC
+  LIMIT 2
+&quot;))
+</code></pre>
+<pre><code># A tibble: 2 × 2
+  cohort_id cohort_subjects
+      &lt;int&gt;           &lt;int&gt;
+1         3             183
+2         4              71
+</code></pre>
+<pre><code class="language-r"># Join two tables: incidence rates with the name of each age group
+rates &lt;- query_result(&quot;
+  SELECT s.target_cohort_definition_id AS target_id,
+         a.age_group_name              AS age_group,
+         s.incidence_rate_p100py       AS rate
+  FROM ci_incidence_summary s
+  JOIN ci_age_group_def a ON a.age_group_id = s.age_group_id
+  WHERE s.incidence_rate_p100py IS NOT NULL
+&quot;)
+print(rates)
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#get-result-table">get_result_table()</a> when you only need one table</li>
+<li><a href="#result-connection">result_connection()</a> if you prefer DBI</li>
+<li><a href="#exploring-results">Exploring results</a></li>
+</ul></section><section class="page" id="result-connection"><p class="kicker">Function reference</p><h2>result_connection()</h2>
+<p>Get the database connection of the loaded result, for people who prefer to work with the DBI package. Most users don't need it: <a href="#get-result-table">get_result_table()</a> and <a href="#query-result">query_result()</a> cover the same ground.</p>
+<h3>Usage</h3>
+<pre><code class="language-r">result_connection()
+</code></pre>
+<h3>Arguments</h3>
+<p>None. Load a result first with <a href="#load-result">load_result()</a>.</p>
+<h3>Value</h3>
+<p>A DBI connection to the loaded result. Its tables are the ones listed by <a href="#list-result-tables">list_result_tables()</a>.</p>
+<h3>Important</h3>
+<ul>
+<li><strong>The connection stops working when you load a result again</strong> (the same one or another), and after a kernel restart. Call <code>result_connection()</code> again after each <code>load_result()</code>.</li>
+<li><strong>Don't close it.</strong> If you call <code>DBI::dbDisconnect()</code> on it, the result is no longer loaded and you have to run <code>load_result()</code> again.</li>
+<li>Statements you send through the connection are not checked the way <a href="#query-result">query_result()</a> checks them. If you change a table through it, you change only the copy loaded in this notebook session. The result itself is not changed, and <code>load_result()</code> brings back the original.</li>
+</ul>
+<h3>Examples</h3>
+<pre><code class="language-r">con &lt;- result_connection()
+
+# The tables, and the columns of one table
+print(DBI::dbListTables(con))
+print(DBI::dbListFields(con, &quot;cg_cohort_count&quot;))
+
+# A query
+print(DBI::dbGetQuery(con, &quot;SELECT COUNT(*) AS cohorts FROM cg_cohort_count&quot;))
+</code></pre>
+<pre><code>  cohorts
+1       3
+</code></pre>
+<h3>See also</h3>
+<ul>
+<li><a href="#query-result">query_result()</a> for the same queries without DBI</li>
+<li><a href="#load-result">load_result()</a></li>
+</ul></section><section class="page" id="working-with-cohorts"><p class="kicker">Guide</p><h2>Working with cohorts</h2>
+<p>Strategus studies run on cohorts defined in ATLAS. rD2E brings those definitions into your notebook.</p>
+<h3>Find the IDs</h3>
+<ol>
+<li>In ATLAS, open <strong>Cohort Definitions</strong>.</li>
+<li>Find your cohorts. The <strong>ID</strong> column is the number to use in R.</li>
+<li>Note which cohorts are targets, comparators and outcomes for your study.</li>
+</ol>
+<h3>Load them</h3>
+<pre><code class="language-r">cohortDefinitionSet &lt;- get_cohort_definition_set(
+  cohortIds = c(44, 49, 50),
+  generateStats = TRUE
+)
+</code></pre>
+<p>Use one call for all the cohorts in your study. The result goes into the specification as shared resources:</p>
+<pre><code class="language-r">cohortResources &lt;- createCohortSharedResourceSpecifications(
+  cohortDefinitionSet = cohortDefinitionSet)
+</code></pre>
+<h3>Check before you build</h3>
+<p>A quick check catches a wrong or missing ID before you submit:</p>
+<pre><code class="language-r">stopifnot(identical(as.integer(cohortDefinitionSet$cohortId), c(44L, 49L, 50L)))
+print(cohortDefinitionSet[, c(&quot;cohortId&quot;, &quot;cohortName&quot;, &quot;generateStats&quot;)])
+</code></pre>
+<p>The IDs you use later in module settings (targets, outcomes) must be IDs you loaded here.</p>
+<h3>Keep <code>generateStats</code> consistent</h3>
+<p><code>generateStats</code> in <code>get_cohort_definition_set()</code> should match <code>generateStats</code> in the Cohort Generator module:</p>
+<pre><code class="language-r">cgSpecs &lt;- createCohortGeneratorModuleSpecifications(generateStats = TRUE)
+</code></pre>
+<h3>Changed a cohort in ATLAS?</h3>
+<p>The notebook holds the definition as it was when you loaded it. After editing a cohort in ATLAS, run the <code>get_cohort_definition_set()</code> cell again, and the cells after it.</p>
+<h3>Create a cohort from the notebook</h3>
+<p><a href="#create-cohort-definition">create_cohort_definition()</a> creates a new cohort definition in ATLAS, for example a copy of an existing one under a new name. <mark class="flag">TO VERIFY</mark></p>
+<h3>See also</h3>
+<ul>
+<li><a href="#get-cohort-definition-set">get_cohort_definition_set()</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul></section><section class="page" id="submitting-a-study"><p class="kicker">Guide</p><h2>Submitting a study</h2>
+<h3>Before you submit</h3>
+<ul>
+<li>[ ] All cells above the submit cell have run without errors</li>
+<li>[ ] The cohort IDs you loaded match the ones used in your modules</li>
+<li>[ ] The Cohort Generator module comes before your analysis modules</li>
+<li>[ ] <code>source_token_study_code</code> names the dataset you mean to run on</li>
+<li>[ ] <code>analysis_results_name</code> describes this run, so you can tell it apart later</li>
+<li>[ ] The notebook is saved</li>
+</ul>
+<h3>Choose the options</h3>
+<pre><code class="language-r">options &lt;- create_options(
+  source_token_study_code = &quot;my_dataset&quot;,
+  analysis_results_name   = &quot;t2d_incidence_v1&quot;
+)
+</code></pre>
+<p>See <a href="#create-options">create_options()</a> for both arguments.</p>
+<h3>Submit once</h3>
+<pre><code class="language-r">result &lt;- run_strategus_flow(
+  analysisSpecification = analysisSpecifications,
+  executionSettings     = NULL,
+  options               = options
+)
+</code></pre>
+<pre><code>Strategus flow run triggered successfully with id: 923fb707-c76f-45cd-ba05-4a8c8d03a214
+</code></pre>
+<p>Each run of this cell submits a new study run. Don't re-run it to "check" something, and be careful with <strong>Run All</strong>.</p>
+<h3>What the result means</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>It means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flowrunId</code></td>
+<td>D2E created a run with this ID</td>
+</tr>
+<tr>
+<td><code>status: "Successfully created a flow run"</code></td>
+<td>D2E accepted the run</td>
+</tr>
+</tbody>
+</table></div>
+<p>It does <strong>not</strong> mean the analysis finished or succeeded. Runs take time, and progress is tracked by the platform team. To ask about a run, send them the <code>flowrunId</code>.</p>
+<h3>What happens next</h3>
+<ul>
+<li>Results are reviewed in ATLAS → <strong>Studies</strong> → <strong>Results</strong>. That is covered in a separate guide.</li>
+<li>To change something, edit the cells, re-run them, and submit again. This creates a new run with a new ID.</li>
+</ul>
+<h3>See also</h3>
+<ul>
+<li><a href="#run-strategus-flow">run_strategus_flow()</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul></section><section class="page" id="exploring-results"><p class="kicker">Guide</p><h2>Exploring results</h2>
+<p>When a Strategus run has finished, you can open its result in the notebook and work with its tables in R: list them, read them into data frames, run SQL, and draw charts.</p>
+<p>The examples use a result called <code>my_result</code> that has Cohort Generator and Cohort Incidence tables. Replace the name with your own, and expect other tables and numbers.</p>
+<h3>Before you start</h3>
+<ul>
+<li>[ ] The result is in this browser. Open ATLAS → <strong>Studies</strong> → <strong>Results</strong> and download it there <mark class="flag">TO VERIFY</mark> the download button, or add a result file with <strong>Import result</strong>. The notebook reads that copy; it does not download anything itself.</li>
+<li>[ ] You are in an <strong>R cell</strong>.</li>
+</ul>
+<p>Use <code>print()</code> to show a data frame or a chart, as the examples do.</p>
+<h3>1. Find your result</h3>
+<pre><code class="language-r">print(list_results())
+</code></pre>
+<pre><code># A tibble: 3 × 5
+  name            size    added               available id
+  &lt;chr&gt;           &lt;chr&gt;   &lt;dttm&gt;              &lt;lgl&gt;     &lt;chr&gt;
+1 my_result       15.6 KB 2026-10-15 09:01:42 TRUE      3f2a9c1e-5b7d-4e8a-9c21-7d4f0a6b1e52
+2 my_other_result 10.5 MB 2026-10-09 08:20:28 FALSE     8d41b7f0-2c6a-4f39-b5e8-1a9c3d7e6f04
+3 my_other_result 23.4 MB 2026-10-02 07:50:48 FALSE     c7e5a2d9-9b1f-4a63-8e0d-5f2b4c8a1d37
+</code></pre>
+<p>You can load the results where <code>available</code> is <code>TRUE</code>. For the others, download them in <strong>Studies</strong> → <strong>Results</strong> first, then run the cell again.</p>
+<h3>2. Load it</h3>
+<pre><code class="language-r">load_result(&quot;my_result&quot;)
+</code></pre>
+<pre><code>Loaded &quot;my_result&quot;: 19 tables (2 skipped)
+</code></pre>
+<p>You will usually also see a warning that two files named <code>resultsDataModelSpecification.csv</code> were skipped. That is expected and does not affect your data. See <a href="#troubleshooting">Troubleshooting</a>.</p>
+<p>If two results have the same name, load by ID instead: <code>load_result(id = "...")</code>, with the <code>id</code> from <code>list_results()</code>.</p>
+<h3>3. See which tables it has</h3>
+<pre><code class="language-r">print(list_result_tables())
+</code></pre>
+<pre><code># A tibble: 19 × 3
+   table                         module            rows
+   &lt;chr&gt;                         &lt;chr&gt;            &lt;int&gt;
+ 1 cg_cohort_count               Cohort generator     3
+ 2 cg_cohort_count_neg_ctrl      Cohort generator     0
+ 3 cg_cohort_definition          Cohort generator     3
+ 4 cg_cohort_definition_neg_ctrl Cohort generator     0
+ 5 cg_cohort_generation          Cohort generator     3
+ 6 cg_cohort_inc_result          Cohort generator    18
+ 7 cg_cohort_inc_stats           Cohort generator    10
+ 8 cg_cohort_inclusion           Cohort generator     5
+ 9 cg_cohort_subset_definition   Cohort generator     0
+10 cg_cohort_summary_stats       Cohort generator     6
+11 ci_age_group_def              Cohort incidence    13
+12 ci_incidence_summary          Cohort incidence    50
+13 ci_outcome_def                Cohort incidence     1
+14 ci_subgroup_def               Cohort incidence     1
+15 ci_tar_def                    Cohort incidence     1
+16 ci_target_def                 Cohort incidence     2
+17 ci_target_outcome_ref         Cohort incidence     2
+18 database_meta_data            Other                1
+19 resultsDataModelSpecification Other               53
+</code></pre>
+<p>The tables depend on the modules of your study. A result without Cohort Incidence has no <code>ci_</code> tables.</p>
+<h3>4. Look at one table</h3>
+<pre><code class="language-r">describe_result_table(&quot;cg_cohort_count&quot;, n = 3)
+</code></pre>
+<pre><code>cg_cohort_count (Cohort generator): 3 rows, 4 columns
+
+Columns:
+# A tibble: 4 × 2
+  column          type
+  &lt;chr&gt;           &lt;chr&gt;
+1 database_id     VARCHAR
+2 cohort_id       INTEGER
+3 cohort_entries  INTEGER
+4 cohort_subjects INTEGER
+
+First 3 rows:
+# A tibble: 3 × 4
+  database_id cohort_id cohort_entries cohort_subjects
+  &lt;chr&gt;           &lt;int&gt;          &lt;int&gt;           &lt;int&gt;
+1 my_database         2             61              61
+2 my_database         3            183             183
+3 my_database         4             71              71
+</code></pre>
+<h3>5. Read a table</h3>
+<pre><code class="language-r">cohort_counts &lt;- get_result_table(&quot;cg_cohort_count&quot;)
+print(cohort_counts)
+</code></pre>
+<p><code>cohort_counts</code> is an ordinary data frame. Use it like any other.</p>
+<h3>6. Pick columns and filter rows</h3>
+<p>Read only what you need. <code>columns</code> picks the columns, <code>filter</code> keeps the rows that match a condition, <code>limit</code> stops after a number of rows.</p>
+<pre><code class="language-r">big_cohorts &lt;- get_result_table(
+  &quot;cg_cohort_count&quot;,
+  columns = c(&quot;cohort_id&quot;, &quot;cohort_subjects&quot;),
+  filter  = &quot;cohort_subjects &gt; 100&quot;
+)
+print(big_cohorts)
+</code></pre>
+<pre><code># A tibble: 1 × 2
+  cohort_id cohort_subjects
+      &lt;int&gt;           &lt;int&gt;
+1         3             183
+</code></pre>
+<p>Some tables have upper-case column names, for example <code>ci_incidence_summary</code>. You can write the names in lower case in <code>columns</code> and <code>filter</code>. The data frame you get back has the table's own names, so make them lower case before you go on:</p>
+<pre><code class="language-r">overall &lt;- get_result_table(
+  &quot;ci_incidence_summary&quot;,
+  columns = c(&quot;target_cohort_definition_id&quot;, &quot;persons_at_risk&quot;, &quot;outcomes&quot;, &quot;incidence_rate_p100py&quot;),
+  filter  = &quot;gender_id IS NULL AND age_group_id IS NULL AND start_year IS NULL&quot;
+)
+names(overall) &lt;- tolower(names(overall))
+print(overall)
+</code></pre>
+<pre><code># A tibble: 2 × 4
+  target_cohort_definition_id persons_at_risk outcomes incidence_rate_p100py
+                        &lt;int&gt;           &lt;int&gt;    &lt;int&gt;                 &lt;dbl&gt;
+1                           2              61       15                  2.20
+2                           3             183       26                  1.18
+</code></pre>
+<p>In this table a row with no gender, no age group and no year is the overall figure for the cohort.</p>
+<h3>7. Run SQL</h3>
+<p>For totals, sorting and joins, write a query. Queries only read: the result is never changed.</p>
+<pre><code class="language-r">totals &lt;- query_result(&quot;
+  SELECT database_id, COUNT(*) AS cohorts, SUM(cohort_subjects) AS subjects
+  FROM cg_cohort_count
+  GROUP BY database_id
+&quot;)
+print(totals)
+</code></pre>
+<pre><code># A tibble: 1 × 3
+  database_id cohorts subjects
+  &lt;chr&gt;         &lt;dbl&gt;    &lt;dbl&gt;
+1 my_database       3      315
+</code></pre>
+<h3>8. Draw charts</h3>
+<p>The first chart in a notebook session can take longer, up to a minute or two, while ggplot2 is loaded. Later charts are quick.</p>
+<h4>Subjects per cohort</h4>
+<pre><code class="language-r">library(ggplot2)
+
+cohort_counts &lt;- get_result_table(&quot;cg_cohort_count&quot;)
+
+cohort_plot &lt;- ggplot(cohort_counts, aes(x = factor(cohort_id), y = cohort_subjects)) +
+  geom_col() +
+  labs(x = &quot;Cohort ID&quot;, y = &quot;Subjects&quot;, title = &quot;Subjects per cohort&quot;) +
+  theme_minimal()
+print(cohort_plot)
+</code></pre>
+<p><img alt="Bar chart: subjects per cohort" src="data:image/png;base64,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" /></p>
+<h4>Incidence rate by age group</h4>
+<p>This needs the Cohort Incidence tables. The query joins the rates with the names of the age groups, keeps the rows for all genders and all years, and leaves out rows that have no rate. It gives every column a lower-case name with <code>AS</code>.</p>
+<pre><code class="language-r">rates &lt;- query_result(&quot;
+  SELECT s.target_cohort_definition_id AS target_id,
+         s.tar_id                      AS tar_id,
+         a.age_group_name              AS age_group,
+         a.min_age                     AS min_age,
+         s.incidence_rate_p100py       AS rate
+  FROM ci_incidence_summary s
+  JOIN ci_age_group_def a ON a.age_group_id = s.age_group_id
+  WHERE s.gender_id IS NULL
+    AND s.start_year IS NULL
+    AND s.incidence_rate_p100py IS NOT NULL
+  ORDER BY target_id, min_age
+&quot;)
+if (nrow(rates) == 0) stop(&quot;This result has no incidence rates by age group.&quot;)
+
+# Keep one time at risk: the lowest ID that has rates
+tar &lt;- min(rates$tar_id)
+rates &lt;- rates[rates$tar_id == tar, ]
+print(rates)
+</code></pre>
+<pre><code># A tibble: 4 × 5
+  target_id tar_id age_group min_age  rate
+      &lt;int&gt;  &lt;int&gt; &lt;chr&gt;       &lt;int&gt; &lt;dbl&gt;
+1         2      1 20 - 29        20  1.76
+2         2      1 30 - 39        30  2.30
+3         3      1 20 - 29        20  1.33
+4         3      1 30 - 39        30  1.07
+</code></pre>
+<p>Some rates in a result are empty. The query leaves those rows out, so a cohort or an age group can be missing from the chart.</p>
+<p>Draw one line per target cohort:</p>
+<pre><code class="language-r">library(ggplot2)
+
+# Keep the age groups in order of age
+rates$age_group &lt;- factor(rates$age_group, levels = unique(rates$age_group[order(rates$min_age)]))
+
+incidence_plot &lt;- ggplot(rates, aes(x = age_group, y = rate,
+                                    colour = factor(target_id), group = target_id)) +
+  geom_line() +
+  geom_point() +
+  labs(x = &quot;Age group&quot;, y = &quot;Incidence rate per 100 person-years&quot;,
+       colour = &quot;Target cohort ID&quot;, title = &quot;Incidence rate by age group&quot;) +
+  theme_minimal()
+print(incidence_plot)
+</code></pre>
+<p><img alt="Line chart: incidence rate by age group, one line per target cohort" src="data:image/png;base64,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" /></p>
+<p>The names of the target cohorts are in the table <code>ci_target_def</code>.</p>
+<h3>Tips</h3>
+<ul>
+<li><strong>One result at a time.</strong> Loading another result replaces the one you had. To compare two results, read the tables you need from the first into data frames, then load the second.</li>
+<li><strong>Load again after a restart.</strong> After a kernel restart or a page reload, nothing is loaded. Run your <code>load_result()</code> cell again, then the cells after it.</li>
+<li><strong>The helpers don't download.</strong> A result must be in this browser before you can load it. If <code>available</code> is <code>FALSE</code> in <code>list_results()</code>, download the result in <strong>Studies</strong> → <strong>Results</strong>.</li>
+<li><strong>Large results.</strong> Loading reads every table, so a large result takes longer to load. After that, read only what you need: use <code>columns</code>, <code>filter</code> and <code>limit</code>, or let <code>query_result()</code> do the counting and summing, instead of reading a whole large table into a data frame.</li>
+<li><strong>Table names are exact.</strong> Write a table name as <code>list_result_tables()</code> shows it. Column names can be in any case.</li>
+</ul>
+<h3>See also</h3>
+<ul>
+<li>Reference: <a href="#list-results">list_results()</a> · <a href="#load-result">load_result()</a> · <a href="#list-result-tables">list_result_tables()</a> · <a href="#describe-result-table">describe_result_table()</a> · <a href="#get-result-table">get_result_table()</a> · <a href="#query-result">query_result()</a> · <a href="#result-connection">result_connection()</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul></section><section class="page" id="troubleshooting"><p class="kicker">Guide</p><h2>Troubleshooting</h2>
+<p>Every message rD2E can show, with what to do.</p>
+<h3>Signed out</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ATLAS shows <em>Your session has expired. Please sign in again.</em></td>
+<td>Sign in again. Then run your cells again from the top: the notebook's R session starts fresh.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Long sessions also expire. If rD2E calls start failing after the notebook has been open a long time, sign in again (reload the page if needed) and re-run your cells.</p>
+<h3>get_cohort_definition_set()</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Fetching cohortId: &lt;id&gt;</code> (red)</td>
+<td>Nothing. It's a progress message.</td>
+</tr>
+<tr>
+<td><code>Must provide a non-zero length cohortIds vector.</code></td>
+<td>Pass at least one cohort ID</td>
+</tr>
+<tr>
+<td><code>HTTP GET failed with status &lt;code&gt;: &lt;details&gt;</code></td>
+<td>Check the ID exists in ATLAS → Cohort Definitions. If you were signed out, sign in again and re-run.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>create_cohort_definition()</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Name must be provided and cannot be empty.</code></td>
+<td>Give the cohort a name</td>
+</tr>
+<tr>
+<td><code>Description must be provided and cannot be empty.</code></td>
+<td>Add a description</td>
+</tr>
+<tr>
+<td><code>Cohort definition must be provided and cannot be empty.</code></td>
+<td>Pass the definition</td>
+</tr>
+<tr>
+<td><code>cohort_definition must be a list or a JSON string.</code></td>
+<td>Pass a list or JSON text</td>
+</tr>
+<tr>
+<td><code>Cohort definition JSON must contain an 'expression' field.</code></td>
+<td>Use a complete ATLAS export</td>
+</tr>
+<tr>
+<td><code>Error occurred while creating cohort definition for cohort: &lt;name&gt;</code></td>
+<td>Sign in again and retry; if it persists, contact the platform team with the status code shown above it</td>
+</tr>
+</tbody>
+</table></div>
+<h3>create_options()</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>analysis_results_name must be a single string</code></td>
+<td>Pass one piece of text</td>
+</tr>
+<tr>
+<td><code>analysis_results_name must not contain control characters</code></td>
+<td>Remove line breaks and tabs</td>
+</tr>
+<tr>
+<td><code>analysis_results_name must be at most 255 characters</code></td>
+<td>Shorten the name</td>
+</tr>
+</tbody>
+</table></div>
+<h3>run_strategus_flow()</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>options must be provided; use create_options() to build them</code></td>
+<td>Pass <code>options = create_options(...)</code>. Nothing was submitted.</td>
+</tr>
+<tr>
+<td><code>Request failed with status code &lt;code&gt;</code></td>
+<td>Sign in again, re-run your cells, then submit again. If it persists, contact the platform team with the code.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Not an rD2E message, but common</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Requested package &lt;name&gt; not found in webR binary repo.</code></td>
+<td>The package isn't available in the notebook. Contact the platform team.</td>
+</tr>
+<tr>
+<td><code>object 'cohortDefinitionSet' not found</code> (or another name) <mark class="flag">TO VERIFY</mark> exact wording</td>
+<td>A cell above wasn't run. Run the cells from the top.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Results helpers</h3>
+<p>These are the messages of <code>list_results()</code>, <code>load_result()</code>, <code>list_result_tables()</code>, <code>describe_result_table()</code>, <code>get_result_table()</code>, <code>query_result()</code> and <code>result_connection()</code>.</p>
+<p>The notebook shows an error in red as <code>Error in unknown source:</code> followed by the message. The lines under it are technical details; you can ignore them. When a cell stops with an error, the output of its earlier lines is not shown.</p>
+<h4>Any results helper</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>No result is loaded. Run load_result("&lt;name&gt;") first — see list_results().</code></td>
+<td>Run your <code>load_result()</code> cell, then this cell again. This is normal after a kernel restart or a page reload: the loaded result is gone then.</td>
+</tr>
+</tbody>
+</table></div>
+<h4>list_results()</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Warning: <code>could not reach the results service; showing results available in this browser — reconnect the kernel if your session expired (&lt;details&gt;)</code></td>
+<td>The list shows only the results that are in this browser; you can still load them. To see the full list, sign in again and re-run your cells.</td>
+</tr>
+</tbody>
+</table></div>
+<h4>load_result()</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Loaded "&lt;name&gt;": &lt;n&gt; tables (&lt;k&gt; skipped)</code></td>
+<td>Nothing. The result is loaded.</td>
+</tr>
+<tr>
+<td>Warning: <code>&lt;k&gt; table(s) could not be read and were skipped: &lt;file&gt; (&lt;reason&gt;); ...</code></td>
+<td>The result is loaded without those files. Expect this for <code>resultsDataModelSpecification.csv</code>: a result holds several files with that name, the first one is loaded and the others are skipped with the reason <code>same table name as &lt;file&gt;, which was kept</code>. It does not affect your data. For any other file, check that the table you need is in <code>list_result_tables()</code>; if it is missing, contact the platform team with the warning text.</td>
+</tr>
+<tr>
+<td><code>No result matches "&lt;name&gt;". See list_results() for the available results.</code></td>
+<td>Check the name against <code>print(list_results())</code></td>
+</tr>
+<tr>
+<td><code>"&lt;name&gt;" matches &lt;n&gt; results, so nothing was loaded. Pick one by id, e.g. load_result(id = "&lt;id&gt;"):</code> followed by the list of matching results</td>
+<td>Several results have this name. Pick the one you want from the list (it shows when each was added) and load it with <code>load_result(id = "&lt;id&gt;")</code>.</td>
+</tr>
+<tr>
+<td><code>Result "&lt;name&gt;" is not available in this browser; download it in Studies → Results first.</code></td>
+<td>Download the result in ATLAS → <strong>Studies</strong> → <strong>Results</strong>, then run the cell again. In the list above, results marked <code>(not in this browser)</code> need the same.</td>
+</tr>
+<tr>
+<td><code>No result has id "&lt;id&gt;". See list_results().</code></td>
+<td>Copy the <code>id</code> from <code>print(list_results())</code></td>
+</tr>
+<tr>
+<td><code>`name` is required (or pass `id`). See list_results().</code></td>
+<td>Give a name: <code>load_result("my_result")</code></td>
+</tr>
+<tr>
+<td><code>`name` must be a single string, as shown by list_results().</code></td>
+<td>Pass one name, in quotes</td>
+</tr>
+<tr>
+<td><code>`id` must be a single result id. See list_results().</code></td>
+<td>Pass one ID, in quotes</td>
+</tr>
+<tr>
+<td><code>Could not read "&lt;name&gt;": &lt;reason&gt;</code> <mark class="flag">TO VERIFY</mark></td>
+<td>The file is damaged or is not a Strategus result. No result is loaded after this error. Download the result again in <strong>Studies</strong> → <strong>Results</strong> and load it again. If it persists, contact the platform team with the message.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A name that is not found, matches several results, or is not in this browser leaves the result you had loaded as it was.</p>
+<h4>list_result_tables(), describe_result_table(), get_result_table()</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Unknown table "&lt;name&gt;" — see list_result_tables().</code></td>
+<td>Check the name against <code>print(list_result_tables())</code>. Table names must match exactly, including upper and lower case. If the table is not in the list, the result was made without that module.</td>
+</tr>
+<tr>
+<td><code>`table` must be a single table name — see list_result_tables().</code></td>
+<td>Pass one table name, in quotes</td>
+</tr>
+<tr>
+<td><code>`n` must be a non-negative whole number.</code></td>
+<td>Use <code>n = 0</code>, <code>n = 5</code>, and so on</td>
+</tr>
+<tr>
+<td><code>Unknown column "&lt;name&gt;" in table "&lt;table&gt;" — see describe_result_table("&lt;table&gt;"). Columns are: &lt;list&gt;.</code></td>
+<td>Check the spelling against the list in the message. Case doesn't matter.</td>
+</tr>
+<tr>
+<td><code>`columns` must be a character vector of column names, e.g. c("cohort_id", "database_id").</code></td>
+<td>Pass the names in quotes inside <code>c(...)</code></td>
+</tr>
+<tr>
+<td><code>`columns` has duplicate names: "&lt;name&gt;".</code> (also <code>... given more than once (names are matched ignoring case).</code>)</td>
+<td>Name each column once</td>
+</tr>
+<tr>
+<td><code>`filter` must be a single non-empty string, e.g. "cohort_id = 1 AND database_id = 'x'".</code></td>
+<td>Pass the condition as one piece of text</td>
+</tr>
+<tr>
+<td><code>`filter` must be a single condition: a ';' outside strings and comments would start another statement.</code></td>
+<td>Remove the <code>;</code> from the filter</td>
+</tr>
+<tr>
+<td><code>`limit` must be a positive whole number.</code></td>
+<td>Use <code>limit = 1</code> or more</td>
+</tr>
+<tr>
+<td><code>get_result_table("&lt;table&gt;"): &lt;database message&gt;</code>, for example <code>Binder Error: Referenced column "&lt;name&gt;" not found in FROM clause!</code></td>
+<td>The filter is not valid SQL for this table. Check the column names with <code>describe_result_table()</code>, and put text values in single quotes.</td>
+</tr>
+</tbody>
+</table></div>
+<h4>query_result()</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>query_result: only read-only queries are allowed (SELECT, WITH, FROM, VALUES, TABLE, SUMMARIZE, DESCRIBE, SHOW, EXPLAIN); the loaded result is never changed. This statement starts with &lt;word&gt;.</code></td>
+<td>Queries can only read. Rewrite the statement as a <code>SELECT</code>. To change data, read it into a data frame and change the data frame.</td>
+</tr>
+<tr>
+<td><code>query_result: only one statement can be run per call.</code></td>
+<td>Remove the <code>;</code> between statements and run each query in its own <code>query_result()</code> call</td>
+</tr>
+<tr>
+<td><code>`sql` must be a single non-empty SQL string.</code></td>
+<td>Pass the query as one piece of text</td>
+</tr>
+<tr>
+<td><code>query_result: &lt;database message&gt;</code>, for example <code>Catalog Error: Table with name &lt;name&gt; does not exist!</code> or <code>Binder Error: Referenced column "&lt;name&gt;" not found in FROM clause!</code></td>
+<td>The SQL is not valid for this result. Check table names with <code>list_result_tables()</code> and column names with <code>describe_result_table()</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<h4>Not a results message, but common</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Error in `my_table[my_table$column_name == ..., ]`: An error occurred evaluating R code.</code> (or a similar error on a line that uses <code>$</code>)</td>
+<td>The column has another name in the data frame, often the same name in upper case. Print <code>names(my_table)</code>. Make the names lower case with <code>names(my_table) &lt;- tolower(names(my_table))</code>, or name the columns with <code>AS</code> in your SQL.</td>
+</tr>
+</tbody>
+</table></div></section>
+  </main>
+</div>
