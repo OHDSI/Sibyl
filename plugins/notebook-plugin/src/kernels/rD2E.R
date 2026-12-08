@@ -184,6 +184,53 @@
   list(status = status, content = tryCatch(.rD2E_from_json(body), error = function(e) body))
 }
 
+# Any-verb request that returns list(status, content) and never stops on an HTTP
+# status, so callers can turn 404 / 409 / 401 into friendly messages. Same
+# synchronous-XHR pattern as .rD2E_POST. content is the parsed JSON, or the raw
+# text when the body is not JSON. body_json = NULL sends no body. A network
+# failure (which makes a synchronous XHR throw) comes back as status 0, with the
+# error text as content.
+.rD2E_request <- function(method, url, headers = list(), body_json = NULL) {
+  js_method <- .rD2E_js_escape(method)
+  js_url <- .rD2E_js_escape(url)
+  js_send <- if (is.null(body_json)) {
+    "xhr.send();"
+  } else {
+    paste0("xhr.send('", .rD2E_js_escape(body_json), "');")
+  }
+
+  # Build setRequestHeader calls
+  header_lines <- ""
+  if (length(headers) > 0) {
+    header_lines <- paste0(
+      vapply(names(headers), function(k) {
+        paste0("xhr.setRequestHeader('",
+               .rD2E_js_escape(k), "','",
+               .rD2E_js_escape(headers[[k]]), "');")
+      }, character(1), USE.NAMES = FALSE),
+      collapse = ""
+    )
+  }
+
+  # Store result in globals to avoid returning JS objects from eval_js
+  webr::eval_js(paste0(
+    "(function(){",
+    "var xhr=new XMLHttpRequest();",
+    "xhr.open('", js_method, "','", js_url, "',false);",
+    "xhr.withCredentials=true;",
+    header_lines,
+    "try{", js_send,
+    "globalThis._rD2E_s=xhr.status;",
+    "globalThis._rD2E_b=xhr.responseText;",
+    "}catch(e){globalThis._rD2E_s=0;globalThis._rD2E_b=String(e);}",
+    "})()"
+  ))
+  status <- webr::eval_js("globalThis._rD2E_s")
+  body <- webr::eval_js("globalThis._rD2E_b")
+
+  list(status = status, content = tryCatch(.rD2E_from_json(body), error = function(e) body))
+}
+
 # =============================================================================
 # Internal API helpers
 # =============================================================================
@@ -432,4 +479,194 @@ create_options <- function(token_study_code = "",
     }
   }
   return(options)
+}
+
+# =============================================================================
+# Flow run helpers (status and cancel)
+# =============================================================================
+
+# Accepts a flow run id string, or the list returned by run_strategus_flow()
+# (which carries the id as `flowrunId`; `flowRunId` is accepted too).
+.rD2E_flow_run_id <- function(x) {
+  if (is.list(x)) {
+    # exact matching: `$` would also accept a partial name such as `flowrunIdentifier`
+    x <- if (!is.null(x[["flowrunId"]])) x[["flowrunId"]] else x[["flowRunId"]]
+  }
+  if (!is.character(x) || length(x) != 1 || is.na(x) || !nzchar(trimws(x))) {
+    stop("flowRunId must be a flow run id or the value returned by run_strategus_flow()",
+         call. = FALSE)
+  }
+  trimws(x)
+}
+
+.rD2E_flow_run_url <- function(id, action) {
+  host <- Sys.getenv("TREX__ENDPOINT_URL")
+  if (!nzchar(host)) {
+    stop("TREX__ENDPOINT_URL is not set, so the flow run cannot be reached",
+         call. = FALSE)
+  }
+  host <- sub("/+$", "", host)
+  paste0(host, "/jobplugins/prefect/jupyter-kernel/flow-run/",
+         utils::URLencode(id, reserved = TRUE), "/", action)
+}
+
+# Always stops. Uses the backend `message` when there is one. 400 (bad id) reads
+# the validator body {"errors":[{"msg":"..."}]}; status 0 is a network failure.
+.rD2E_flow_run_error <- function(status, content) {
+  backend_message <- NULL
+  if (is.list(content) && is.character(content$message) &&
+      length(content$message) == 1 && nzchar(content$message)) {
+    backend_message <- content$message
+  } else if (is.character(content) && length(content) == 1 && nzchar(trimws(content))) {
+    backend_message <- trimws(content)
+  }
+  code <- paste0(" (status ", status, ")")
+  if (status == 401 || status == 403) {
+    stop("Your session may have expired, or you do not have permission to do this",
+         code, ". Sign in again and re-run the cell.", call. = FALSE)
+  }
+  if (status == 404) {
+    stop("No Strategus flow run with that id was found", code, ".", call. = FALSE)
+  }
+  if (status == 0) {
+    stop("Could not reach the server (network error). Check your connection and re-run the cell.",
+         call. = FALSE)
+  }
+  if (status == 400) {
+    # The id validator answers {"errors":[{"msg":"..."}]}
+    detail <- tryCatch(content[["errors"]][[1]][["msg"]], error = function(e) NULL)
+    detail <- if (is.character(detail) && length(detail) == 1 && nzchar(detail)) {
+      paste0(" ", detail)
+    } else {
+      ""
+    }
+    stop("The server rejected the id: not a valid flow run id", code, ".", detail,
+         call. = FALSE)
+  }
+  if (is.null(backend_message)) backend_message <- "Request failed"
+  stop(backend_message, code, call. = FALSE)
+}
+
+# A 200 answer must be a JSON object that carries flowRunId. Anything else (an
+# HTML sign-in page, an empty body) means the request did not reach the API.
+.rD2E_flow_run_check_body <- function(content) {
+  if (!is.list(content) || is.null(content[["flowRunId"]])) {
+    stop("Unexpected answer from the server; your session may have expired. ",
+         "Sign in again and re-run the cell.", call. = FALSE)
+  }
+  invisible(content)
+}
+
+# ISO 8601 string (UTC, as sent by the backend) -> POSIXct UTC; NA when missing.
+# Only Z, +00:00 and -00:00 are read; any other offset gives NA rather than a
+# time that is silently wrong.
+.rD2E_flow_run_time <- function(x) {
+  na_time <- as.POSIXct(NA_real_, origin = "1970-01-01", tz = "UTC")
+  if (is.null(x) || !is.character(x) || length(x) != 1 || is.na(x) || !nzchar(x)) {
+    return(na_time)
+  }
+  x <- sub("(Z|[+-]00:?00)$", "", x)
+  if (grepl("[+-][0-9]{2}:?[0-9]{2}$", x)) return(na_time)
+  as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
+}
+
+#' Check the state of a Strategus flow run
+#'
+#' Prints a short summary and returns the details. When the run is COMPLETED and
+#' list_results() is available, the summary points to it for the result.
+#'
+#' @param flowRunId The flow run id, or the value returned by run_strategus_flow().
+#' @return A list with flowRunId, name, state, stateName, message, createdAt,
+#'   startTime, endTime and durationSeconds. state is one of SCHEDULED, PENDING,
+#'   RUNNING, COMPLETED, FAILED, CRASHED, CANCELLING, CANCELLED, PAUSED. The three
+#'   time fields are POSIXct in UTC. Missing values (for example endTime while the
+#'   run is still going) are NA, so every field is always present.
+get_strategus_flow_status <- function(flowRunId) {
+  id <- .rD2E_flow_run_id(flowRunId)
+  url <- .rD2E_flow_run_url(id, "status")
+  result <- .rD2E_request("GET", url, headers = list(
+    Authorization = paste0("Bearer ", Sys.getenv("TREX__AUTHORIZATION_TOKEN"))
+  ))
+  if (result$status != 200) {
+    .rD2E_flow_run_error(result$status, result$content)
+  }
+  .rD2E_flow_run_check_body(result$content)
+
+  body <- result$content
+  text_or_na <- function(x) {
+    if (is.null(x) || length(x) != 1 || is.na(x)) NA_character_ else as.character(x)
+  }
+  status <- list(
+    flowRunId = text_or_na(body$flowRunId),
+    name = text_or_na(body$name),
+    state = text_or_na(body$state),
+    stateName = text_or_na(body$stateName),
+    message = text_or_na(body$message),
+    createdAt = .rD2E_flow_run_time(body$createdAt),
+    startTime = .rD2E_flow_run_time(body$startTime),
+    endTime = .rD2E_flow_run_time(body$endTime),
+    durationSeconds = if (is.null(body$durationSeconds)) NA_real_
+                      else as.numeric(body$durationSeconds)
+  )
+
+  show_time <- function(t) {
+    if (is.na(t)) "-" else format(t, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")
+  }
+  lines <- c(
+    paste0("Flow run ", status$flowRunId),
+    paste0("  State:    ", status$state),
+    if (!is.na(status$message) && nzchar(status$message)) {
+      paste0("  Message:  ", status$message)
+    },
+    paste0("  Started:  ", show_time(status$startTime)),
+    paste0("  Ended:    ", show_time(status$endTime)),
+    paste0("  Duration: ",
+           if (is.na(status$durationSeconds)) "-"
+           else sprintf("%.1f seconds", status$durationSeconds))
+  )
+  if (identical(status$state, "CANCELLING")) {
+    lines <- c(lines, "The run is being cancelled.")
+  }
+  if (identical(status$state, "COMPLETED") && exists("list_results", mode = "function")) {
+    lines <- c(lines, "Use list_results() to find the result.")
+  }
+  message(paste(lines, collapse = "\n"))
+
+  status
+}
+
+#' Cancel a Strategus flow run
+#'
+#' Asks the backend to stop the run. A run that has not started yet is cancelled
+#' at once. A run that is going is first set to CANCELLING and can take up to a
+#' minute to stop; use get_strategus_flow_status() to check. A run that already
+#' finished (COMPLETED, FAILED, CRASHED or CANCELLED) cannot be cancelled and the
+#' backend message says why.
+#'
+#' @param flowRunId The flow run id, or the value returned by run_strategus_flow().
+#' @return The backend answer (flowRunId, state and status), invisibly. state is
+#'   CANCELLING or CANCELLED.
+cancel_strategus_flow <- function(flowRunId) {
+  id <- .rD2E_flow_run_id(flowRunId)
+  url <- .rD2E_flow_run_url(id, "cancellation")
+  result <- .rD2E_request("POST", url, headers = list(
+    Authorization = paste0("Bearer ", Sys.getenv("TREX__AUTHORIZATION_TOKEN"))
+  ))
+  if (result$status != 200) {
+    .rD2E_flow_run_error(result$status, result$content)
+  }
+  .rD2E_flow_run_check_body(result$content)
+
+  body <- result$content
+  # An older backend sends no `state`; its status text says the run is cancelled.
+  cancelled <- identical(body[["state"]], "CANCELLED") ||
+    (is.null(body[["state"]]) && identical(body[["status"]], "Flow run cancelled"))
+  if (cancelled) {
+    message(paste0("Flow run ", id, " cancelled"))
+  } else {
+    message(paste0("Cancellation requested for flow run ", id, ".\n",
+                   "The run can take up to a minute to stop. ",
+                   "Use get_strategus_flow_status() to check."))
+  }
+  invisible(body)
 }
