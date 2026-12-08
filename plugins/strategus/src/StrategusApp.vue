@@ -29,13 +29,11 @@ import TreatmentPatternsPanel from './views/modules/TreatmentPatternsPanel.vue';
 import EvidenceSynthesisPanel from './views/modules/EvidenceSynthesisPanel.vue';
 import { useStrategusStore } from './store/useStrategusStore';
 import { useStudiesStore } from './store/useStudiesStore';
-import { useBeforeUnloadGuard } from './composables/useBeforeUnloadGuard';
 
 const props = defineProps<{ authContext: unknown; messageBus: unknown }>();
 provide('messageBus', props.messageBus);
 const store = useStrategusStore();
 const studiesStore = useStudiesStore();
-useBeforeUnloadGuard(() => studiesStore.isDirty);
 
 const panelMap: Record<string, unknown> = {
   overview: OverviewPanel,

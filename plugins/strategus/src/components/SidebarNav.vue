@@ -17,18 +17,8 @@
       <div class="sidebar-nav__study-name text-truncate">
         {{ store.studyName.trim() || 'Untitled Study' }}
       </div>
-      <div class="sidebar-nav__status">
-        <AtlasChip
-          :tone="studiesStore.isDirty ? 'warning' : 'info'"
-          size="sm"
-          :title="savedAtLabel ?? undefined"
-          data-testid="study-status-chip"
-        >{{ studiesStore.isDirty ? 'Unsaved changes' : 'Saved' }}</AtlasChip>
-        <span
-          v-if="!studiesStore.isDirty && savedAtLabel"
-          class="sidebar-nav__saved-at text-caption text-medium-emphasis"
-          data-testid="study-last-saved"
-        >{{ savedAtLabel }}</span>
+      <div class="sidebar-nav__draft-badge text-caption text-medium-emphasis">
+        {{ studiesStore.currentRowId ? 'SAVED' : 'UNSAVED' }}
       </div>
     </div>
 
@@ -121,25 +111,17 @@
 
     <!-- Persistent Save / Delete / Run action bar, visible on every editor panel -->
     <SidebarActions />
-
-    <!-- Warns before "All Studies" discards unsaved edits -->
-    <UnsavedChangesDialog
-      :open="leaveDialogOpen"
-      @stay="leaveDialogOpen = false"
-      @leave="onLeave"
-    />
   </nav>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { AtlasChip, AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
+import { computed } from 'vue';
+import { AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useStudiesStore } from '../store/useStudiesStore';
 import { useValidation } from '../store/validation';
 import SidebarItem from './SidebarItem.vue';
 import SidebarActions from './SidebarActions.vue';
-import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 import type { SidebarItem as SidebarItemType, ValidationStatus } from '../models/Validation';
 
 const store = useStrategusStore();
@@ -236,24 +218,17 @@ function scrollTo(anchorId: string) {
   document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-const leaveDialogOpen = ref(false);
-
-const savedAtLabel = computed(() =>
-  studiesStore.lastSavedAt ? new Date(studiesStore.lastSavedAt).toLocaleString() : null,
-);
-
-// "All Studies" never saves. A clean study closes at once; a dirty one asks first.
-function handleBack(): void {
-  if (!studiesStore.isDirty) {
-    studiesStore.closeEditor();
-    return;
+async function handleBack(): Promise<void> {
+  // Only persist if the study already exists on the server or the user gave
+  // it a name — an untitled, never-saved study shouldn't be created on Back.
+  // An unchanged saved study is skipped so its updatedAt doesn't move.
+  if (studiesStore.currentRowId || store.studyName.trim()) {
+    try {
+      await studiesStore.saveIfChanged();
+    } catch (e) {
+      console.error('Failed to save study', e);
+    }
   }
-  leaveDialogOpen.value = true;
-}
-
-// Edits are discarded; closeEditor resets the saved state.
-function onLeave(): void {
-  leaveDialogOpen.value = false;
   studiesStore.closeEditor();
 }
 </script>
@@ -299,15 +274,9 @@ function onLeave(): void {
   color: rgba(0, 0, 0, 0.87);
 }
 
-.sidebar-nav__status {
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sidebar-nav__saved-at {
-  font-size: 10px;
+.sidebar-nav__draft-badge {
+  margin-top: 2px;
+  letter-spacing: 0.08em;
 }
 
 .sidebar-nav__body {

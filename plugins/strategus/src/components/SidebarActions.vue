@@ -23,7 +23,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import RunAnalysisDialog from './RunAnalysisDialog.vue';
 import SubmitToNetworkDialog from './SubmitToNetworkDialog.vue';
@@ -56,18 +56,12 @@ onMounted(async () => {
   ]);
 });
 
-// The persisted state follows the store's isDirty, so it agrees with the sidebar
-// header chip and is correct on open without needing a Save click. A transient
+// The persisted state is derived from the store's currentRowId so it agrees with the
+// sidebar header badge and is correct on open without needing a Save click. A transient
 // message (save timestamp, or an error) overrides it after an explicit action.
-const savedState = computed(() => (studies.isDirty ? 'Unsaved changes' : 'Saved'));
+const savedState = computed(() => (studies.currentRowId ? 'Saved' : 'Unsaved'));
 const transient = ref<string | null>(null);
 const stateText = computed(() => transient.value ?? savedState.value);
-
-// A "Saved · <time>" message must not outlive the save: clear it on the next edit.
-// An error message stays until the next action.
-watch(() => studies.isDirty, (dirty) => {
-  if (dirty && !stateError.value) transient.value = null;
-});
 
 async function onSave() {
   saving.value = true; stateError.value = false; transient.value = null;
