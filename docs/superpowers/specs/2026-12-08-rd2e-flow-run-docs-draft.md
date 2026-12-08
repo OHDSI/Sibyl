@@ -34,7 +34,7 @@ A list. It is also summarised in the notebook output.
 |---|---|
 | `flowRunId` | The run ID. |
 | `name` | The run name. |
-| `state` | One of `SCHEDULED`, `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CRASHED`, `CANCELLING`, `CANCELLED`, `PAUSED`. |
+| `state` | One of `SCHEDULED`, `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CRASHED`, `CANCELLING`, `CANCELLED`, `PAUSED`. `CANCELLING` means a cancel was requested and the run is still stopping. |
 | `stateName` | The state in words, for example `Running`. |
 | `message` | A note about the state, for example the reason a run failed. `NA` if there is none. |
 | `createdAt` | When the run was created (UTC date-time). |
@@ -55,7 +55,7 @@ Flow run 923fb707-c76f-45cd-ba05-4a8c8d03a214
 Use list_results() to find the result.
 ```
 
-When the state is `COMPLETED` and [list_results()](list_results.md) is available in your notebook, the output ends with a pointer to it. If `list_results()` is not available, that last line is left out.
+When the state is `COMPLETED` and [list_results()](list_results.md) is available in your notebook, the output ends with a pointer to it. If `list_results()` is not available, that last line is left out. When the state is `CANCELLING`, the output ends with `The run is being cancelled.`
 
 ## Important
 
@@ -108,7 +108,16 @@ cancel_strategus_flow(flowRunId)
 
 ## Value
 
-The answer from D2E (the run ID and `"Flow run cancelled"`), returned without printing. The notebook output shows:
+The answer from D2E (a list with the run ID, `state` and `status`), returned without printing. `state` is `"CANCELLING"` or `"CANCELLED"`.
+
+For a run that is going, D2E asks the run to stop. The notebook output shows:
+
+```
+Cancellation requested for flow run 923fb707-c76f-45cd-ba05-4a8c8d03a214.
+The run can take up to a minute to stop. Use get_strategus_flow_status() to check.
+```
+
+A run that has not started yet is cancelled at once. The notebook output shows:
 
 ```
 Flow run 923fb707-c76f-45cd-ba05-4a8c8d03a214 cancelled
@@ -117,8 +126,10 @@ Flow run 923fb707-c76f-45cd-ba05-4a8c8d03a214 cancelled
 ## Important
 
 - **A finished run cannot be cancelled.** If the run is `COMPLETED`, `FAILED`, `CRASHED` or already `CANCELLED`, you get an error such as `Flow run already finished with state COMPLETED (status 409)`. Nothing is changed.
+- **The run can take up to a minute to stop.** Right after you cancel, the state is `CANCELLING`. It becomes `CANCELLED` when the run has stopped.
+- Use [get_strategus_flow_status()](get_strategus_flow_status.md) to see the run reach `CANCELLED`.
+- If you cancel a run that is already `CANCELLING`, you get the same "Cancellation requested" answer. Nothing is changed.
 - Cancelling stops the run. It cannot be resumed; submit a new run instead.
-- Use [get_strategus_flow_status()](get_strategus_flow_status.md) afterwards to see the run reach `CANCELLED`. It can show `CANCELLING` for a short time first.
 
 ## Examples
 

@@ -307,6 +307,24 @@ test_that("get_strategus_flow_status never shows the list_results() hint for oth
   expect_false(grepl("list_results", out, fixed = TRUE))
 })
 
+test_that("get_strategus_flow_status prints a note for a CANCELLING run and no results hint", {
+  setup_env()
+  reply(200L, status_body(state = "CANCELLING", stateName = "Cancelling"))
+  out <- with_list_results(TRUE, captured_messages(get_strategus_flow_status(run_id)))
+  expect_match(out, "State:    CANCELLING", fixed = TRUE)
+  expect_match(out, "The run is being cancelled.", fixed = TRUE)
+  expect_false(grepl("list_results", out, fixed = TRUE))
+})
+
+test_that("get_strategus_flow_status does not print the cancelling note for other states", {
+  setup_env()
+  for (st in c("RUNNING", "CANCELLED")) {
+    reply(200L, status_body(state = st))
+    out <- captured_messages(get_strategus_flow_status(run_id))
+    expect_false(grepl("being cancelled", out, fixed = TRUE), info = st)
+  }
+})
+
 test_that("get_strategus_flow_status prints a summary for a run that has not started", {
   setup_env()
   reply(200L, status_body(state = "SCHEDULED", stateName = "Scheduled",
@@ -381,9 +399,14 @@ test_that("get_strategus_flow_status stops when the endpoint URL is empty", {
 })
 
 # ---- cancel_strategus_flow -----------------------------------------------------------
+cancelled_body <- list(flowRunId = run_id, state = "CANCELLED", status = "Flow run cancelled")
+cancelling_body <- list(flowRunId = run_id, state = "CANCELLING",
+                        status = "Flow run cancellation requested")
+old_cancelled_body <- list(flowRunId = run_id, status = "Flow run cancelled")
+
 test_that("cancel_strategus_flow sends POST /cancellation with the bearer token", {
   setup_env()
-  reply(200L, list(flowRunId = run_id, status = "Flow run cancelled"))
+  reply(200L, cancelled_body)
   suppressMessages(cancel_strategus_flow(run_id))
   call <- last_call()
   expect_identical(call$method, "POST")
@@ -396,7 +419,7 @@ test_that("cancel_strategus_flow sends POST /cancellation with the bearer token"
 
 test_that("cancel_strategus_flow handles a trailing slash and a list id", {
   setup_env("https://d2e.example.com/")
-  reply(200L, list(flowRunId = run_id, status = "Flow run cancelled"))
+  reply(200L, cancelled_body)
   suppressMessages(cancel_strategus_flow(list(flowrunId = run_id)))
   expect_identical(
     last_call()$url,
@@ -404,14 +427,46 @@ test_that("cancel_strategus_flow handles a trailing slash and a list id", {
   )
 })
 
-test_that("cancel_strategus_flow prints a confirmation and returns the content invisibly", {
+test_that("cancel_strategus_flow prints 'cancelled' when the state is CANCELLED", {
   setup_env()
-  content <- list(flowRunId = run_id, status = "Flow run cancelled")
-  reply(200L, content)
+  reply(200L, cancelled_body)
   out <- captured_messages(res <- withVisible(cancel_strategus_flow(run_id)))
-  expect_match(out, paste0("Flow run ", run_id, " cancelled"), fixed = TRUE)
+  expect_identical(out, paste0("Flow run ", run_id, " cancelled\n"))
   expect_false(res$visible)
-  expect_identical(res$value, content)
+  expect_identical(res$value, cancelled_body)
+  expect_identical(res$value$state, "CANCELLED")
+})
+
+test_that("cancel_strategus_flow says the cancellation was requested when the state is CANCELLING", {
+  setup_env()
+  reply(200L, cancelling_body)
+  out <- captured_messages(res <- withVisible(cancel_strategus_flow(run_id)))
+  expect_identical(
+    out,
+    paste0("Cancellation requested for flow run ", run_id, ".\n",
+           "The run can take up to a minute to stop. ",
+           "Use get_strategus_flow_status() to check.\n")
+  )
+  expect_false(grepl("cancelled", out, fixed = TRUE))
+  expect_false(res$visible)
+  expect_identical(res$value, cancelling_body)
+  expect_identical(res$value$state, "CANCELLING")
+})
+
+test_that("cancel_strategus_flow reads an old answer without state as cancelled", {
+  setup_env()
+  reply(200L, old_cancelled_body)
+  out <- captured_messages(res <- withVisible(cancel_strategus_flow(run_id)))
+  expect_identical(out, paste0("Flow run ", run_id, " cancelled\n"))
+  expect_false(res$visible)
+  expect_identical(res$value, old_cancelled_body)
+})
+
+test_that("cancel_strategus_flow treats an answer without state and with other text as requested", {
+  setup_env()
+  reply(200L, list(flowRunId = run_id, status = "Something else"))
+  out <- captured_messages(cancel_strategus_flow(run_id))
+  expect_match(out, "Cancellation requested for flow run", fixed = TRUE)
 })
 
 test_that("cancel_strategus_flow shows the backend message on 409", {

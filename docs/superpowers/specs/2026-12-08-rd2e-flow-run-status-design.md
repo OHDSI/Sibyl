@@ -33,7 +33,7 @@ Findings that shape the design:
 | Cancel on finished run | refuse with 409 and a clear message |
 | R names | `get_strategus_flow_status`, `cancel_strategus_flow` (later `get_strategus_flow_logs`) |
 | R input | id string, or the list returned by `run_strategus_flow` |
-| Completed run | print a hint to use `list_results()` |
+| Completed run | print a hint to use `list_results()`, only when state is COMPLETED and `list_results` exists |
 | Repos | PR 1 in Data2Evidence (backend), PR 2 in trex-notebook. Old `webr-notebook` copy not touched |
 | Branches | new worktree from latest `origin/develop` in each repo |
 
@@ -58,11 +58,20 @@ Findings that shape the design:
 ```
 
 `state` is Prefect `state.type` (SCHEDULED, PENDING, RUNNING, COMPLETED, FAILED,
-CRASHED, CANCELLING, CANCELLED, PAUSED).
+CRASHED, CANCELLING, CANCELLED, PAUSED). After a cancel request the status route
+can return `state: "CANCELLING"` (`stateName` "Cancelling") until the run stops.
 
 `POST /jobplugins/prefect/jupyter-kernel/flow-run/:id/cancellation`
 
-- 200 `{ "flowRunId": "...", "status": "Flow run cancelled" }`
+- 200 `{ "flowRunId": "<uuid>", "state": "CANCELLING" | "CANCELLED", "status": "Flow run cancellation requested" | "Flow run cancelled" }`
+  - The backend now asks Prefect to stop the run (state CANCELLING). The real process
+    can take up to about a minute to stop.
+  - `state` is `CANCELLED` when the run had not started yet (it is cancelled at once),
+    otherwise `CANCELLING`.
+  - Cancelling a run that is already CANCELLING answers 200 again with
+    `state: "CANCELLING"`.
+  - Older backends answered `{ "flowRunId": "...", "status": "Flow run cancelled" }`
+    with no `state`. The R helper still reads that as cancelled.
 - 409 `{ "message": "Flow run already finished with state COMPLETED" }` when the state
   is COMPLETED, FAILED, CRASHED or CANCELLED.
 
@@ -128,11 +137,17 @@ Exported:
 
 - `get_strategus_flow_status(flowRunId)`: GET `/status`. Prints a short summary
   (id, state, message, started, ended, duration) via `message()`; when state is
-  COMPLETED adds "Use list_results() to find the result."; when FAILED/CRASHED shows
-  the state message. Returns the list invisibly-friendly (plain list, times as
+  COMPLETED and `list_results` exists adds "Use list_results() to find the result."
+  (not printed for other states); when CANCELLING adds "The run is being cancelled.";
+  when FAILED/CRASHED shows the state message. Returns the list invisibly-friendly (plain list, times as
   POSIXct).
-- `cancel_strategus_flow(flowRunId)`: POST `/cancellation`. On 200 prints
-  "Flow run <id> cancelled"; on 409 stops with the backend message.
+- `cancel_strategus_flow(flowRunId)`: POST `/cancellation`. On 200:
+  - `state` is `CANCELLED` (or `state` is missing and status is "Flow run cancelled",
+    an older backend): prints "Flow run <id> cancelled".
+  - otherwise (CANCELLING): prints "Cancellation requested for flow run <id>." and
+    "The run can take up to a minute to stop. Use get_strategus_flow_status() to check."
+  - Returns the answer (flowRunId, state, status) invisibly.
+  - On 409 it stops with the backend message.
 
 ### Wiring, tests, docs
 
@@ -176,7 +191,9 @@ Exported:
 - End to end on the d2e local stack (deploy steps from trex-notebook `CLAUDE.md`):
   log in as a `STUDY_WRITE_DQD_RESEARCHER` (non-admin) user, in an R cell run
   `run <- run_strategus_flow(...)`, then `get_strategus_flow_status(run)` until it
-  ends; start another run and `cancel_strategus_flow(run)`; call cancel again and
-  expect the "already finished" message; call status with a non-Strategus flow run
+  ends; start another run and `cancel_strategus_flow(run)` (expect "Cancellation
+  requested", then `get_strategus_flow_status(run)` shows CANCELLING and later
+  CANCELLED); once it is CANCELLED, call cancel again and expect the "already
+  finished" message; call status with a non-Strategus flow run
   id and expect "not found". Confirm the same user still gets 403 on the admin route
   `/jobplugins/prefect/flow-run/:id/state`.

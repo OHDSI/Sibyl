@@ -624,6 +624,9 @@ get_strategus_flow_status <- function(flowRunId) {
            if (is.na(status$durationSeconds)) "-"
            else sprintf("%.1f seconds", status$durationSeconds))
   )
+  if (identical(status$state, "CANCELLING")) {
+    lines <- c(lines, "The run is being cancelled.")
+  }
   if (identical(status$state, "COMPLETED") && exists("list_results", mode = "function")) {
     lines <- c(lines, "Use list_results() to find the result.")
   }
@@ -634,11 +637,15 @@ get_strategus_flow_status <- function(flowRunId) {
 
 #' Cancel a Strategus flow run
 #'
-#' Stops the run. A run that already finished (COMPLETED, FAILED, CRASHED or
-#' CANCELLED) cannot be cancelled and the backend message says why.
+#' Asks the backend to stop the run. A run that has not started yet is cancelled
+#' at once. A run that is going is first set to CANCELLING and can take up to a
+#' minute to stop; use get_strategus_flow_status() to check. A run that already
+#' finished (COMPLETED, FAILED, CRASHED or CANCELLED) cannot be cancelled and the
+#' backend message says why.
 #'
 #' @param flowRunId The flow run id, or the value returned by run_strategus_flow().
-#' @return The backend answer (flowRunId and status), invisibly.
+#' @return The backend answer (flowRunId, state and status), invisibly. state is
+#'   CANCELLING or CANCELLED.
 cancel_strategus_flow <- function(flowRunId) {
   id <- .rD2E_flow_run_id(flowRunId)
   url <- .rD2E_flow_run_url(id, "cancellation")
@@ -649,6 +656,17 @@ cancel_strategus_flow <- function(flowRunId) {
     .rD2E_flow_run_error(result$status, result$content)
   }
   .rD2E_flow_run_check_body(result$content)
-  message(paste0("Flow run ", id, " cancelled"))
-  invisible(result$content)
+
+  body <- result$content
+  # An older backend sends no `state`; its status text says the run is cancelled.
+  cancelled <- identical(body[["state"]], "CANCELLED") ||
+    (is.null(body[["state"]]) && identical(body[["status"]], "Flow run cancelled"))
+  if (cancelled) {
+    message(paste0("Flow run ", id, " cancelled"))
+  } else {
+    message(paste0("Cancellation requested for flow run ", id, ".\n",
+                   "The run can take up to a minute to stop. ",
+                   "Use get_strategus_flow_status() to check."))
+  }
+  invisible(body)
 }
