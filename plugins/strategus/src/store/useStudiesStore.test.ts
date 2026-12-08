@@ -132,10 +132,10 @@ describe('useStudiesStore (GraphQL-backed)', () => {
   });
 });
 
-// #3802: leaving via All Studies must not re-save (and bump updatedAt for) a
-// study the user only looked at.
-describe('saveIfChanged (skip unchanged saved study)', () => {
+// #3563: the Study page needs to know when the open study has unsaved changes.
+describe('isDirty / lastSavedAt', () => {
   const UPDATED = { updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null } };
+  const SERVER_TIME = '2026-01-02T03:04:05.000Z';
 
   // Open R1 with a spec produced by the real serializer, as the server would hold it.
   async function openSaved() {
@@ -152,7 +152,9 @@ describe('saveIfChanged (skip unchanged saved study)', () => {
     setActivePinia(createPinia());
 
     request.mockResolvedValueOnce({
-      allNotebookAnalysisDefinitions: { nodes: [{ rowId: 'R1', name: 'Study A', description: 'd', spec }] },
+      allNotebookAnalysisDefinitions: {
+        nodes: [{ rowId: 'R1', name: 'Study A', description: 'd', spec, updatedAt: SERVER_TIME }],
+      },
     });
     const s = useStudiesStore();
     await s.openStudy('R1');
@@ -164,68 +166,126 @@ describe('saveIfChanged (skip unchanged saved study)', () => {
     request.mockReset();
   });
 
-  it('skips the update when an opened study is unchanged', async () => {
+  it('is false in list mode', () => {
+    setActivePinia(createPinia());
+    const s = useStudiesStore();
+    expect(s.isDirty).toBe(false);
+    expect(s.lastSavedAt).toBeNull();
+  });
+
+  it('opening a saved study is clean and lastSavedAt is the server updatedAt', async () => {
     const { s } = await openSaved();
-    expect(await s.saveIfChanged()).toBe(false);
-    expect(request).not.toHaveBeenCalled();
+    expect(s.isDirty).toBe(false);
+    expect(s.lastSavedAt).toBe(SERVER_TIME);
   });
 
-  it('updates when metadata changed', async () => {
-    const { s, strat } = await openSaved();
-    strat.description = 'changed';
-    request.mockResolvedValueOnce(UPDATED);
-    expect(await s.saveIfChanged()).toBe(true);
-    const [q, vars] = request.mock.calls[0];
-    expect(q).toContain('updateNotebookAnalysisDefinitionByRowId');
-    expect(vars).toMatchObject({ id: 'R1', patch: { description: 'changed' } });
+  it('GET query asks for updatedAt', async () => {
+    setActivePinia(createPinia());
+    request.mockResolvedValueOnce({ allNotebookAnalysisDefinitions: { nodes: [] } });
+    await useStudiesStore().openStudy('R1');
+    expect(request.mock.calls[0][0]).toContain('updatedAt');
   });
 
-  it('updates when the analysis spec changed', async () => {
-    const { s, strat } = await openSaved();
-    strat.outcomes = [{ cohortId: 1, cleanWindow: 30 }] as never;
-    request.mockResolvedValueOnce(UPDATED);
-    expect(await s.saveIfChanged()).toBe(true);
-    expect(request).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips when a change was reverted', async () => {
+  it('editing the name makes it dirty', async () => {
     const { s, strat } = await openSaved();
     strat.studyName = 'Other';
-    strat.studyName = 'Study A';
-    expect(await s.saveIfChanged()).toBe(false);
-    expect(request).not.toHaveBeenCalled();
+    expect(s.isDirty).toBe(true);
   });
 
-  it('after a successful save, the saved content becomes the new baseline', async () => {
+  it('editing the description makes it dirty', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'changed';
+    expect(s.isDirty).toBe(true);
+  });
+
+  it('editing the analysis spec makes it dirty', async () => {
+    const { s, strat } = await openSaved();
+    strat.outcomes = [{ cohortId: 1, cleanWindow: 30 }] as never;
+    expect(s.isDirty).toBe(true);
+  });
+
+  it('editing a nested spec setting makes it dirty', async () => {
+    const { s, strat } = await openSaved();
+    strat.cohortMethodSettings.analyses[0].psAdjustmentMethod = 'stratification';
+    expect(s.isDirty).toBe(true);
+  });
+
+  it('editing back to the saved value is clean again', async () => {
+    const { s, strat } = await openSaved();
+    strat.studyName = 'Other';
+    strat.description = 'changed';
+    expect(s.isDirty).toBe(true);
+    strat.studyName = 'Study A';
+    strat.description = 'd';
+    expect(s.isDirty).toBe(false);
+  });
+
+  it('a successful save makes it clean and updates lastSavedAt', async () => {
     const { s, strat } = await openSaved();
     strat.description = 'changed';
     request.mockResolvedValueOnce(UPDATED);
     await s.saveCurrent();
-    request.mockClear();
-    expect(await s.saveIfChanged()).toBe(false);
-    expect(request).not.toHaveBeenCalled();
+    const sentAt = request.mock.calls[0][1].patch.updatedAt;
+    expect(s.isDirty).toBe(false);
+    expect(s.lastSavedAt).toBe(sentAt);
+    expect(s.lastSavedAt).not.toBe(SERVER_TIME);
   });
 
-  it('a failed save stays dirty', async () => {
+  it('a failed save stays dirty and keeps lastSavedAt', async () => {
     const { s, strat } = await openSaved();
     strat.description = 'changed';
     request.mockRejectedValueOnce(new Error('network'));
-    await expect(s.saveIfChanged()).rejects.toThrow('network');
-    request.mockResolvedValueOnce(UPDATED);
-    expect(await s.saveIfChanged()).toBe(true);
+    await expect(s.saveCurrent()).rejects.toThrow('network');
+    expect(s.isDirty).toBe(true);
+    expect(s.lastSavedAt).toBe(SERVER_TIME);
   });
 
-  it('still creates a new (never-saved) study', async () => {
+  it('an edit made while a save is in flight stays dirty after it resolves', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'first';
+    let resolve!: (v: unknown) => void;
+    request.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const saving = s.saveCurrent();
+    strat.description = 'second';
+    resolve(UPDATED);
+    await saving;
+    expect(s.isDirty).toBe(true);
+    // A follow-up save of the latest content makes it clean.
+    request.mockResolvedValueOnce(UPDATED);
+    await s.saveCurrent();
+    expect(s.isDirty).toBe(false);
+  });
+
+  it('a new never-saved study is dirty; the first save makes it clean and sets the rowId', async () => {
     setActivePinia(createPinia());
     const s = useStudiesStore();
     s.openNew();
+    expect(s.isDirty).toBe(true);
+    expect(s.lastSavedAt).toBeNull();
     useStrategusStore().studyName = 'New';
+    expect(s.isDirty).toBe(true);
     request.mockResolvedValueOnce({
       createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: 'R9' } },
     });
-    expect(await s.saveIfChanged()).toBe(true);
-    expect(request.mock.calls[0][0]).toContain('createNotebookAnalysisDefinition');
+    await s.saveCurrent();
     expect(s.currentRowId).toBe('R9');
+    expect(s.isDirty).toBe(false);
+    expect(s.lastSavedAt).not.toBeNull();
+    expect(Number.isNaN(Date.parse(s.lastSavedAt as string))).toBe(false);
+  });
+
+  it('closeEditor resets to clean with no lastSavedAt', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'changed';
+    s.closeEditor();
+    expect(s.isDirty).toBe(false);
+    expect(s.lastSavedAt).toBeNull();
+    expect(s.mode).toBe('list');
+  });
+
+  it('saveIfChanged is gone from the store', async () => {
+    const { s } = await openSaved();
+    expect((s as unknown as Record<string, unknown>).saveIfChanged).toBeUndefined();
   });
 });
 
