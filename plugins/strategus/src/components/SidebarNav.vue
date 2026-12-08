@@ -221,9 +221,10 @@ function scrollTo(anchorId: string) {
 async function handleBack(): Promise<void> {
   // Only persist if the study already exists on the server or the user gave
   // it a name — an untitled, never-saved study shouldn't be created on Back.
+  // An unchanged saved study is skipped so its updatedAt doesn't move.
   if (studiesStore.currentRowId || store.studyName.trim()) {
     try {
-      await studiesStore.saveCurrent();
+      await studiesStore.saveIfChanged();
     } catch (e) {
       console.error('Failed to save study', e);
     }

@@ -15,7 +15,7 @@ vi.mock('../api/graphqlClient', () => ({
 
 import { useStudiesStore } from './useStudiesStore';
 import { useStrategusStore } from './useStrategusStore';
-import { deserializeSpec, parseTciRestriction } from '../services/SpecDeserializer';
+import { deserializeSpec, importSpec, parseTciRestriction } from '../services/SpecDeserializer';
 import type { serializeSpec as SerializeSpecFn } from '../services/SpecSerializer';
 
 describe('useStudiesStore (GraphQL-backed)', () => {
@@ -129,6 +129,148 @@ describe('useStudiesStore (GraphQL-backed)', () => {
     expect(out).toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('strategus-plugin:studies')).toBeNull();
+  });
+});
+
+// #3802: leaving via All Studies must not re-save (and bump updatedAt for) a
+// study the user only looked at.
+describe('saveIfChanged (skip unchanged saved study)', () => {
+  const UPDATED = { updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null } };
+
+  // Open R1 with a spec produced by the real serializer, as the server would hold it.
+  async function openSaved() {
+    const { serializeSpec } = await vi.importActual<{ serializeSpec: typeof SerializeSpecFn }>(
+      '../services/SpecSerializer'
+    );
+    setActivePinia(createPinia());
+    const src = useStrategusStore();
+    src.studyName = 'Study A';
+    src.cohorts = [
+      { cohortId: 1, cohortName: 'Target', role: 'Target', subjectCount: 10, cohortDefinition: '{"t":1}' },
+    ] as never;
+    const spec = serializeSpec(src as unknown as Parameters<typeof serializeSpec>[0]);
+    setActivePinia(createPinia());
+
+    request.mockResolvedValueOnce({
+      allNotebookAnalysisDefinitions: { nodes: [{ rowId: 'R1', name: 'Study A', description: 'd', spec }] },
+    });
+    const s = useStudiesStore();
+    await s.openStudy('R1');
+    request.mockClear();
+    return { s, strat: useStrategusStore() };
+  }
+
+  beforeEach(() => {
+    request.mockReset();
+  });
+
+  it('skips the update when an opened study is unchanged', async () => {
+    const { s } = await openSaved();
+    expect(await s.saveIfChanged()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('updates when metadata changed', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'changed';
+    request.mockResolvedValueOnce(UPDATED);
+    expect(await s.saveIfChanged()).toBe(true);
+    const [q, vars] = request.mock.calls[0];
+    expect(q).toContain('updateNotebookAnalysisDefinitionByRowId');
+    expect(vars).toMatchObject({ id: 'R1', patch: { description: 'changed' } });
+  });
+
+  it('updates when the analysis spec changed', async () => {
+    const { s, strat } = await openSaved();
+    strat.outcomes = [{ cohortId: 1, cleanWindow: 30 }] as never;
+    request.mockResolvedValueOnce(UPDATED);
+    expect(await s.saveIfChanged()).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips when a change was reverted', async () => {
+    const { s, strat } = await openSaved();
+    strat.studyName = 'Other';
+    strat.studyName = 'Study A';
+    expect(await s.saveIfChanged()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('after a successful save, the saved content becomes the new baseline', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'changed';
+    request.mockResolvedValueOnce(UPDATED);
+    await s.saveCurrent();
+    request.mockClear();
+    expect(await s.saveIfChanged()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('a failed save stays dirty', async () => {
+    const { s, strat } = await openSaved();
+    strat.description = 'changed';
+    request.mockRejectedValueOnce(new Error('network'));
+    await expect(s.saveIfChanged()).rejects.toThrow('network');
+    request.mockResolvedValueOnce(UPDATED);
+    expect(await s.saveIfChanged()).toBe(true);
+  });
+
+  it('still creates a new (never-saved) study', async () => {
+    setActivePinia(createPinia());
+    const s = useStudiesStore();
+    s.openNew();
+    useStrategusStore().studyName = 'New';
+    request.mockResolvedValueOnce({
+      createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: 'R9' } },
+    });
+    expect(await s.saveIfChanged()).toBe(true);
+    expect(request.mock.calls[0][0]).toContain('createNotebookAnalysisDefinition');
+    expect(s.currentRowId).toBe('R9');
+  });
+});
+
+describe('import keeps study metadata; save requires a name', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    request.mockReset();
+  });
+
+  it('importSpec keeps name, description and dates but takes the imported design', async () => {
+    const { serializeSpec } = await vi.importActual<{ serializeSpec: typeof SerializeSpecFn }>(
+      '../services/SpecSerializer'
+    );
+    // The file being imported carries different metadata and its own dates.
+    const src = useStrategusStore(createPinia());
+    src.studyName = 'Imported name';
+    src.description = 'imported desc';
+    src.studyStartDate = '2001-01-01';
+    src.studyEndDate = '2002-12-31';
+    src.cohorts = [
+      { cohortId: 7, cohortName: 'Imported T', role: 'Target', subjectCount: 5, cohortDefinition: '{"x":1}' },
+    ] as never;
+    const spec = serializeSpec(src as unknown as Parameters<typeof serializeSpec>[0]);
+
+    const open = useStrategusStore();
+    open.studyName = 'My study';
+    open.description = 'mine';
+    open.studyStartDate = '2015-01-01';
+    open.studyEndDate = '2020-12-31';
+
+    importSpec(spec, open as unknown as Parameters<typeof importSpec>[1]);
+
+    expect(open.studyName).toBe('My study');
+    expect(open.description).toBe('mine');
+    expect(open.studyStartDate).toBe('2015-01-01');
+    expect(open.studyEndDate).toBe('2020-12-31');
+    expect(open.cohorts.map((c) => c.cohortId)).toEqual([7]);
+  });
+
+  it('saveCurrent rejects a blank name without calling the server', async () => {
+    const s = useStudiesStore();
+    s.currentRowId = 'R1';
+    useStrategusStore().studyName = '   ';
+    await expect(s.saveCurrent()).rejects.toThrow('Study name is required');
+    expect(request).not.toHaveBeenCalled();
   });
 });
 
