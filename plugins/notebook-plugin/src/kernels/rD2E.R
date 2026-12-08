@@ -187,7 +187,9 @@
 # Any-verb request that returns list(status, content) and never stops on an HTTP
 # status, so callers can turn 404 / 409 / 401 into friendly messages. Same
 # synchronous-XHR pattern as .rD2E_POST. content is the parsed JSON, or the raw
-# text when the body is not JSON. body_json = NULL sends no body.
+# text when the body is not JSON. body_json = NULL sends no body. A network
+# failure (which makes a synchronous XHR throw) comes back as status 0, with the
+# error text as content.
 .rD2E_request <- function(method, url, headers = list(), body_json = NULL) {
   js_method <- .rD2E_js_escape(method)
   js_url <- .rD2E_js_escape(url)
@@ -217,9 +219,10 @@
     "xhr.open('", js_method, "','", js_url, "',false);",
     "xhr.withCredentials=true;",
     header_lines,
-    js_send,
+    "try{", js_send,
     "globalThis._rD2E_s=xhr.status;",
     "globalThis._rD2E_b=xhr.responseText;",
+    "}catch(e){globalThis._rD2E_s=0;globalThis._rD2E_b=String(e);}",
     "})()"
   ))
   status <- webr::eval_js("globalThis._rD2E_s")
@@ -486,7 +489,8 @@ create_options <- function(token_study_code = "",
 # (which carries the id as `flowrunId`; `flowRunId` is accepted too).
 .rD2E_flow_run_id <- function(x) {
   if (is.list(x)) {
-    x <- if (!is.null(x$flowrunId)) x$flowrunId else x$flowRunId
+    # exact matching: `$` would also accept a partial name such as `flowrunIdentifier`
+    x <- if (!is.null(x[["flowrunId"]])) x[["flowrunId"]] else x[["flowRunId"]]
   }
   if (!is.character(x) || length(x) != 1 || is.na(x) || !nzchar(trimws(x))) {
     stop("flowRunId must be a flow run id or the value returned by run_strategus_flow()",
@@ -506,7 +510,8 @@ create_options <- function(token_study_code = "",
          utils::URLencode(id, reserved = TRUE), "/", action)
 }
 
-# Always stops. Uses the backend `message` when there is one.
+# Always stops. Uses the backend `message` when there is one. 400 (bad id) reads
+# the validator body {"errors":[{"msg":"..."}]}; status 0 is a network failure.
 .rD2E_flow_run_error <- function(status, content) {
   backend_message <- NULL
   if (is.list(content) && is.character(content$message) &&
@@ -523,23 +528,52 @@ create_options <- function(token_study_code = "",
   if (status == 404) {
     stop("No Strategus flow run with that id was found", code, ".", call. = FALSE)
   }
+  if (status == 0) {
+    stop("Could not reach the server (network error). Check your connection and re-run the cell.",
+         call. = FALSE)
+  }
+  if (status == 400) {
+    # The id validator answers {"errors":[{"msg":"..."}]}
+    detail <- tryCatch(content[["errors"]][[1]][["msg"]], error = function(e) NULL)
+    detail <- if (is.character(detail) && length(detail) == 1 && nzchar(detail)) {
+      paste0(" ", detail)
+    } else {
+      ""
+    }
+    stop("The server rejected the id: not a valid flow run id", code, ".", detail,
+         call. = FALSE)
+  }
   if (is.null(backend_message)) backend_message <- "Request failed"
   stop(backend_message, code, call. = FALSE)
 }
 
+# A 200 answer must be a JSON object that carries flowRunId. Anything else (an
+# HTML sign-in page, an empty body) means the request did not reach the API.
+.rD2E_flow_run_check_body <- function(content) {
+  if (!is.list(content) || is.null(content[["flowRunId"]])) {
+    stop("Unexpected answer from the server; your session may have expired. ",
+         "Sign in again and re-run the cell.", call. = FALSE)
+  }
+  invisible(content)
+}
+
 # ISO 8601 string (UTC, as sent by the backend) -> POSIXct UTC; NA when missing.
+# Only Z, +00:00 and -00:00 are read; any other offset gives NA rather than a
+# time that is silently wrong.
 .rD2E_flow_run_time <- function(x) {
+  na_time <- as.POSIXct(NA_real_, origin = "1970-01-01", tz = "UTC")
   if (is.null(x) || !is.character(x) || length(x) != 1 || is.na(x) || !nzchar(x)) {
-    return(as.POSIXct(NA_real_, origin = "1970-01-01", tz = "UTC"))
+    return(na_time)
   }
   x <- sub("(Z|[+-]00:?00)$", "", x)
+  if (grepl("[+-][0-9]{2}:?[0-9]{2}$", x)) return(na_time)
   as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
 }
 
 #' Check the state of a Strategus flow run
 #'
-#' Prints a short summary and returns the details. When the run is COMPLETED the
-#' summary points to list_results() for the result.
+#' Prints a short summary and returns the details. When the run is COMPLETED and
+#' list_results() is available, the summary points to it for the result.
 #'
 #' @param flowRunId The flow run id, or the value returned by run_strategus_flow().
 #' @return A list with flowRunId, name, state, stateName, message, createdAt,
@@ -556,6 +590,7 @@ get_strategus_flow_status <- function(flowRunId) {
   if (result$status != 200) {
     .rD2E_flow_run_error(result$status, result$content)
   }
+  .rD2E_flow_run_check_body(result$content)
 
   body <- result$content
   text_or_na <- function(x) {
@@ -589,7 +624,7 @@ get_strategus_flow_status <- function(flowRunId) {
            if (is.na(status$durationSeconds)) "-"
            else sprintf("%.1f seconds", status$durationSeconds))
   )
-  if (identical(status$state, "COMPLETED")) {
+  if (identical(status$state, "COMPLETED") && exists("list_results", mode = "function")) {
     lines <- c(lines, "Use list_results() to find the result.")
   }
   message(paste(lines, collapse = "\n"))
@@ -613,6 +648,7 @@ cancel_strategus_flow <- function(flowRunId) {
   if (result$status != 200) {
     .rD2E_flow_run_error(result$status, result$content)
   }
+  .rD2E_flow_run_check_body(result$content)
   message(paste0("Flow run ", id, " cancelled"))
   invisible(result$content)
 }

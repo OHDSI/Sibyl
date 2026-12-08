@@ -116,6 +116,13 @@ test_that(".rD2E_flow_run_id rejects anything else with a clear message", {
   expect_error(.rD2E_flow_run_id(list(flowrunId = "")), msg, fixed = TRUE)
 })
 
+test_that(".rD2E_flow_run_id does not accept partially matching names", {
+  msg <- "flowRunId must be a flow run id or the value returned by run_strategus_flow()"
+  expect_error(.rD2E_flow_run_id(list(flowrunIdentifier = "x")), msg, fixed = TRUE)
+  expect_error(.rD2E_flow_run_id(list(flowRunIdentifier = "x")), msg, fixed = TRUE)
+  expect_error(.rD2E_flow_run_id(list(flowrun = "x")), msg, fixed = TRUE)
+})
+
 # ---- .rD2E_flow_run_url --------------------------------------------------------------
 test_that(".rD2E_flow_run_url builds the URL and trims trailing slashes", {
   setup_env("https://d2e.example.com")
@@ -166,6 +173,30 @@ test_that(".rD2E_flow_run_error explains 404", {
     .rD2E_flow_run_error(404L, list(message = "Strategus flow run not found")),
     "No Strategus flow run with that id was found.*404"
   )
+})
+
+test_that(".rD2E_flow_run_error explains 400 with the backend validator body shape", {
+  # what jsonlite::fromJSON(simplifyVector = FALSE) gives for
+  # {"errors":[{"msg":"id must be in UUID format"}]}
+  body <- jsonlite::fromJSON('{"errors":[{"msg":"id must be in UUID format"}]}',
+                             simplifyVector = FALSE)
+  expect_error(.rD2E_flow_run_error(400L, body), "not a valid flow run id")
+  expect_error(.rD2E_flow_run_error(400L, body), "id must be in UUID format")
+  expect_error(.rD2E_flow_run_error(400L, body), "(status 400)", fixed = TRUE)
+})
+
+test_that(".rD2E_flow_run_error explains 400 when the body has no errors list", {
+  expect_error(.rD2E_flow_run_error(400L, list()), "not a valid flow run id.*400")
+  expect_error(.rD2E_flow_run_error(400L, NULL), "not a valid flow run id.*400")
+  expect_error(.rD2E_flow_run_error(400L, list(errors = list())), "not a valid flow run id.*400")
+  expect_error(.rD2E_flow_run_error(400L, "<html>Bad Request</html>"), "not a valid flow run id")
+})
+
+test_that(".rD2E_flow_run_error explains a network error (status 0)", {
+  expect_error(.rD2E_flow_run_error(0L, "NetworkError: failed to fetch"),
+               "Could not reach the server (network error)", fixed = TRUE)
+  expect_error(.rD2E_flow_run_error(0L, NULL), "Could not reach the server")
+  expect_error(.rD2E_flow_run_error(0, ""), "Could not reach the server")
 })
 
 test_that(".rD2E_flow_run_error copes with a plain text or empty body", {
@@ -236,12 +267,44 @@ test_that("get_strategus_flow_status shows the state message when there is one",
   expect_false(grepl("list_results()", out, fixed = TRUE))
 })
 
-test_that("get_strategus_flow_status points to list_results() only when COMPLETED", {
+# Define / remove a global list_results() for the duration of a test.
+with_list_results <- function(defined, code) {
+  had <- exists("list_results", envir = globalenv(), inherits = FALSE)
+  if (defined) {
+    assign("list_results", function(...) NULL, envir = globalenv())
+  } else if (had) {
+    rm("list_results", envir = globalenv())
+  }
+  on.exit(if (!defined || !had) {
+    if (exists("list_results", envir = globalenv(), inherits = FALSE)) {
+      rm("list_results", envir = globalenv())
+    }
+  })
+  force(code)
+}
+
+test_that("get_strategus_flow_status points to list_results() when COMPLETED and list_results exists", {
   setup_env()
   reply(200L, status_body(state = "COMPLETED", stateName = "Completed",
                           endTime = "2026-12-08T10:00:20.000Z"))
-  out <- captured_messages(get_strategus_flow_status(run_id))
+  out <- with_list_results(TRUE, captured_messages(get_strategus_flow_status(run_id)))
   expect_match(out, "Use list_results() to find the result.", fixed = TRUE)
+})
+
+test_that("get_strategus_flow_status does not mention list_results() when it is not defined", {
+  setup_env()
+  reply(200L, status_body(state = "COMPLETED", stateName = "Completed",
+                          endTime = "2026-12-08T10:00:20.000Z"))
+  out <- with_list_results(FALSE, captured_messages(get_strategus_flow_status(run_id)))
+  expect_match(out, "COMPLETED", fixed = TRUE)
+  expect_false(grepl("list_results", out, fixed = TRUE))
+})
+
+test_that("get_strategus_flow_status never shows the list_results() hint for other states", {
+  setup_env()
+  reply(200L, status_body(state = "RUNNING"))
+  out <- with_list_results(TRUE, captured_messages(get_strategus_flow_status(run_id)))
+  expect_false(grepl("list_results", out, fixed = TRUE))
 })
 
 test_that("get_strategus_flow_status prints a summary for a run that has not started", {
@@ -302,8 +365,12 @@ test_that("get_strategus_flow_status turns HTTP errors into friendly messages", 
   expect_error(get_strategus_flow_status(run_id), "permission")
   reply(500L, list(message = "Prefect is down"))
   expect_error(get_strategus_flow_status(run_id), "Prefect is down")
-  reply(400L, "Invalid flow run id")
-  expect_error(get_strategus_flow_status(run_id), "Invalid flow run id")
+  reply(400L, jsonlite::fromJSON('{"errors":[{"msg":"id must be in UUID format"}]}',
+                                 simplifyVector = FALSE))
+  expect_error(get_strategus_flow_status(run_id), "not a valid flow run id")
+  expect_error(get_strategus_flow_status(run_id), "id must be in UUID format")
+  reply(0L, "NetworkError")
+  expect_error(get_strategus_flow_status(run_id), "Could not reach the server")
 })
 
 test_that("get_strategus_flow_status stops when the endpoint URL is empty", {
@@ -374,4 +441,56 @@ test_that("cancel_strategus_flow rejects a bad id and an empty endpoint URL befo
   setup_env("")
   expect_error(cancel_strategus_flow(run_id), "TREX__ENDPOINT_URL")
   expect_length(backend$calls, 0)
+})
+
+# ---- 200 with an unexpected body -----------------------------------------------------
+test_that("both helpers stop when a 200 answer has an unexpected body", {
+  setup_env()
+  bodies <- list(
+    string = "<html><body>Sign in</body></html>",
+    empty_string = "",
+    null_content = NULL,
+    empty_list = list(),
+    list_without_id = list(name = "brave-otter", state = "RUNNING")
+  )
+  for (nm in names(bodies)) {
+    reply(200L, bodies[[nm]])
+    expect_error(get_strategus_flow_status(run_id), "Unexpected answer from the server",
+                 info = paste("status:", nm))
+    reply(200L, bodies[[nm]])
+    expect_error(cancel_strategus_flow(run_id), "Unexpected answer from the server",
+                 info = paste("cancel:", nm))
+  }
+})
+
+test_that("cancel_strategus_flow does not print 'cancelled' for an unexpected 200 body", {
+  setup_env()
+  reply(200L, "<html></html>")
+  out <- captured_messages(try(cancel_strategus_flow(run_id), silent = TRUE))
+  expect_false(grepl("cancelled", out, fixed = TRUE))
+})
+
+# ---- .rD2E_flow_run_time -------------------------------------------------------------
+test_that(".rD2E_flow_run_time reads Z and +00:00 timestamps with microseconds", {
+  for (x in c("2026-12-08T10:00:05.123456Z", "2026-12-08T10:00:05.123456+00:00",
+              "2026-12-08T10:00:05.123456-00:00", "2026-12-08T10:00:05+0000")) {
+    t <- .rD2E_flow_run_time(x)
+    expect_s3_class(t, "POSIXct")
+    expect_identical(format(t, "%Y-%m-%d %H:%M:%S", tz = "UTC"), "2026-12-08 10:00:05", info = x)
+  }
+})
+
+test_that(".rD2E_flow_run_time returns NA for a non-UTC offset instead of reading it as UTC", {
+  for (x in c("2026-12-08T10:00:05+08:00", "2026-12-08T10:00:05.5-05:00",
+              "2026-12-08T10:00:05+0530")) {
+    t <- .rD2E_flow_run_time(x)
+    expect_s3_class(t, "POSIXct")
+    expect_true(is.na(t), info = x)
+  }
+})
+
+test_that(".rD2E_flow_run_time returns NA for missing values", {
+  expect_true(is.na(.rD2E_flow_run_time(NULL)))
+  expect_true(is.na(.rD2E_flow_run_time("")))
+  expect_true(is.na(.rD2E_flow_run_time(NA_character_)))
 })

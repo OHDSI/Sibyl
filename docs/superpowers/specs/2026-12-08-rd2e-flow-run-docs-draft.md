@@ -40,7 +40,7 @@ A list. It is also summarised in the notebook output.
 | `createdAt` | When the run was created (UTC date-time). |
 | `startTime` | When the run started (UTC date-time). `NA` if it has not started. |
 | `endTime` | When the run ended (UTC date-time). `NA` while it is still going. |
-| `durationSeconds` | How long the run took, in seconds. `NA` if it has not started. |
+| `durationSeconds` | How long the run took, in seconds. While the run is still going, this is the time elapsed so far. `NA` if it has not started. |
 
 ```r
 status <- get_strategus_flow_status(run)
@@ -55,7 +55,7 @@ Flow run 923fb707-c76f-45cd-ba05-4a8c8d03a214
 Use list_results() to find the result.
 ```
 
-When the state is `COMPLETED`, the output ends with a pointer to [list_results()](list_results.md).
+When the state is `COMPLETED` and [list_results()](list_results.md) is available in your notebook, the output ends with a pointer to it. If `list_results()` is not available, that last line is left out.
 
 ## Important
 
@@ -158,6 +158,9 @@ cancel_strategus_flow("923fb707-c76f-45cd-ba05-4a8c8d03a214")
    | `Your session may have expired, or you do not have permission to do this (status 401/403)` | Sign in again and re-run your cells. If it persists, you may not have the role needed to run studies; ask your administrator. |
    | `No Strategus flow run with that id was found (status 404)` | Check the ID. Only runs started with `run_strategus_flow()` from a notebook can be checked. |
    | `Flow run already finished with state <state> (status 409)` | The run is over, so it cannot be cancelled. Use `get_strategus_flow_status()` to see how it ended. |
+   | `The server rejected the id: not a valid flow run id (status 400)` | The text is not a flow run ID. Copy the ID again, or pass the value you got from `run_strategus_flow()`. |
+   | `Could not reach the server (network error)` | Check your connection and re-run the cell. If it persists, contact the platform team. |
+   | `Unexpected answer from the server; your session may have expired.` | Sign in again and re-run the cell. |
    | `TREX__ENDPOINT_URL is not set, so the flow run cannot be reached` | Restart the R kernel and run the cell again. If it persists, contact the platform team. |
    | Any other message with `(status 500)` | Try again in a minute. If it persists, contact the platform team with the message. |
 
