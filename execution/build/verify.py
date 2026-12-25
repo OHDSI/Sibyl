@@ -1,4 +1,5 @@
 """Smoke test a staged tarball, using its provisioned Python runtime."""
+
 import importlib
 import json
 import sys

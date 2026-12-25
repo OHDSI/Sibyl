@@ -66,13 +66,13 @@ def build(group, d2e, output, version):
     with (
         path.open("wb") as f,
         gzip.GzipFile(filename="", fileobj=f, mode="wb", mtime=0) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as tar,
     ):
-        with tarfile.open(fileobj=compressed, mode="w") as tar:
-            for name, content in sorted(assets.items()):
-                entry = tarfile.TarInfo("package/" + name)
-                entry.size = len(content)
-                entry.mode = 0o755 if name.endswith(".sh") else 0o644
-                tar.addfile(entry, io.BytesIO(content))
+        for name, content in sorted(assets.items()):
+            entry = tarfile.TarInfo("package/" + name)
+            entry.size = len(content)
+            entry.mode = 0o755 if name.endswith(".sh") else 0o644
+            tar.addfile(entry, io.BytesIO(content))
     return hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name
 
 

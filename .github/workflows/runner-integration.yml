@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - '.github/workflows/runner-integration.yml'
+      - 'execution/managed/**'
+      - 'execution/core/**'
+      - 'plugins/execution-api/**'
+      - 'scripts/execution/managed-ci.sh'
       - 'execution/SibylRunner/**'
       - 'execution/cli/**'
       - 'execution/docker/Dockerfile*'
@@ -84,6 +88,29 @@ jobs:
           node-version: '24'
           registry-url: https://npm.pkg.github.com
           scope: '@ohdsi'
+      - name: Compare both D2E kernel invocations against native R
+        uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: 98127fca2065dfb2ed896fef3440d34403c2a922
+          path: _baseline
+          sparse-checkout: plugins/flows
+      - name: Exercise the pinned kernel and the unpacked candidate
+        run: |
+          python3 execution/build/package.py --d2e _baseline --output "$RUNNER_TEMP"
+          tar xf "$RUNNER_TEMP"/sibyl-hades*.tgz -C "$RUNNER_TEMP"
+          replay() {
+            docker run --rm --network runner-ci --tmpfs /tmp:exec \
+              -e CDM_USER=synthetic -e CDM_PASSWORD=ci-only -e PYTHONPATH="$1" \
+              -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/site:/site:ro" \
+              -v "$RUNNER_TEMP/package:/candidate:ro" -v "$RUNNER_TEMP/study:/study:ro" \
+              -v runner-data:/output --entrypoint python3 sibyl-runner:local \
+              -B /repo/execution/tests/reference/kernel.py /site/site.yml /study/study.zip /output/reference.zip "${@:2}"
+          }
+          replay /repo/_baseline/plugins/flows --original
+          replay /candidate
+      - name: Exercise Prefect dispatch, replay, cancellation and Network conversion
+        run: bash scripts/execution/managed-ci.sh
       - name: Check the packaged viewer in Chromium
         working-directory: plugins/results-viewer
         env:

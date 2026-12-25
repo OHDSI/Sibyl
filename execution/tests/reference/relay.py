@@ -12,33 +12,33 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-task = dict(
-    task_id="fixture",
-    project="project",
-    owner="owner",
-    collection="site",
-    protocol_version="v2",
-    char_salt="salt",
-    uuid="fixture",
-    cohort=dict(
-        groups_oper="OR",
-        groups=[
-            dict(
-                rules_oper="AND",
-                rules=[
-                    dict(
-                        varname="OMOP",
-                        varcat="Person",
-                        type="TEXT",
-                        oper="=",
-                        value=str(value),
-                    )
+task = {
+    "task_id": "fixture",
+    "project": "project",
+    "owner": "owner",
+    "collection": "site",
+    "protocol_version": "v2",
+    "char_salt": "salt",
+    "uuid": "fixture",
+    "cohort": {
+        "groups_oper": "OR",
+        "groups": [
+            {
+                "rules_oper": "AND",
+                "rules": [
+                    {
+                        "varname": "OMOP",
+                        "varcat": "Person",
+                        "type": "TEXT",
+                        "oper": "=",
+                        "value": str(value),
+                    }
                 ],
-            )
+            }
             for value in [8507, 8532]
         ],
-    ),
-)
+    },
+}
 posts = []
 
 

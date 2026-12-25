@@ -1,19 +1,24 @@
 import copy
+
 import pytest
+
 from .compare import compare
 
-REPORT = dict(
-    fixtureDigest="fixture",
-    specificationSha256="spec",
-    settingsDigest="settings",
-    environmentDigest="runtime",
-    cohorts={"t": {"members": [1, 3], "count": 2}},
-    modules={
-        "cm": dict(
-            status="ok", counts=[2], suppression=[True], estimates={"x": 1.0, "y": None}
-        )
+REPORT = {
+    "fixtureDigest": "fixture",
+    "specificationSha256": "spec",
+    "settingsDigest": "settings",
+    "environmentDigest": "runtime",
+    "cohorts": {"t": {"members": [1, 3], "count": 2}},
+    "modules": {
+        "cm": {
+            "status": "ok",
+            "counts": [2],
+            "suppression": [True],
+            "estimates": {"x": 1.0, "y": None},
+        }
     },
-)
+}
 
 
 def test_comparison():

@@ -3,10 +3,11 @@ import os
 from pathlib import Path
 
 from prefect import serve
-from prefect.client.schemas.objects import ConcurrencyLimitConfig
 from prefect.client.orchestration import get_client
+from prefect.client.schemas.objects import ConcurrencyLimitConfig
 from prefect.exceptions import ObjectNotFound
-from managed.flows import execute, discovery
+
+from managed.flows import discovery, execute
 
 
 def deployments():

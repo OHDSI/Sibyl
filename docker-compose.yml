@@ -110,7 +110,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - 'mkdir -p /data/storage && chown -R 1000:1000 /data/storage && chown 10001:1000 /data/sibyl/results && chmod 2750 /data/sibyl/results'
+      - 'mkdir -p /data/storage && chown -R 1000:1000 /data/storage && chown 10001:1000 /data/sibyl/results && chmod 2770 /data/sibyl/results'
     restart: 'no'
 
   postgres:

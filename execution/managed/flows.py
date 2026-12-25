@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 from uuid import UUID
 
-from prefect import flow
 from core.providers import site_file
+from prefect import flow
 
 LOCK = Path(__file__).resolve().parents[1] / "hades/renv.lock"
 
@@ -31,16 +31,16 @@ def write_study(path, study_id, revision, specification_sha256, spec_json, envir
         raise ValueError("Worker environment mismatch")
     specification = "specification/strategus.json"
     runtime = "environment/renv.lock"
-    manifest = dict(
-        schemaVersion="1.0",
-        studyId=study_id,
-        name=study_id,
-        revision=revision,
-        specificationSha256=specification_sha256,
-        specification=specification,
-        environment=runtime,
-        files={specification: digest(spec), runtime: digest(lock)},
-    )
+    manifest = {
+        "schemaVersion": "1.0",
+        "studyId": study_id,
+        "name": study_id,
+        "revision": revision,
+        "specificationSha256": specification_sha256,
+        "specification": specification,
+        "environment": runtime,
+        "files": {specification: digest(spec), runtime: digest(lock)},
+    }
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(specification, spec)
         archive.writestr(runtime, lock)
@@ -131,14 +131,14 @@ def execute(
             if (
                 any(
                     manifest.get(k) != v
-                    for k, v in dict(
-                        studyId=study_id,
-                        revision=revision,
-                        specificationSha256=specification_sha256,
-                        runId=run_id,
-                        method="prefect",
-                        status="completed",
-                    ).items()
+                    for k, v in {
+                        "studyId": study_id,
+                        "revision": revision,
+                        "specificationSha256": specification_sha256,
+                        "runId": run_id,
+                        "method": "prefect",
+                        "status": "completed",
+                    }.items()
                 )
                 or info["datasetId"] != dataset_id
                 or info["environmentSha256"] != digest(LOCK.read_bytes())

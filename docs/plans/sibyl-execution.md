@@ -1,6 +1,6 @@
 # Sibyl study execution and Cohort Discovery migration
 
-**Status — proposed implementation plan.** No cutover has been authorized. Work items S01–S28 happen entirely in Sibyl. D01–D03 start only after Sibyl publishes a verified release. Until then D2E remains the reference implementation and continues serving existing users.
+**Status — candidate implementation under verification.** See the [operator guide and evidence gaps](../../execution/README.md). No cutover has been authorized. Work items S01–S28 happen entirely in Sibyl. D01–D03 start only after Sibyl publishes a verified release. Until then D2E remains the reference implementation and continues serving existing users.
 
 **First milestone.** A researcher exports a study from Sibyl, runs it outside the application on synthetic OMOP data and imports the results into the correct study revision. No D2E, Prefect, Relay or live network connection is required for this test once the environment is installed.
 

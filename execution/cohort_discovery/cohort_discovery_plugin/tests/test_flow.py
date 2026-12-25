@@ -17,7 +17,7 @@ def test_flow_builds_artifact_from_child_output():
         {"analysis": "DISTRIBUTION", "code": "DEMOGRAPHICS", "count": None,
          "files": [{"k": 1}], "raw": {}},
     ], "error": None})
-    with prefect_test_harness():
+    with prefect_test_harness(server_startup_timeout=90):
         with patch.object(flowmod, "_resolve_credentials", return_value=(_fake_creds(), "cdm", "omop")), \
              patch.object(flowmod, "_run_child", return_value=child_json), \
              patch.object(flowmod, "create_markdown_artifact") as art:
@@ -32,7 +32,7 @@ def test_flow_builds_artifact_from_child_output():
 def test_flow_persists_artifact_then_hard_fails_on_child_error():
     from cohort_discovery_plugin import flow as flowmod
     child_json = json.dumps({"results": [], "error": "ValueError: unsupported rule"})
-    with prefect_test_harness():
+    with prefect_test_harness(server_startup_timeout=90):
         with patch.object(flowmod, "_resolve_credentials", return_value=(_fake_creds(), "cdm", "omop")), \
              patch.object(flowmod, "_run_child", return_value=child_json), \
              patch.object(flowmod, "create_markdown_artifact") as art, \
@@ -59,7 +59,7 @@ def test_icd_main_task_hard_fails_with_error_in_artifact():
     child_json = json.dumps({"results": [], "error": (
         "NotImplementedError: ICD-MAIN queries are not yet supported. "
         "See: https://github.com/Health-Informatics-UoN/hutch-bunny/issues/30")})
-    with prefect_test_harness():
+    with prefect_test_harness(server_startup_timeout=90):
         with patch.object(flowmod, "_resolve_credentials", return_value=(_fake_creds(), "cdm", "omop")), \
              patch.object(flowmod, "_run_child", return_value=child_json), \
              patch.object(flowmod, "create_markdown_artifact") as art, \

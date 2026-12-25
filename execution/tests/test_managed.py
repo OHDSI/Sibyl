@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import jsonschema
 import pytest
-
 from managed import flows, serve
 
 
@@ -51,23 +50,23 @@ def test_atomic_result_and_replay(tmp_path, monkeypatch):
             archive.writestr(
                 "manifest.json",
                 json.dumps(
-                    dict(
-                        studyId="study",
-                        revision="v1",
-                        specificationSha256=sha,
-                        runId=uid,
-                        method="prefect",
-                        status="completed",
-                    )
+                    {
+                        "studyId": "study",
+                        "revision": "v1",
+                        "specificationSha256": sha,
+                        "runId": uid,
+                        "method": "prefect",
+                        "status": "completed",
+                    }
                 ),
             )
             archive.writestr(
                 "execution.json",
                 json.dumps(
-                    dict(
-                        datasetId="site",
-                        environmentSha256=flows.digest(flows.LOCK.read_bytes()),
-                    )
+                    {
+                        "datasetId": "site",
+                        "environmentSha256": flows.digest(flows.LOCK.read_bytes()),
+                    }
                 ),
             )
 

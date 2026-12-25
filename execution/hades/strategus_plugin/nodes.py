@@ -1231,7 +1231,6 @@ class StrategusNode(Node):
                 rExecutionSettings = rParallelLogger.convertJsonToSettings(executionSettings)
                 analysisSpecJson = convert_R_to_py(rParallelLogger.convertSettingsToJson(rSpec))
 
-                remove_tmp_tables(dbdao, 'main' if USE_TREX_CONNECTION else None)
                 execute(rSpec, rExecutionSettings, rConnectionDetails)
 
                 print('Saving strategus log file as an artifact...')
@@ -1277,7 +1276,6 @@ def execute_r_strategus(analysisSpec: str, executionSettings, dbSettings):
                 cache_id=cache_id
             )
             db_credentials = dbdao.tenant_configs
-            print(f"Connecting to database with connection string: {dbdao.get_database_connector_connection_string()}")
 
             rConnectionDetails = rDatabaseConnector.createConnectionDetails(
                 dbms=dbdao.get_database_connector_dbms_val(), 
@@ -1291,7 +1289,6 @@ def execute_r_strategus(analysisSpec: str, executionSettings, dbSettings):
             rAnalysisSpec = rParallelLogger.convertJsonToSettings(analysisSpec)
 
             print('Strategus execution started...')
-            remove_tmp_tables(dbdao, 'main' if USE_TREX_CONNECTION else None)
             execute(rAnalysisSpec, rExecutionSettings, rConnectionDetails)
 
             print('Saving strategus log file as an artifact...')
@@ -1709,16 +1706,3 @@ def upload_results_from_storage(options):
                 print(f"Removed temporary directory: {work_dir}")
         except Exception as cleanup_error:
             print(f"Warning: Failed to cleanup temporary directory: {cleanup_error}")
-
-
-def remove_tmp_tables(dbdao: DBDao, schema_name: str):
-    logger = Logger()
-    logger.info(f'Cleaning TEMP tables')
-    try:
-        tmp_tables = dbdao.get_temp_table_names(schema_name)
-        logger.info(f'Found {len(tmp_tables)} TEMP tables to clean')
-        for table in tmp_tables:
-            logger.info(f'Dropping TEMP table: {schema_name}.{table}')
-            dbdao.execute_sql(f'DROP TABLE {schema_name}.{table}')
-    except Exception as e:
-        logger.error(f'Error cleaning TEMP tables: {str(e)}')
