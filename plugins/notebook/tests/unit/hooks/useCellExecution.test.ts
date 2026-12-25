@@ -133,3 +133,92 @@ it('cleans the queue after a disconnected kernel rejects a run', async () => {
   await expect(api.executeCells(cells)).rejects.toThrow('not ready')
   expect(api.executionQueue.value).toEqual([])
 })
+
+it('routes mixed-language results in order and numbers outputs across kernels', async () => {
+  const python = streamKernel('fallback')
+  const r = { ...streamKernel(''), id: 'webr', languages: ['r'] as const }
+  const plot = { type: 'display_data', data: { 'image/png': 'abcd' }, metadata: { width: 100 } } as const
+  const result = { type: 'execute_result', executionCount: 1, data: { 'text/plain': '42' }, metadata: {} } as const
+  r.execute = async function* () {
+    yield { type: 'status', state: 'busy' }
+    yield plot
+    yield result
+    yield { type: 'status', state: 'idle' }
+  }
+  python.execute = async function* () { yield result }
+
+  const output = vi.fn()
+  const count = vi.fn()
+  const clear = vi.fn()
+  const end = vi.fn()
+  const api = useCellExecution({
+    kernel: null,
+    getKernelForLanguage: language => language === 'r' ? r : null,
+    getKernel: () => python,
+    executionTimeout: 0,
+    onCellOutputAppend: output,
+    onCellExecutionCountSet: count,
+    onCellOutputsClear: clear,
+    onCellExecutionEnd: end,
+  })
+  await api.executeCells([
+    { id: 'plot', code: 'plot(42); 42', language: 'r' },
+    { id: 'value', code: '42', language: 'python' },
+  ])
+  const first = count.mock.calls[0][1]
+  expect(count.mock.calls).toEqual([['plot', first], ['value', first + 1]])
+  expect(clear.mock.calls).toEqual([['plot'], ['value']])
+  expect(clear.mock.invocationCallOrder[0]).toBeLessThan(output.mock.invocationCallOrder[0])
+  expect(output.mock.calls).toEqual([
+    ['plot', plot],
+    ['plot', { ...result, executionCount: first }],
+    ['value', { ...result, executionCount: first + 1 }],
+  ])
+  expect(end.mock.calls).toEqual([['plot', true], ['value', true]])
+})
+
+it('keeps a kernel error visible after idle and clears it before a successful retry', async () => {
+  const kernel = streamKernel('recovered')
+  const normal = kernel.execute
+  const error: KernelOutput = { type: 'error', ename: 'ValueError', evalue: 'missing cohort', traceback: ['line 2'] }
+  kernel.execute = async function* () {
+    yield error
+    yield { type: 'status', state: 'idle' }
+  }
+  const end = vi.fn()
+  const state = vi.fn()
+  const outputs: unknown[] = []
+  const api = useCellExecution({
+    kernel,
+    onCellOutputAppend: (_, output) => outputs.push(output),
+    onCellOutputsClear: () => { outputs.length = 0 },
+    onCellExecutionStateChange: state,
+    onCellExecutionEnd: end,
+  })
+  await api.executeCell('x', 'bad()', 'python')
+  expect(outputs).toEqual([error])
+  expect(state).toHaveBeenLastCalledWith('x', 'error')
+  kernel.execute = normal
+  await api.executeCell('x', 'fixed()', 'python')
+  expect(outputs).toEqual([{ type: 'stream', name: 'stdout', text: 'recovered' }])
+  expect(state).toHaveBeenLastCalledWith('x', 'success')
+  expect(end.mock.calls).toEqual([['x', false], ['x', true]])
+})
+
+it.each([
+  [new TypeError('bad input'), 'TypeError', 'bad input', expect.arrayContaining([expect.stringContaining('TypeError: bad input')])],
+  ['kernel lost', 'Error', 'kernel lost', []],
+] as const)('turns a thrown %s into a cell failure and releases the active cell', async (reason, ename, evalue, trace) => {
+  const kernel = streamKernel('')
+  kernel.execute = () => { throw reason }
+  const output = vi.fn()
+  const end = vi.fn()
+  const api = useCellExecution({ kernel, onCellOutputAppend: output, onCellExecutionEnd: end })
+  await api.executeCell('x', 'run()', 'python')
+  expect(output).toHaveBeenCalledWith('x', {
+    type: 'error', ename, evalue, traceback: trace,
+  })
+  expect(end).toHaveBeenCalledWith('x', false)
+  expect(api.isExecuting.value).toBe(false)
+  expect(api.executingCellId.value).toBeNull()
+})
