@@ -29,7 +29,11 @@
   }[fixture]
   if (!initialData) throw new Error('Unknown notebook fixture')
   const readOnly = fixture === 'read-only'
-  const notebook = createApp(Notebook, { initialData, readOnly }).mount('#root')
+  const app = createApp(Notebook, { initialData, readOnly })
+  // Hosts predating the Atlas editor do not yet have a Vuetify plugin.
+  const ui = import.meta.glob('/src/standalone.ts', { eager: true, import: 'notebookUi' })
+  if (ui['/src/standalone.ts']) app.use(ui['/src/standalone.ts'])
+  const notebook = app.mount('#root')
 
   // File commands belong to the embedding page. Use the real component API
   // and notebook codecs, without an external persistence service or kernels.
