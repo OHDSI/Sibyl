@@ -43,7 +43,8 @@ export async function createSignup(event: APIGatewayProxyEventV2, deps: Deps): P
 
 // GET /signup/{siteId}  (PUBLIC, X-Signup-Token header) — status; once active, the creds ONCE.
 export async function claimSignup(event: APIGatewayProxyEventV2, deps: Deps): Promise<HandlerResult> {
-  const siteId = event.pathParameters?.siteId ?? '';
+  const siteId = event.pathParameters?.siteId;
+  if (!siteId) throw badRequest('INVALID_SITE_ID', 'site ID is required');
   const token = event.headers?.['x-signup-token'] ?? event.headers?.['X-Signup-Token'] ?? '';
   const res = await deps.ddb.send(new GetCommand({ TableName: deps.env.sitesTable, Key: { siteId } }));
   const item = res.Item as (Site & { claimTokenHash?: string; pendingSecret?: string }) | undefined;
