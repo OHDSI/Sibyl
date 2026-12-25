@@ -7,61 +7,19 @@ import CohortsPanel from '../src/views/CohortsPanel.vue';
 import OutcomesPanel from '../src/views/OutcomesPanel.vue';
 import SidebarNav from '../src/components/SidebarNav.vue';
 import { useStudiesStore } from '../src/store/useStudiesStore';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, nextTick, type App, type Component } from 'vue';
-import { createPinia, setActivePinia, type Pinia } from 'pinia';
-import { createVuetify } from 'vuetify';
-import { VExpandTransition, VListItemTitle, VListItemSubtitle } from 'vuetify/components';
-import { useStrategusStore } from '../src/store/useStrategusStore';
+import { nextTick } from 'vue';
+import { pinia, root, store, render, seedCohorts, dialog, clickAction, inputValue, setNumbers } from './panelFixture';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StudyPanel from '../src/views/StudyPanel.vue';
 import ModulesPanel from '../src/views/ModulesPanel.vue';
 import OverviewPanel from '../src/views/OverviewPanel.vue';
 import ExportPanel from '../src/views/ExportPanel.vue';
-
-let pinia: Pinia;
-let app: App;
-let root: HTMLDivElement;
-let store: ReturnType<typeof useStrategusStore>;
-
-beforeEach(() => {
-  vi.stubGlobal('visualViewport', undefined);
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  root = document.createElement('div');
-  document.body.appendChild(root);
-  pinia = createPinia();
-  setActivePinia(pinia);
-  store = useStrategusStore(pinia);
-});
-
-afterEach(() => {
-  app?.unmount();
-  root.remove();
-  setActivePinia(undefined);
-  vi.unstubAllGlobals();
-});
-
-async function render(panel: Component) {
-  app = createApp(panel);
-  app.use(pinia);
-  app.provide('messageBus', null);
-  app.use(createVuetify({ components: { VExpandTransition, VListItemTitle, VListItemSubtitle } }));
-  app.mount(root);
-  await nextTick();
-}
 
 function button(section: string, text: string) {
   const buttons = root.querySelectorAll<HTMLButtonElement>(section + ' button');
   const match = Array.from(buttons).find(b => b.textContent?.trim() === text || b.ariaLabel === text);
   if (!match) throw new Error('Missing button ' + text + ' in ' + section);
   return match;
-}
-
-function seedCohorts() {
-  store.cohorts = [
-    { cohortId: 12, cohortName: 'Exposed', role: 'Target', subjectCount: null, cohortDefinition: '' },
-    { cohortId: 47, cohortName: 'Stroke', role: 'Outcome', subjectCount: null, cohortDefinition: '' },
-  ];
-  store.outcomes = [{ cohortId: 47, cleanWindow: 0 }];
 }
 
 describe('study design', () => {
@@ -288,27 +246,6 @@ it('maps each diagnostic, characterization and prediction checkbox to its own se
   ]);
 }, 20000);
 
-// Vuetify teleports dialogs outside the component root.
-const dialog = () => document.querySelector<HTMLElement>('.v-overlay--active [role="document"]')
-  ?? document.querySelector<HTMLElement>('.v-overlay--active')!;
-
-async function clickAction(container: HTMLElement, label: string) {
-  const action = Array.from(container.querySelectorAll('button')).find(
-    b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label
-  );
-  if (!action) throw new Error('Missing action ' + label + ' in ' + container.textContent?.slice(0, 170));
-  expect(action.disabled).toBe(false);
-  action.click();
-  await nextTick();
-  await nextTick();
-}
-
-async function inputValue(field: HTMLInputElement, value: string) {
-  field.value = value;
-  field.dispatchEvent(new Event('input', { bubbles: true }));
-  await nextTick();
-}
-
 it.each([
   ['CohortMethod', CohortMethodPanel, 'cohortMethodSettings'],
   ['SCCS', SccsPanel, 'sccsSettings'],
@@ -467,12 +404,6 @@ it('keeps SCCS and PLP windows independent from shared risk windows', async () =
   expect(store.sccsTimeAtRiskOverride).toBeNull();
   expect(store.timeAtRisk[0].label).toBe('Risk 0');
 });
-
-async function setNumbers(container: Element, values: number[]) {
-  const inputs = container.querySelectorAll<HTMLInputElement>('input[type=number]');
-  expect(inputs).toHaveLength(values.length);
-  for (const [i, value] of values.entries()) await inputValue(inputs[i], String(value));
-}
 
 it('edits incidence strata and removes local windows without changing the shared window', async () => {
   store.cohortIncidenceTars = [];
