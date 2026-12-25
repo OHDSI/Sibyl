@@ -1,6 +1,6 @@
 <template>
   <div class="studies-section-body">
-    <SectionHero eyebrow="OHDSI · Studies" title="Overview" subtitle="Studies and notebooks running against this site's local data">
+    <AtlasPageShell class="sibyl-section-heading" hero compact eyebrow="OHDSI · Studies" title="Overview" subtitle="Studies and notebooks running against this site's local data">
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -17,7 +17,7 @@
         New Study
       </AtlasButton>
     </template>
-    </SectionHero>
+    </AtlasPageShell>
 
     <AtlasAlert v-if="error" severity="danger" class="mb-4">{{ error }}</AtlasAlert>
 
@@ -45,8 +45,8 @@
 
 <script setup lang="ts">
 import { ref, inject, onMounted } from 'vue';
-import { AtlasDataTable, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
-import SectionHero from '../components/SectionHero.vue';
+import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
+import '../../../atlas/embedded-header.css';
 import { listLocalItems, type LocalItem } from '../data/local';
 import type { StudiesHostCtx } from '../main';
 

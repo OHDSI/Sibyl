@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createVuetify } from 'vuetify';
+import { VFileInput } from 'vuetify/components';
 import NetworkApp from '../../src/NetworkApp.vue';
 import { ApiClient } from '../../src/api/client';
 
@@ -17,7 +18,7 @@ describe('NetworkApp', () => {
     const request = vi.spyOn(ApiClient.prototype, 'get')
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce([]);
-    render(NetworkApp, { global: { plugins: [createVuetify()] } });
+    render(NetworkApp, { global: { plugins: [createVuetify({ components: { VFileInput } })] } });
     expect(screen.getByRole('progressbar', { name: 'Loading studies' })).toBeTruthy();
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(screen.getByText('My submissions')).toBeTruthy();
@@ -32,7 +33,7 @@ describe('NetworkApp', () => {
     vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue([
       { studyId: 's1', name: 'Beta', description: '', version: '1.0.0', status: 'published' },
     ]);
-    render(NetworkApp, { global: { plugins: [createVuetify()] } });
+    render(NetworkApp, { global: { plugins: [createVuetify({ components: { VFileInput } })] } });
     expect(await screen.findByText('Beta')).toBeTruthy();
   });
 });

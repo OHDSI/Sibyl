@@ -1,6 +1,6 @@
 <template>
   <div class="network-app-body">
-    <SectionHero
+    <AtlasPageShell class="sibyl-section-heading" hero compact
       eyebrow="OHDSI · Network"
       :title="isConfig ? 'Configuration' : 'Network'"
       :subtitle="isConfig
@@ -31,8 +31,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useNetworkStore } from './store/useNetworkStore';
-import { AtlasDivider, AtlasProgressLinear, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
-import SectionHero from './components/SectionHero.vue';
+import { AtlasPageShell, AtlasDivider, AtlasProgressLinear, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
+import '../../atlas/embedded-header.css';
 import StudiesToExecuteView from './views/StudiesToExecuteView.vue';
 import SubmitResultsView from './views/SubmitResultsView.vue';
 import MySubmissionsView from './views/MySubmissionsView.vue';

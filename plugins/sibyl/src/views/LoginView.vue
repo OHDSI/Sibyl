@@ -90,13 +90,13 @@ async function onSubmit() {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(31, 66, 90, 0.04);
+  background: rgba(var(--v-theme-primary), 0.04);
 }
 
 .login-card {
   width: 100%;
   max-width: 440px;
-  background: #ffffff;
+  background: rgb(var(--v-theme-surface));
   overflow: hidden;
 }
 

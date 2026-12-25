@@ -1,6 +1,6 @@
 <template>
   <div class="studies-section-body">
-    <SectionHero eyebrow="OHDSI · Results" title="Results" subtitle="Study results — download one to explore it in the viewer">
+    <AtlasPageShell class="sibyl-section-heading" hero compact eyebrow="OHDSI · Results" title="Results" subtitle="Study results — download one to explore it in the viewer">
     <template #actions>
       <input
         ref="fileInput"
@@ -18,7 +18,7 @@
         Import result
       </AtlasButton>
     </template>
-    </SectionHero>
+    </AtlasPageShell>
 
     <AtlasAlert v-if="error" severity="danger" class="mb-4">{{ error }}</AtlasAlert>
 
@@ -66,8 +66,8 @@
 
 <script setup lang="ts">
 import { ref, inject, onMounted, type Ref } from 'vue';
-import { AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
-import SectionHero from '../components/SectionHero.vue';
+import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
+import '../../../atlas/embedded-header.css';
 import { listResults, addResult, deleteResult, saveDownloadedResult, formatSize, type ResultMeta } from '../data/results';
 import { listBackendResults, downloadBackendResult } from '../api/resultsApi';
 
