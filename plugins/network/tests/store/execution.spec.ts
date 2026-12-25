@@ -34,13 +34,13 @@ async function results(environmentSha256 = environment, signature = 'DUCK') {
   files.set('manifest.json', bytes({ ...identity, schemaVersion: '1.0', status: 'completed', files: hashes }));
   return writeZip(files);
 }
-function setup() {
+function setup(submissionScope?: string) {
   const reservation = {
     studyId: 'cohort', siteId: 'site', version: 2, status: 'pending',
     urls: [{ filename: 'results.db.gz', url: '/signed-put' }],
   };
-  const config = { mode: 'prefect', datasets: [{ id: 'cdm', name: 'Clinic' }], environmentSha256: environment };
-  const backend = { putFailure: false, lostResponse: false, completed: false };
+  const config = { submissionScope, mode: 'prefect', datasets: [{ id: 'cdm', name: 'Clinic' }], environmentSha256: environment };
+  const backend = { uploaded: new Blob(), rejectCompletion: false, putFailure: false, lostResponse: false, completed: false };
   const request = vi.fn<typeof fetch>(async (url, init) => {
     switch (url) {
       case '/plugins/execution-api/execution/capabilities': return Response.json(config);
@@ -51,13 +51,17 @@ function setup() {
       case '/signed-json': return Response.json(spec);
       case '/signed-lock': return new Response(lock);
       case '/network/studies/cohort/submissions': return Response.json(reservation);
-      case '/signed-put': return new Response(null, {status:backend.putFailure ? 503 : 200});
+      case '/signed-get': return new Response(backend.uploaded);
+      case '/signed-put':
+        backend.uploaded = init?.body as Blob;
+        return new Response(null, {status:backend.putFailure ? 503 : 200});
       case '/network/submissions/cohort__site__2/complete':
+        if (backend.rejectCompletion) throw Error('completion interrupted');
         backend.completed = true;
         if (backend.lostResponse) throw Error('response lost');
         return Response.json({ ...reservation, status: 'complete' });
       case '/network/submissions/cohort__site__2':
-        return Response.json({ ...reservation, status: backend.completed ? 'complete' : 'pending' });
+        return Response.json({ ...reservation, urls:[{filename:'results.db.gz',url:'/signed-get'}], status: backend.completed ? 'complete' : 'pending' });
       case '/plugins/execution-api/execution/discovery': return Response.json([{ datasetId:'cdm', enabled:false }]);
       case '/plugins/execution-api/execution/discovery/cdm/enable': return Response.json({ datasetId:'cdm', enabled:true });
       case '/plugins/execution-api/execution/discovery/cdm/disable': return Response.json({ datasetId:'cdm', enabled:false });
@@ -158,4 +162,38 @@ it('keeps manual mode for a malformed response and recognizes an existing legacy
   request.mockResolvedValueOnce(new Response(null, {status:404}));
   await store.loadCapabilities();
   expect(store.capabilities.value.mode).toBe('legacy');
+});
+
+it('rechecks the reviewed bytes after a reload and resumes only the same site and owner', async () => {
+  const saved = new Map<string,string>();
+  vi.stubGlobal('sessionStorage', { getItem:saved.get.bind(saved), setItem:saved.set.bind(saved) });
+  const first = setup('user-site');
+  await first.store.loadCapabilities();
+  const archive = await results();
+  await first.store.prepareReturn(study,archive);
+  first.backend.rejectCompletion = true;
+  await expect(first.store.submitReviewed(true)).rejects.toThrow('completion interrupted');
+  expect([...saved.values()]).toEqual([JSON.stringify({ siteId:'site', version:2 })]);
+  expect([...saved.keys()][0]).toMatch(/^sibyl\.upload\.[0-9a-f]{64}$/);
+
+  const reload = setup('user-site');
+  await reload.store.loadCapabilities();
+  await reload.store.prepareReturn(study,archive);
+  await expect(reload.store.submitReviewed(false)).rejects.toThrow('Review required');
+  reload.backend.uploaded = new Blob(['different']);
+  await expect(reload.store.submitReviewed(true)).rejects.toThrow('Upload changed');
+  const complete = '/network/submissions/cohort__site__2/complete';
+  expect(reload.calls(complete)).toHaveLength(0);
+  reload.backend.uploaded = first.backend.uploaded;
+  expect((await reload.store.submitReviewed(true)).version).toBe(2);
+  expect(reload.calls(complete)).toHaveLength(1);
+  expect(reload.calls('/signed-put')).toHaveLength(0);
+  expect(reload.calls('/network/studies/cohort/submissions')).toHaveLength(0);
+
+  const other = setup('other-owner');
+  await other.store.loadCapabilities();
+  await other.store.prepareReturn(study,archive);
+  await other.store.submitReviewed(true);
+  expect(other.calls('/network/submissions/cohort__site__2')).toHaveLength(0);
+  expect(other.calls('/network/studies/cohort/submissions')).toHaveLength(1);
 });

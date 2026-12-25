@@ -19,7 +19,41 @@ interface Reviewed {
   runId: string;
   datasetId: string;
   digest: string;
+  checkpoint?: string;
   payload: Blob;
+}
+
+async function hash(input: string | ArrayBuffer) {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Central issues signed GETs on lookup, never replacement PUT URLs. Only
+// checkpoint successful uploads. A lost response to /complete is recoverable.
+function remember(item: Reviewed, reservation: Submission) {
+  if (!item.checkpoint) return;
+  const { siteId, version } = reservation;
+  try { sessionStorage.setItem(item.checkpoint, JSON.stringify({ siteId, version })); }
+  catch { /* Storage may be disabled. In-memory retries still work. */ }
+}
+async function restore(item: Reviewed, api: ApiClient) {
+  if (!item.checkpoint) return;
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(item.checkpoint) || 'null'); }
+  catch { return; }
+  if (!saved || typeof saved.siteId !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(saved.siteId) ||
+      !Number.isSafeInteger(saved.version) || saved.version < 1) return;
+  const id = submissionId({ studyId: item.studyId, siteId: saved.siteId, version: saved.version });
+  const record = await api.get<SubmissionWithUrls>('/submissions/' + encodeURIComponent(id));
+  if (submissionId(record) !== id || record.urls.length !== 1 || record.urls[0].filename !== 'results.db.gz') {
+    throw Error('Unexpected submission');
+  }
+  // Local storage is untrusted. Before completing a pending version check
+  // that Central holds precisely the bytes reviewed in the current session.
+  const bytes = await (await download(record.urls[0].url)).arrayBuffer();
+  if (bytes.byteLength !== item.payload.size || await hash(bytes) !== item.digest) throw Error('Upload changed');
+  return record;
 }
 
 interface Transfer {
@@ -39,6 +73,14 @@ function transfers(api: ApiClient) {
     if (existing) return existing;
     const filename = 'results.db.gz';
     let entry = pending.get(key);
+    let result: Submission | undefined;
+    if (!entry) {
+      const restored = await restore(item, api);
+      if (restored) {
+        entry = { reservation: restored, uploaded: true };
+        result = restored;
+      }
+    }
     if (!entry) {
       const reservation = await api.post<SubmissionWithUrls>('/studies/' + item.studyId + '/submissions', {
         files: [{ filename }],
@@ -52,15 +94,15 @@ function transfers(api: ApiClient) {
     }
     const id = submissionId(entry.reservation);
     const path = '/submissions/' + id;
-    let result: Submission | undefined;
     if (entry.uploaded) {
-      result = await api.get<Submission>(path);
+      result ??= await api.get<Submission>(path);
       if (submissionId(result) !== id) throw Error('Submission changed');
     } else {
       const url = entry.reservation.urls.find(u => u.filename === filename)!.url;
       const response = await fetch(url, { method: 'PUT', body: item.payload, credentials: 'omit', redirect: 'error' });
       if (!response.ok) throw Error('Upload failed');
       entry.uploaded = true;
+      remember(item, entry.reservation);
     }
     if (!result || result.status === 'pending') result = await api.post<Submission>(path + '/complete');
     if (submissionId(result) !== id || result.status !== 'complete') throw Error('Incomplete submission');
@@ -69,7 +111,7 @@ function transfers(api: ApiClient) {
     return result;
   }
   return (item: Reviewed) => {
-    const key = item.studyId + ':' + item.digest;
+    const key = item.checkpoint ?? item.studyId + ':' + item.digest;
     const request = inFlight.get(key) ?? upload(item, key).finally(() => inFlight.delete(key));
     inFlight.set(key, request);
     return request;
@@ -104,7 +146,7 @@ async function checkDatabase(payload: Blob) {
 export function networkExecution(api: ApiClient, getPackage: (id: string) => Promise<StudyPackage>) {
   const client = executionClient(authHeaders);
   const admin = new ApiClient('/plugins/execution-api/execution', getAuthToken);
-  const capabilities = ref<Capabilities>({ mode: 'designer', datasets: [], discovery: false });
+  const capabilities = ref<Capabilities & { submissionScope?: string }>({ mode: 'designer', datasets: [], discovery: false });
   const runs = ref<Run[]>([]);
   const schedules = ref<Discovery[]>([]);
   const review = shallowRef<Reviewed>();
@@ -138,9 +180,7 @@ export function networkExecution(api: ApiClient, getPackage: (id: string) => Pro
       throw Error('Dataset or study environment unavailable');
     }
     const { studyId, revision, specificationSha256 } = manifest;
-    const bytes = new TextEncoder().encode(JSON.stringify([studyId, revision, datasetId, environment]));
-    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-    const idempotencyKey = 'network-' + Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+    const idempotencyKey = 'network-' + await hash(JSON.stringify([studyId, revision, datasetId, environment]));
     update(await client.start({ studyId, revision, specificationSha256, datasetId, spec, environment, idempotencyKey, network: true }));
   }
   async function changeRun(run: Run, action: 'cancel' | 'retry') {
@@ -156,9 +196,14 @@ export function networkExecution(api: ApiClient, getPackage: (id: string) => Pro
     if (result.payloadName !== 'results.db.gz' || result.execution.environmentSha256 !== environment ||
         (run && (runId !== run.id || run.datasetId !== result.execution.datasetId))) throw Error('Incompatible results');
     await checkDatabase(result.payload);
+    const digest = files['results/results.db.gz'];
+    const scope = capabilities.value.submissionScope;
+    const checkpoint = scope && 'sibyl.upload.' + await hash(JSON.stringify([
+      scope, study.studyId, manifest.revision, result.execution.datasetId, digest,
+    ]));
     review.value = {
       studyId: study.studyId, runId, datasetId: result.execution.datasetId,
-      digest: files['results/results.db.gz'], payload: result.payload,
+      digest, checkpoint, payload: result.payload,
     };
   }
   async function submitReviewed(approved: boolean) {

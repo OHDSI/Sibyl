@@ -219,3 +219,14 @@ test('cancelling after a dropped create response targets the original Prefect ru
   assert.equal((await call(path)).status, 'cancelled');
   assert.equal(dispatched.size, 1);
 });
+
+test('the upload checkpoint scope survives refresh but changes with owner or site', async () => {
+  const { call, config } = setup();
+  const scope = async (user?: string) => (await call('/capabilities', undefined, user)).submissionScope;
+  const initial = await scope();
+  assert.match(initial, /^[a-f0-9]{64}$/);
+  assert.equal(await scope(), initial);
+  assert.notEqual(await scope('bob'), initial);
+  config.site = 'other-site';
+  assert.notEqual(await scope(), initial);
+});

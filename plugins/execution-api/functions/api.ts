@@ -131,7 +131,7 @@ export function executionApi(config: Config, services: Services) {
     }
     if (method === 'GET' && path === '/capabilities') {
       return json({ mode: config.mode, discovery, datasets: datasets.map(({ id, name }) => ({ id, name })),
-        environmentSha256: config.environmentSha256 });
+        submissionScope: await digest(JSON.stringify([config.site, owner])), environmentSha256: config.environmentSha256 });
     }
     if (path === '/discovery' || path.startsWith('/discovery/')) {
       if (!discovery) throw new Problem(403, 'Discovery administration disabled');
