@@ -1,0 +1,20 @@
+<!doctype html>
+<div id="root"></div>
+<script type="module">
+  import { createApp } from 'vue'
+  import Notebook from '/src/components/notebook/Notebook.vue'
+  import { PyodideKernel } from '/src/kernels/pyodide/PyodideKernel.ts'
+  import '/src/index.css'
+
+  createApp(Notebook, {
+    initialData: {
+      metadata: { title: 'Kernel smoke test' },
+      cells: [{
+        id: 'python', type: 'code', language: 'python',
+        source: 'print(6 * 7)', executionCount: null, executionState: 'idle', outputs: [],
+      }],
+    },
+    kernels: [new PyodideKernel()],
+    defaultKernelConfig: { type: 'pyodide', indexUrl: location.origin + '/node_modules/pyodide/' },
+  }).mount('#root')
+</script>

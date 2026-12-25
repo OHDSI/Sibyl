@@ -13,7 +13,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5174',
     testIdAttribute: 'data-test',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // In CI, PLAYWRIGHT_CHROMIUM_PATH is unset and Playwright uses its managed
     // browser. Locally (where `playwright install` is unavailable) set it to a

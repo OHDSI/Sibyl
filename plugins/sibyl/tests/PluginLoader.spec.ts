@@ -73,3 +73,34 @@ describe('PluginLoader', () => {
     expect(start).toHaveBeenCalledWith({ urlRerouteOnly: true })
   })
 })
+
+it('stops automatic retries after three attempts and recovers on a manual retry', async () => {
+  vi.useFakeTimers()
+  const registry = new PluginRegistry()
+  const loader = new PluginLoader(registry)
+  const instance = registry.registerPlugin(registration, authStub, createHostMessageBus(registration.id))
+  try {
+    const load = vi.fn().mockRejectedValue(new Error('offline'))
+    vi.stubGlobal('System', { import: load })
+    await loader.loadPlugin(instance)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(load).toHaveBeenCalledTimes(4)
+    expect(instance.error).toMatchObject({ recoverable: false, message: 'Failed to import plugin module: offline' })
+    expect(vi.getTimerCount()).toBe(0)
+    const module = { bootstrap: vi.fn(), mount: vi.fn(), unmount: vi.fn() }
+    load.mockResolvedValue(module)
+    await loader.retryPlugin(registration.id)
+    expect(instance.error).toBeUndefined()
+    expect(instance.state).toBe('loaded')
+    const config = registerApplication.mock.calls.at(-1)![0]
+    expect(await config.app()).toBe(module)
+    expect(config.activeWhen({ pathname: '/plugins/demo-plugin/study' })).toBe(true)
+    expect(config.activeWhen({ pathname: '/plugins/demo-plugin-other/' })).toBe(false)
+    expect(await config.customProps().getToken()).toBe('')
+    await expect(loader.retryPlugin('missing')).rejects.toThrow('Plugin missing not found')
+  } finally {
+    loader.dispose()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

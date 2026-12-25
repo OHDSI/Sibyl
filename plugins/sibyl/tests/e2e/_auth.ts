@@ -9,6 +9,11 @@ export const MOCK_USER = {
 
 // Intercept trex's auth endpoints so tests run without a live trex backend.
 export async function mockTrexAuth(page: Page): Promise<void> {
+  // Give login and empty-state tests a deterministic manifest. Tests that
+  // mount a plugin register their own route after this default.
+  await page.route('**/config/plugins.json', route =>
+    route.fulfill({ json: { version: '1.0', plugins: [] } })
+  )
   await page.route('**/trex/auth/v1/user', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_USER) })
   )

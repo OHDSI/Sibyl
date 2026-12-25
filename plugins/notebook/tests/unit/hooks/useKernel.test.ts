@@ -119,3 +119,25 @@ describe('useKernel', () => {
     }).toThrow('No kernel connected')
   })
 })
+
+it('routes configured kernels by language and retains environment settings when switching', async () => {
+  const python = createMockKernel()
+  const r = Object.assign(createMockKernel('webr'), { languages: ['r'] as const })
+  const config = { type: 'webr', envVars: { SITE: 'demo' } } as const
+  const connect = vi.spyOn(r, 'connect')
+  const [api, unmount] = withSetup(() => useKernel({
+    kernels: [python, r], kernelConfigs: [{ type: 'pyodide' }, config],
+  }))
+  try {
+    await vi.waitFor(() => expect(api.kernelStatuses.value.get('webr')).toBe('idle'))
+    expect(api.getKernelForLanguage('r')).toBe(r)
+    expect(api.getKernelForLanguage('python')).toBe(python)
+    await api.switchKernel('webr')
+    expect(connect).toHaveBeenLastCalledWith(config)
+    expect(api.activeKernelId.value).toBe('webr')
+    await expect(api.switchKernel('unknown')).rejects.toThrow('No kernel found')
+    expect(api.activeKernelId.value).toBe('webr')
+  } finally {
+    unmount()
+  }
+})

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useStrategusStore } from '../src/store/useStrategusStore';
-import { serializeSpec } from '../src/services/SpecSerializer';
+import { serializeSpec, isoToYyyymmdd, yyyymmddToIso } from '../src/services/SpecSerializer';
 
 describe('SpecSerializer', () => {
   beforeEach(() => {
@@ -1696,5 +1696,18 @@ describe('SpecSerializer', () => {
 
     const exposure = (exposuresList[0]['exposures'] as Array<Record<string, unknown>>)[0];
     expect(exposure['exposureIdRef']).toBe('exposureId');
+  });
+});
+
+describe('date conversion at the specification boundary', () => {
+  it.each(['', null, undefined])('exports an absent date (%s) as an empty string', value => {
+    expect(isoToYyyymmdd(value)).toBe('');
+  });
+
+  it('preserves partial dates and converts a complete leap day in both directions', () => {
+    expect(yyyymmddToIso('')).toBeNull();
+    expect(yyyymmddToIso('202402')).toBe('202402');
+    expect(yyyymmddToIso('20240229')).toBe('2024-02-29');
+    expect(isoToYyyymmdd('2024-02-29')).toBe('20240229');
   });
 });

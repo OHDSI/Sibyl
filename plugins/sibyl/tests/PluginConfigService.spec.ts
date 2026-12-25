@@ -71,3 +71,29 @@ describe('PluginConfigService', () => {
     expect(svc.isCoreNavigationItemEnabled('anything')).toBe(true)
   })
 })
+
+it('uses the configured header and gives disabled navigation items precedence', async () => {
+  const service = new PluginConfigService()
+  expect(service.showNavBar()).toBe(true)
+  expect(service.getLogoNavigateTo()).toBe('/')
+  expect(service.isCoreNavigationItemEnabled('settings')).toBe(true)
+  mockFetchOnce(200, {
+    version: '1.0', plugins: [],
+    settings: {
+      navigation: { enabledCoreItems: ['home', 'settings'], disabledCoreItems: ['settings'] },
+      theme: { primaryColor: '#112233', logoUrl: 'https://example.org/logo', logoNavigateTo: '/home' },
+      header: { showNavBar: false, showUserMenu: false, showFeedbackButton: false,
+        showLanguageSelector: false, showConfigButton: false, feedbackUrl: 'https://example.org/help' },
+    },
+  })
+  await service.loadConfig()
+  expect(service.isCoreNavigationItemEnabled('settings')).toBe(false)
+  expect(service.isCoreNavigationItemEnabled('other')).toBe(false)
+  expect(service.isCoreNavigationItemEnabled('home')).toBe(true)
+  expect(service.getPrimaryColor()).toBe('#112233')
+  expect(service.getLogoUrl()).toBe('https://example.org/logo')
+  expect(service.getLogoNavigateTo()).toBe('/home')
+  expect(service.getFeedbackUrl()).toBe('https://example.org/help')
+  expect([service.showNavBar(), service.showUserMenu(), service.showFeedbackButton(),
+    service.showLanguageSelector(), service.showConfigButton()]).toEqual(Array(5).fill(false))
+})

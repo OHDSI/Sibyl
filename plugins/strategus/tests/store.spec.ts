@@ -157,6 +157,7 @@ describe('export eligibility after editing a valid study', () => {
     const store = useStrategusStore();
     const validation = useValidation();
     store.outcomes[0].cleanWindow = -1;
+    expect(validation.statusFor('outcomes').message).toBe('1 outcome(s) have cleanWindow < 0');
     expect(validation.canExport.value).toBe(false);
     store.studyName = '   ';
     expect(validation.statusFor('study').status).toBe('error');
@@ -171,9 +172,11 @@ describe('export eligibility after editing a valid study', () => {
     const store = useStrategusStore();
     const validation = useValidation();
     store.timeAtRisk[0].label = '  ';
+    expect(validation.statusFor('tar')).toEqual({ status: 'warning', message: 'Define at least 1 time-at-risk window' });
     expect(validation.moduleStatus('cohortIncidence').status).toBe('warning');
     expect(validation.canExport.value).toBe(false);
     store.timeAtRisk.push({ ...store.timeAtRisk[0], label: 'Second window' });
+    expect(validation.statusFor('tar').message).toBe('2 time-at-risk windows defined');
     expect(validation.canExport.value).toBe(true);
   });
 

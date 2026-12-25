@@ -1,3 +1,5 @@
+import SidebarNav from '../src/components/SidebarNav.vue';
+import { useStudiesStore } from '../src/store/useStudiesStore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App, type Component } from 'vue';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
@@ -183,3 +185,98 @@ it('renders optional modules and removes their settings panels when disabled', a
   expect(root.querySelector('#sec-plp, #sec-plpValidation, #sec-treatmentPatterns, #sec-evidenceSynthesis')).toBeNull();
   expect(root.querySelector('#sec-cohortDiagnostics')).not.toBeNull();
 });
+
+
+describe('study sidebar', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+  });
+
+  it('blocks execution when risk windows or cohorts become invalid', async () => {
+    seedCohorts();
+    store.studyName = 'Incidence';
+    store.enabledModules.CohortMethod = false;
+    store.enabledModules.SCCS = false;
+    await render(SidebarNav);
+    const run = button('.sidebar-actions', 'Run');
+    expect(run.disabled).toBe(false);
+    store.timeAtRisk[0].label = ' ';
+    await nextTick();
+    expect(run.disabled).toBe(true);
+    store.timeAtRisk[0].label = 'Follow-up';
+    await nextTick();
+    expect(run.disabled).toBe(false);
+    store.cohorts = [];
+    await nextTick();
+    expect(run.disabled).toBe(true);
+  });
+
+  it('retains the study name after save errors and allows retry', async () => {
+    const studies = useStudiesStore(pinia);
+    const save = vi.spyOn(studies, 'saveCurrent').mockRejectedValueOnce(new Error('Offline')).mockResolvedValue('123');
+    store.studyName = 'Safety study';
+    await render(SidebarNav);
+    const action = button('.sidebar-actions', 'Save');
+    action.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('Offline'));
+    expect(store.studyName).toBe('Safety study');
+    action.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('Saved ·'));
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('navigates between sections and exits an untitled draft without writing', async () => {
+    const studies = useStudiesStore(pinia);
+    studies.openNew();
+    store.studyName = '';
+    const save = vi.spyOn(studies, 'saveIfChanged');
+    await render(SidebarNav);
+    const entries = root.querySelectorAll<HTMLElement>('.sidebar-item');
+    entries[0].click();
+    expect(store.activePanel).toBe('study');
+    entries[1].click();
+    expect(store.activePanel).toBe('modules');
+    expect(button('.sidebar-actions', 'Save').disabled).toBe(true);
+    button('.sidebar-nav', 'All Studies').click();
+    await nextTick();
+    expect(save).not.toHaveBeenCalled();
+    expect(studies.mode).toBe('list');
+  });
+});
+
+it('maps each diagnostic, characterization and prediction checkbox to its own setting', async () => {
+  seedCohorts();
+  store.enabledModules.PLP = true;
+  await render(ModulesPanel);
+
+  async function toggleGroup<T extends object>(id: string, settings: T, keys: (keyof T)[]) {
+    const inputs = root.querySelectorAll<HTMLInputElement>(id + ' .card-body input[type=checkbox]');
+    expect(inputs.length).toBeGreaterThanOrEqual(keys.length);
+    const before = keys.map(key => settings[key]);
+    for (const [index, key] of keys.entries()) {
+      inputs[index].click();
+      await nextTick();
+      expect(settings[key], String(key)).toBe(!before[index]);
+    }
+    expect(keys.map(key => settings[key])).toEqual(before.map(value => !value));
+  }
+
+  await toggleGroup('#sec-cohortDiagnostics', store.cohortDiagnosticsSettings, [
+    'runInclusionStatistics', 'runIncludedSourceConcepts', 'runOrphanConcepts',
+    'runTimeSeries', 'runVisitContext', 'runBreakdownIndexEvents', 'runIncidenceRate',
+    'runCohortRelationship', 'runTemporalCohortCharacterization',
+  ]);
+  await toggleGroup('#sec-characterization', store.characterizationSettings, [
+    'includeTimeToEvent', 'includeDechallengeRechallenge', 'includeTargetBaseline',
+    'includeRiskFactors', 'includeCaseSeries',
+  ]);
+  button('#sec-plp', 'Advanced').click();
+  await nextTick();
+  await toggleGroup('#sec-plp', store.plpSettings, [
+    'useDemographicsGender', 'useDemographicsAgeGroup', 'useConditionGroupEraLongTerm',
+    'useDrugGroupEraLongTerm', 'useVisitConceptCountLongTerm', 'useProcedureGroupEraLongTerm',
+    'useMeasurementValueLongTerm', 'useObservationEraLongTerm', 'normalize', 'removeRedundancy',
+    'removeSubjectsWithPriorOutcome', 'requireTimeAtRisk', 'runCalibration', 'runFeatureEngineering',
+    'runSampleData', 'runPreprocessData', 'runModelDevelopment', 'runCovariateSummary', 'skipDiagnostics',
+  ]);
+}, 20000);
