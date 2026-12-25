@@ -31,10 +31,15 @@
        different result mounts a fresh viewer (fresh WebR session). The embedded
        viewer hides its own library + back; the pill below returns to the list. -->
   <div v-if="openResultId" class="studies-results-full">
-    <button class="studies-results-full__back" @click="closeResult">
-      <AtlasIcon icon="mdi-arrow-left" size="16" />
-      <span>Results</span>
-    </button>
+    <AtlasButton
+      class="studies-results-full__back text-none"
+      variant="secondary"
+      size="sm"
+      icon="mdi-arrow-left"
+      @click="closeResult"
+    >
+      Results
+    </AtlasButton>
     <PluginEmbed
       :key="openResultId"
       plugin-id="results-viewer"
@@ -49,7 +54,7 @@ export type StudiesSection = 'overview' | 'network' | 'results' | 'configuration
 
 <script setup lang="ts">
 import { ref, reactive, provide, inject, watch, onMounted, onUnmounted } from 'vue';
-import { AtlasIcon } from '@ohdsi/atlas-ui';
+import { AtlasButton } from '@ohdsi/atlas-ui';
 import StudiesLayout from './components/StudiesLayout.vue';
 import PluginEmbed from './components/PluginEmbed.vue';
 import LocalTab from './views/LocalTab.vue';
@@ -117,22 +122,14 @@ onUnmounted(() => unsubscribe?.());
   /* Above the Results viewer's own loading overlay (z-index 200) so it stays
      reachable while WebR is booting. */
   z-index: 300;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px 5px 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: rgb(var(--v-theme-primary));
-  background: #ffffff;
-  border: 1px solid rgba(var(--v-theme-primary), 0.2);
-  border-radius: 999px;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 120ms ease;
+  background: rgb(var(--v-theme-surface));
 }
-.studies-results-full__back:hover {
-  background: rgba(var(--v-theme-primary), 0.06);
+.studies-fill :deep(.study-name) {
+  height: auto;
+  min-height: 36px;
+  padding: 4px 0;
+  white-space: normal;
+  text-align: left;
+  letter-spacing: normal;
 }
 </style>

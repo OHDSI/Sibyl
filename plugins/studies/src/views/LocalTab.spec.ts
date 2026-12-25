@@ -46,7 +46,7 @@ describe('LocalTab', () => {
     await nextTick();
     await nextTick();
 
-    const links = wrapper.findAll('a');
+    const links = wrapper.findAll('tbody button');
     const notebookLink = links.find((l) => l.text() === 'NB one');
     expect(notebookLink).toBeTruthy();
     await notebookLink!.trigger('click');

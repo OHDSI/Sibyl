@@ -4,14 +4,14 @@
     <template #actions>
       <AtlasButton
         variant="ghost"
-        prepend-icon="mdi-notebook-plus-outline"
+        icon="mdi-notebook-plus-outline"
         @click="navigate('/plugins/notebook-plugin/?new=1')"
       >
         New Notebook
       </AtlasButton>
       <AtlasButton
         variant="primary"
-        prepend-icon="mdi-flask-plus-outline"
+        icon="mdi-flask-plus-outline"
         @click="navigate('/plugins/strategus-plugin/?new=1')"
       >
         New Study
@@ -28,7 +28,14 @@
       item-value="id"
     >
       <template #item.name="{ item }">
-        <a class="text-primary" style="cursor: pointer" @click="open(item)">{{ item.name }}</a>
+        <AtlasButton
+          variant="ghost"
+          tone="primary"
+          class="study-name text-none"
+          @click="open(item)"
+        >
+          {{ item.name }}
+        </AtlasButton>
       </template>
       <template #item.updatedAt="{ item }">{{ formatDate(item.updatedAt) }}</template>
       <template #no-data>No local studies or notebooks yet</template>

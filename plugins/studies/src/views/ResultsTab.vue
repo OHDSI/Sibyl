@@ -5,13 +5,14 @@
       <input
         ref="fileInput"
         type="file"
+        aria-label="Import result file"
         accept=".zip,.db,.db.gz"
         style="display: none"
         @change="onFile"
       />
       <AtlasButton
         variant="primary"
-        prepend-icon="mdi-upload-outline"
+        icon="mdi-upload-outline"
         @click="fileInput?.click()"
       >
         Import result
@@ -28,12 +29,15 @@
       item-value="id"
     >
       <template #item.name="{ item }">
-        <a
+        <AtlasButton
           v-if="item.downloaded"
-          class="text-primary"
-          style="cursor: pointer"
+          variant="ghost"
+          tone="primary"
+          class="study-name text-none"
           @click="open(item)"
-        >{{ displayName(item.name) }}</a>
+        >
+          {{ displayName(item.name) }}
+        </AtlasButton>
         <span v-else>{{ displayName(item.name) }}</span>
       </template>
       <template #item.size="{ item }">{{ formatSize(item.size) }}</template>
