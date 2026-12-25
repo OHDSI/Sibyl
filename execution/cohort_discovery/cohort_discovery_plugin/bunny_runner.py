@@ -1,5 +1,5 @@
 """Runs inside the isolated Bunny 3.13 pixi env. Config comes from env (set by parent)."""
-import json, sys, traceback
+import json, os, sys, traceback
 
 def _build_results_modifiers(settings):
     # Shape per BUNNY_NOTES.md (Task 1). Default mirrors Bunny CLI modifiers.
@@ -19,6 +19,12 @@ def run() -> None:
     db_client = get_db_client()
     client = TaskApiClient(settings=settings)
     modifiers = _build_results_modifiers(settings)
+    if os.getenv("SIBYL_DISCOVERY_LEDGER"):
+        from .policy import poll_once
+        poller = PollingService(client, lambda task: None, settings)
+        results = poll_once(client, poller, execute_query, db_client, settings, modifiers)
+        print(json.dumps({"results": results, "error": None}))
+        return
     collected: list[dict] = []
 
     def handler(task_data: dict) -> None:

@@ -24,6 +24,9 @@ def _resolve_credentials(options: CohortDiscoveryOptions):
     it must be the credential's `databaseName` — `cache_id` defaults to
     `database_code` in `DaoBase`, which is not a database name.
     """
+    if os.environ.get("SIBYL_PROVIDER") == "standalone":
+        from core.providers import discovery_credentials
+        return discovery_credentials(options)
     from _shared_flow_utils.dao.DBDao import DBDao  # lazy: DBDao pulls in ibis, keep off module import path
 
     dao = DBDao(database_code=options.databaseCode, cache_id=options.cacheId or options.databaseCode)
@@ -40,10 +43,20 @@ def _run_child(env: dict[str, str]) -> str:
     child_env = {**os.environ, **env}
     child_env["PYTHONPATH"] = os.pathsep.join(
         p for p in (_PKG_PARENT, child_env.get("PYTHONPATH")) if p)
+    command = ["pixi", "run", "--frozen", "-e", "bunny", "python"]
+    if os.getenv("SIBYL_PROVIDER") == "standalone":
+        child_env = {k:child_env[k] for k in ("PATH","HOME","PYTHONPATH","PREFECT_API_URL","SIBYL_SITE_ID","SIBYL_DISCOVERY_ENABLED","SIBYL_DISCOVERY_LEDGER") if k in child_env} | env
+        if not child_env.get("SIBYL_DISCOVERY_LEDGER"):
+            raise ValueError("Missing discovery delivery ledger")
+        command = [os.environ["SIBYL_BUNNY_PYTHON"]]
+        if child_env.get("TASK_API_ENFORCE_HTTPS","true").lower() != "true" or not child_env["TASK_API_BASE_URL"].startswith("https://"):
+            raise ValueError("Standalone discovery requires HTTPS")
     proc = subprocess.run(
-        ["pixi", "run", "--frozen", "-e", "bunny", "python", "-m", "cohort_discovery_plugin.bunny_runner"],
-        env=child_env, capture_output=True, text=True,
+        command + ["-m", "cohort_discovery_plugin.bunny_runner"],
+        env=child_env, capture_output=True, text=True, timeout=600,
     )
+    if proc.returncode and os.getenv("SIBYL_PROVIDER") == "standalone":
+        return '{"results":[],"error":"Discovery task failed; check local policy and Relay state"}'
     if proc.returncode != 0 and not proc.stdout.strip():
         raise RuntimeError(f"Bunny child failed (exit {proc.returncode}): {proc.stderr[-2000:]}")
     return proc.stdout.strip().splitlines()[-1]
@@ -91,6 +104,9 @@ def cohort_discovery_plugin(options: CohortDiscoveryOptions) -> ArtifactEnvelope
     env = build_bunny_env(creds, schema=schema, collection_id=options.datasetId,
                           base_env=base_env, database=database)
 
+    if os.getenv("SIBYL_PROVIDER") == "standalone":
+        from prefect.runtime import deployment
+        env["SIBYL_DEPLOYMENT_ID"] = str(deployment.id)
     child = ChildResult.model_validate_json(_run_child(env))
     if child.error:
         # Persist the failure before raising so operators can inspect it in the
