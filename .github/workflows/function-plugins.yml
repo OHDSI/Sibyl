@@ -26,8 +26,10 @@ jobs:
         with:
           deno-version: v2.x
       - name: network-api tests
-        run: deno test --allow-net plugins/network-api/functions/crypto.test.ts
+        run: deno test --allow-net plugins/network-api/functions/
       - name: metadata-api tests
-        run: deno test --allow-net plugins/metadata-api/functions/crypto.test.ts
+        run: |
+          export TMPDIR="$(mktemp -d)"
+          deno test --allow-net --allow-read="$TMPDIR" --allow-write="$TMPDIR" plugins/metadata-api/functions/
       - name: hades-api tests
-        run: deno test --allow-net plugins/hades-api/functions/hades.test.ts plugins/hades-api/functions/router.test.ts
+        run: deno test --allow-net plugins/hades-api/functions/

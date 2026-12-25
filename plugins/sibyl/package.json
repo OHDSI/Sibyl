@@ -4,6 +4,7 @@
   "description": "ATLAS-plugin host shell for Strategus",
   "type": "module",
   "scripts": {
+    "test:coverage": "node ../../scripts/test-coverage.mjs",
     "dev": "vite",
     "build": "vue-tsc && vite build",
     "preview": "vite preview",
@@ -39,6 +40,7 @@
     "@mdi/font": "^7.4.0",
     "@playwright/test": "^1.45.0",
     "@vitejs/plugin-vue": "^5.2.4",
+    "@vitest/coverage-v8": "3.2.4",
     "jsdom": "^24.0.0",
     "single-spa-vue": "^3.0.0",
     "typescript": "^5.9.0",

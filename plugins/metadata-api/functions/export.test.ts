@@ -39,6 +39,7 @@ Deno.test("findResultsDb returns null for a missing override", async () => {
 });
 
 Deno.test("findResultsDb returns null when the dir does not exist", async () => {
-  const found = await findResultsDb("/tmp/does-not-exist-" + "xyzzy-run");
+  const dir = await Deno.makeTempDir();
+  const found = await findResultsDb(`${dir}/missing`);
   assert(found === null);
 });
