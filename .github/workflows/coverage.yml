@@ -9,6 +9,7 @@ on:
     paths:
       - 'plugins/**'
       - 'central/**'
+      - 'scripts/harness*.mjs'
       - 'scripts/plugin-host.ts'
       - 'scripts/*coverage*.mjs'
       - '.github/workflows/coverage.yml'
@@ -31,20 +32,12 @@ jobs:
           node-version: '22'
           registry-url: https://npm.pkg.github.com
           scope: '@ohdsi'
-      - name: Install local dependencies
-        if: matrix.package == 'plugins/notebook-plugin'
-        run: npm ci --prefix plugins/notebook
-      - name: Install shared schemas
-        if: matrix.package == 'central/api' || matrix.package == 'central/web'
-        run: npm ci --prefix central/shared
-      - name: Install
-        working-directory: ${{ matrix.package }}
-        run: npm ci
+      - name: Install package and local dependencies
+        run: node scripts/harness.mjs install "${{ matrix.package }}"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Unit tests with coverage
-        working-directory: ${{ matrix.package }}
-        run: npm run test:coverage
+        run: node scripts/harness.mjs run "${{ matrix.package }}"
       - name: Verify coverage and validation failure detection in isolation
         if: matrix.package == 'plugins/strategus'
         working-directory: plugins/strategus
@@ -53,14 +46,21 @@ jobs:
         if: always()
         run: |
           mkdir -p "reports/${{ matrix.package }}"
+          if [ ! -d "${{ matrix.package }}/coverage" ]; then exit 0; fi
           cp -r "${{ matrix.package }}/coverage" "reports/${{ matrix.package }}/"
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always()
         with:
           name: coverage-${{ strategy.job-index }}
           path: reports/
           if-no-files-found: error
           retention-days: 14
+      - name: Link reports
+        if: always() && steps.upload.outputs.artifact-url
+        env:
+          ARTIFACT: ${{ steps.upload.outputs.artifact-url }}
+        run: echo "[JUnit, HTML and LCOV]($ARTIFACT)" >> "$GITHUB_STEP_SUMMARY"
 
   summary:
     if: always()
@@ -73,6 +73,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check harness and preview dependency selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/harness*.test.mjs
+          if [ -n "$BASE" ]; then node scripts/harness.mjs plan "$BASE"; fi
       - run: node --test scripts/coverage*.test.mjs
       - uses: actions/download-artifact@v4
         with:
