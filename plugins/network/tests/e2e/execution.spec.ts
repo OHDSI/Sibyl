@@ -9,6 +9,7 @@ const { spec, pending } = scenario;
 const uploadUrl = pending.urls[0].url;
 
 async function site(page: Page) {
+  await page.route("**/execution/capabilities", route => route.fulfill({ status: 404 }));
   const writes: Array<[string, unknown]> = [];
   await page.route('**/network-api/studies', route => route.fulfill({ json: studies }));
   await page.route('**/network-api/studies/incidence/package', route =>
@@ -67,7 +68,7 @@ test('retries a package timeout and completes one version after upload', async (
     ['execute', { name: 'incidence', cdmSchema: 'test_cdm', envName: 'local', spec }],
     ['reserve', scenario.reserve],
     ['upload', { jobId: 'job-1', uploadUrl }],
-    ['complete', '/network-api/submissions/incidence__north__3/complete'],
+    ['complete', '/plugins/network-api/submissions/incidence__north__3/complete'],
   ]);
   expect(polls).toBe(2);
   await expect(run('Safety')).toBeEnabled();

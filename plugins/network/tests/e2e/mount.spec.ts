@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+test.beforeEach(async ({ page }) => { await page.route("**/execution/capabilities", route => route.fulfill({ status: 404 })); });
 
 test('session-backed plugin lists studies from the site proxy', async ({ page }) => {
   await page.route('**/network-api/studies', route => route.fulfill({

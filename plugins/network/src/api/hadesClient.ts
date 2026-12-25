@@ -1,3 +1,4 @@
+import { functionBase } from '../config';
 import type { HadesJobDetail, RunRequest } from './hadesTypes';
 import { authHeaders } from './authToken';
 
@@ -23,4 +24,4 @@ export class HadesClient {
   }
 }
 
-export const defaultHadesBase = (): string => `${location.origin}/hades-api`;
+export const defaultHadesBase = (): string => functionBase("hades-api");

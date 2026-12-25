@@ -6,7 +6,10 @@ import { VFileInput } from 'vuetify/components';
 import NetworkApp from '../../src/NetworkApp.vue';
 import { ApiClient } from '../../src/api/client';
 
-beforeEach(() => setActivePinia(createPinia()));
+beforeEach(() => {
+  setActivePinia(createPinia());
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+});
 
 afterEach(() => {
   cleanup();
