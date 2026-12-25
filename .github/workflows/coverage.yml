@@ -45,6 +45,10 @@ jobs:
       - name: Unit tests with coverage
         working-directory: ${{ matrix.package }}
         run: npm run test:coverage
+      - name: Verify coverage and validation failure detection in isolation
+        if: matrix.package == 'plugins/strategus'
+        working-directory: plugins/strategus
+        run: node ../../scripts/verify-coverage.mjs
       - name: Preserve the package path in the report
         if: always()
         run: |
@@ -75,9 +79,16 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: reports
-      - run: node scripts/coverage-summary.mjs reports >> "$GITHUB_STEP_SUMMARY"
-      - name: Check package floors and report changed code
+      - name: Require successful package jobs
+        if: needs.measure.result != 'success'
+        run: |
+          echo "Coverage incomplete. Inspect the failed package jobs and their reports." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - run: node scripts/coverage-summary.mjs reports | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Enforce package floors and changed code coverage
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ENFORCE_CHANGED_COVERAGE: ${{ vars.ENFORCE_CHANGED_COVERAGE }}
-        run: node scripts/coverage-policy.mjs reports "$BASE" >> "$GITHUB_STEP_SUMMARY"
+          ENFORCE_CHANGED_COVERAGE: ${{ vars.ENFORCE_CHANGED_COVERAGE != 'false' }}
+        shell: bash
+        run: node scripts/coverage-policy.mjs reports "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
