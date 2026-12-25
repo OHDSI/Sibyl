@@ -17,6 +17,7 @@ import { useStudiesStore } from './useStudiesStore';
 import { useStrategusStore } from './useStrategusStore';
 import { deserializeSpec, importSpec, parseTciRestriction } from '../services/SpecDeserializer';
 import type { serializeSpec as SerializeSpecFn } from '../services/SpecSerializer';
+import { serializeSpec as serializeSpecFn } from '../services/SpecSerializer';
 
 describe('useStudiesStore (GraphQL-backed)', () => {
   beforeEach(() => {
@@ -394,5 +395,120 @@ describe('parseTciRestriction (D1 gender/age read-back)', () => {
       {} as unknown as Record<string, unknown>,
     ]);
     expect(r).toEqual({ genderConceptIds: BOTH_GENDERS, minAge: null, maxAge: null });
+  });
+});
+
+describe('openStudy ordering and atomicity', () => {
+  type Row = { rowId: string; name: string; description: string; spec: unknown; deletedAt: string | null };
+  let spec: unknown;
+  const row = (rowId: string, over: Partial<Row> = {}): Row => ({
+    rowId, name: `Study ${rowId}`, description: '', spec, deletedAt: null, ...over,
+  });
+  const nodes = (...n: Row[]) => ({ allNotebookAnalysisDefinitions: { nodes: n } });
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    request.mockReset();
+    spec = serializeSpecFn(useStrategusStore() as never);
+  });
+
+  async function openA() {
+    request.mockResolvedValueOnce(nodes(row('A')));
+    const s = useStudiesStore();
+    expect(await s.openStudy('A')).toBe(true);
+    return s;
+  }
+
+  it('applies only the newest of two overlapping opens', async () => {
+    const s = useStudiesStore();
+    const d1 = deferred<unknown>();
+    request.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(nodes(row('B')));
+    const first = s.openStudy('A');
+    expect(await s.openStudy('B')).toBe(true);
+    d1.resolve(nodes(row('A')));
+    expect(await first).toBe(false);
+    expect(s.currentRowId).toBe('B');
+    expect(useStrategusStore().studyName).toBe('Study B');
+  });
+
+  it('a superseded open that rejects resolves false', async () => {
+    const s = useStudiesStore();
+    const d1 = deferred<unknown>();
+    request.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(nodes(row('B')));
+    const first = s.openStudy('A');
+    await s.openStudy('B');
+    d1.reject(new Error('net'));
+    expect(await first).toBe(false);
+    expect(s.currentRowId).toBe('B');
+  });
+
+  it.each([
+    ['empty nodes', () => request.mockResolvedValueOnce(nodes())],
+    ['soft-deleted row', () => request.mockResolvedValueOnce(nodes(row('B', { deletedAt: '2026-01-01' })))],
+    ['fetch error', () => request.mockRejectedValueOnce(new Error('net'))],
+  ])('%s rejects and leaves the open study intact', async (_n, arrange) => {
+    const s = await openA();
+    arrange();
+    await expect(s.openStudy('B')).rejects.toThrow();
+    expect(s.currentRowId).toBe('A');
+    expect(s.mode).toBe('editor');
+    expect(useStrategusStore().studyName).toBe('Study A');
+  });
+
+  it('a deserialise throw restores content, unsaved edits and the active panel', async () => {
+    const s = await openA();
+    const strat = useStrategusStore();
+    strat.description = 'unsaved edit';
+    strat.activePanel = 'cohorts';
+    const snap = JSON.stringify(strat.snapshot());
+    request.mockResolvedValueOnce(nodes(row('B', { spec: null })));
+    await expect(s.openStudy('B')).rejects.toThrow();
+    expect(JSON.stringify(strat.snapshot())).toBe(snap);
+    expect(strat.activePanel).toBe('cohorts');
+    expect(s.currentRowId).toBe('A');
+  });
+
+  it.each(['openNew', 'closeEditor'] as const)('%s during an open supersedes it', async (fn) => {
+    const s = useStudiesStore();
+    const d1 = deferred<unknown>();
+    request.mockReturnValueOnce(d1.promise);
+    const p = s.openStudy('A');
+    s[fn]();
+    d1.resolve(nodes(row('A')));
+    expect(await p).toBe(false);
+    expect(s.currentRowId).toBeNull();
+  });
+
+  it('a create-save that resolves after a failed switch does not adopt its id either', async () => {
+    const s = useStudiesStore();
+    const d1 = deferred<unknown>();
+    request.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(nodes());
+    useStrategusStore().studyName = 'New study';
+    const saving = s.saveCurrent();
+    await expect(s.openStudy('B')).rejects.toThrow();
+    d1.resolve({ createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: 'R9' } } });
+    expect(await saving).toBe('R9');
+    expect(s.currentRowId).toBeNull();
+  });
+
+  it('a create-save that resolves after another study opened does not adopt its id', async () => {
+    const s = useStudiesStore();
+    const d1 = deferred<unknown>();
+    request.mockReturnValueOnce(d1.promise).mockResolvedValueOnce(nodes(row('B')));
+    useStrategusStore().studyName = 'New study';
+    const saving = s.saveCurrent();
+    await s.openStudy('B');
+    d1.resolve({ createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: 'R9' } } });
+    expect(await saving).toBe('R9');
+    expect(s.currentRowId).toBe('B');
+    expect(useStrategusStore().studyName).toBe('Study B');
+    // #23: the late create must not overwrite B's fingerprint, so unchanged B is still clean.
+    expect(await s.saveIfChanged()).toBe(false);
   });
 });
