@@ -35,7 +35,7 @@ const renderedHtml = computed(() => {
 
 const extensions = [markdown()]
 
-const showEditMode = computed(() => isEditing.value && props.isSelected)
+const showEditMode = computed(() => isEditing.value && props.isSelected && !props.readOnly)
 
 function handleDoubleClick() {
   if (!props.readOnly) isEditing.value = true

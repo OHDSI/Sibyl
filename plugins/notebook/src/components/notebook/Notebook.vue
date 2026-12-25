@@ -195,20 +195,20 @@ function handleAddMarkdownCell() {
 }
 
 function handleKeyDown(event: KeyboardEvent) {
-  const target = event.target as HTMLElement
-  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-    if (event.key === 'Enter' && event.shiftKey && selectedCellId.value) {
-      event.preventDefault()
-      runCell(selectedCellId.value)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      actions.selectCell(null)
-      return
-    }
+  if (props.readOnly) return
+  if (event.key === 'Enter' && event.shiftKey && selectedCellId.value) {
+    if (!kernelReady.value) return
+    event.preventDefault()
+    runCell(selectedCellId.value)
     return
   }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    actions.selectCell(null)
+    return
+  }
+  const target = event.target as HTMLElement
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
 
   const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
   const ctrlKey = isMac ? event.metaKey : event.ctrlKey
@@ -223,11 +223,8 @@ function handleKeyDown(event: KeyboardEvent) {
     actions.redo()
     return
   }
-  if (event.key === 'Enter' && event.shiftKey && selectedCellId.value) {
-    event.preventDefault()
-    runCell(selectedCellId.value)
-    return
-  }
+  // Leave browser shortcuts such as Select All to the host.
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   if (event.key === 'ArrowUp' && selectedCellId.value) {
     event.preventDefault()
     const index = notebook.value.cells.findIndex((c) => c.id === selectedCellId.value)
@@ -243,11 +240,6 @@ function handleKeyDown(event: KeyboardEvent) {
   if ((event.key === 'Delete' || event.key === 'Backspace') && selectedCellId.value) {
     event.preventDefault()
     actions.deleteCell(selectedCellId.value)
-    return
-  }
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    actions.selectCell(null)
     return
   }
   if (event.key === 'a' && selectedCellId.value) {
@@ -277,7 +269,7 @@ function handleKeyDown(event: KeyboardEvent) {
     }
     return
   }
-  if (event.key === 'y' && selectedCellId.value && !ctrlKey) {
+  if (event.key === 'y' && selectedCellId.value) {
     event.preventDefault()
     const cell = notebook.value.cells.find((c) => c.id === selectedCellId.value)
     if (cell && cell.type === 'markdown') {
@@ -329,7 +321,7 @@ defineExpose({
 <template>
   <div :class="cn('flex flex-col gap-3', props.class)" :style="themeStyle">
     <NotebookToolbar
-      v-if="showToolbar"
+      v-if="showToolbar && !readOnly"
       :kernel-status="effectiveStatus"
       :is-executing="isExecuting"
       :can-undo="history.canUndo"
@@ -356,12 +348,12 @@ defineExpose({
           <NotebookPen class="h-5 w-5" />
         </div>
         <div class="flex flex-col gap-1">
-          <p class="text-sm font-medium text-foreground">Start your notebook</p>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm font-medium text-foreground">{{ readOnly ? 'This notebook is empty' : 'Start your notebook' }}</p>
+          <p v-if="!readOnly" class="text-sm text-muted-foreground">
             Add a cell to write and run analysis against this site’s data.
           </p>
         </div>
-        <div class="mt-1 flex flex-wrap justify-center gap-2">
+        <div v-if="!readOnly" class="mt-1 flex flex-wrap justify-center gap-2">
           <Button variant="outline" class="gap-2" @click="handleAddCodeCell('python')">
             <Code class="h-4 w-4" />
             Python
@@ -381,6 +373,7 @@ defineExpose({
         <draggable
           v-model="cellList"
           item-key="id"
+          :disabled="readOnly"
           handle=".cell-drag-handle"
           :animation="150"
           class="flex flex-col gap-2"

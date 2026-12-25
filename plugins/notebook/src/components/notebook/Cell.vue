@@ -49,6 +49,7 @@ const emit = defineEmits<{
 
     <!-- Action bar -->
     <div
+      v-if="!readOnly"
       :class="cn(
         'absolute -top-2 right-2 z-30 flex items-center gap-1 rounded-md bg-background/95 px-2 py-1 shadow-sm ring-1 ring-border/50 opacity-0 transition-opacity',
         !isSelected && 'group-hover:opacity-100',
@@ -78,7 +79,7 @@ const emit = defineEmits<{
         variant="ghost"
         size="icon"
         class="h-6 w-6"
-        :disabled="readOnly || !kernelReady"
+        :disabled="!kernelReady"
         title="Run cell (Shift+Enter)"
         @click.stop="emit('run')"
       >
@@ -89,7 +90,7 @@ const emit = defineEmits<{
         variant="ghost"
         size="icon"
         class="h-6 w-6"
-        :disabled="!canMoveUp || readOnly"
+        :disabled="!canMoveUp"
         title="Move up"
         @click.stop="emit('moveUp')"
       >
@@ -100,7 +101,7 @@ const emit = defineEmits<{
         variant="ghost"
         size="icon"
         class="h-6 w-6"
-        :disabled="!canMoveDown || readOnly"
+        :disabled="!canMoveDown"
         title="Move down"
         @click.stop="emit('moveDown')"
       >
@@ -109,12 +110,12 @@ const emit = defineEmits<{
 
       <DropdownMenu>
         <DropdownMenuTrigger>
-          <Button variant="ghost" size="icon" class="h-6 w-6" @click.stop>
+          <Button variant="ghost" size="icon" class="h-6 w-6" aria-label="Cell actions" @click.stop>
             <MoreHorizontal class="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <template v-if="isCodeCell(cell)">
+          <template v-if="isCodeCell(cell) && kernelReady">
             <DropdownMenuItem @click="emit('run')">
               <Play class="mr-2 h-4 w-4" />
               Run cell

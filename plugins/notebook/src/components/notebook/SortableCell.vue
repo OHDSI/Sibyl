@@ -47,6 +47,7 @@ const rootStyle = computed(() =>
 <template>
   <div class="relative group" :style="rootStyle">
     <div
+      v-if="!readOnly"
       :class="cn(
         'cell-drag-handle absolute left-0 top-1/2 -translate-y-1/2 z-30 p-1 cursor-grab active:cursor-grabbing',
         'opacity-0 group-hover:opacity-100 transition-opacity',
