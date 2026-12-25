@@ -4,17 +4,22 @@
   import { createApp } from 'vue'
   import Notebook from '/src/components/notebook/Notebook.vue'
   import { PyodideKernel } from '/src/kernels/pyodide/PyodideKernel.ts'
+  import { WebRKernel } from '/src/kernels/webr/WebRKernel.ts'
   import '/src/index.css'
+
+  const isR = new URLSearchParams(location.search).get('language') === 'r'
+  const language = isR ? 'r' : 'python'
+  const kernel = isR ? new WebRKernel() : new PyodideKernel()
 
   createApp(Notebook, {
     initialData: {
       metadata: { title: 'Kernel smoke test' },
       cells: [{
-        id: 'python', type: 'code', language: 'python',
+        id: language, type: 'code', language,
         source: 'print(6 * 7)', executionCount: null, executionState: 'idle', outputs: [],
       }],
     },
-    kernels: [new PyodideKernel()],
-    defaultKernelConfig: { type: 'pyodide', indexUrl: location.origin + '/node_modules/pyodide/' },
+    kernels: [kernel],
+    defaultKernelConfig: isR ? { type: 'webr' } : { type: 'pyodide', indexUrl: location.origin + '/node_modules/pyodide/' },
   }).mount('#root')
 </script>
