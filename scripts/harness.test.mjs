@@ -49,3 +49,19 @@ test('runner reports failures without copying assertion output or credentials', 
   assert.equal(classify('run', { status: 1 }), 'runner failure');
   assert.equal(classify('run', { status: 1 }, '<failure>TimeoutError</failure>'), 'test timeout');
 });
+
+test('timings include unsuccessful first attempts even when a retry succeeds', async () => {
+  const { measure, percentile } = await import('./harness-metrics.mjs');
+  const at = s => new Date(s * 1000).toISOString();
+  const run = { status: 'completed', created_at: at(0), updated_at: at(60) };
+  const job = { name: 'browser (central/web)', created_at: at(0), started_at: at(10),
+    completed_at: at(40), conclusion: 'failure', run_attempt: 1 };
+  const retry = { ...job, created_at: at(40), started_at: at(45), completed_at: at(59),
+    conclusion: 'success', run_attempt: 2 };
+  assert.deepEqual(measure([run], [job, retry], ['plugins/network']), {
+    elapsed: 60, runtime: 44, proposedSavings: 44, failures: [job.name], missed: [job.name], delays: [10, 5],
+  });
+  assert.throws(() => measure([run], [], []), /completed workflows/);
+  assert.equal(percentile([6, 2, 3, 1], 0.5), 2.5);
+  assert.equal(percentile([6, 2, 3, 1], 0.95), 6);
+});

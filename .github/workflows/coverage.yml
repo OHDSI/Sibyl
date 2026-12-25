@@ -73,18 +73,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check harness and preview dependency selection
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          node --test scripts/harness*.test.mjs
-          if [ -n "$BASE" ]; then node scripts/harness.mjs plan "$BASE"; fi
       - run: node --test scripts/coverage*.test.mjs
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-*
           merge-multiple: true
           path: reports
+      - name: Check harness and preview dependency selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/harness*.test.mjs
+          if [ -n "$BASE" ]; then node scripts/harness.mjs plan "$BASE"; fi
       - name: Require successful package jobs
         if: needs.measure.result != 'success'
         run: |
