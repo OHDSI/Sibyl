@@ -22,6 +22,7 @@ export type CohortRole = 'Target' | 'Comparator' | 'Outcome' | 'Treatment' | 'Ne
 export interface StudyStoreLike {
   timeAtRisk: { id: string; label: string; riskWindowStart: number; startAnchor: string;
                 riskWindowEnd: number; endAnchor: string }[]
+  cohortIncidenceTars: StudyStoreLike['timeAtRisk']
 }
 
 export interface StudyTypePreset {
@@ -61,6 +62,9 @@ export const STUDY_TYPE_PRESETS: StudyTypePreset[] = [
     enabledModules: modules(['CohortDiagnostics', 'CohortIncidence', 'Characterization']),
     requiredRoles: ['Target', 'Outcome'],
     applyOverrides: (store) => {
+      // An incidence-specific window takes precedence during export. Drop the
+      // default "On treatment" override so this design follows the shared window.
+      store.cohortIncidenceTars = []
       store.timeAtRisk = [{ id: 'tar-incidence', label: '1–365 days from start',
         riskWindowStart: 1, startAnchor: 'cohort start', riskWindowEnd: 365, endAnchor: 'cohort start' }]
     } },

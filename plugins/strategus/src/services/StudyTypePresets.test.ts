@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { createPinia } from 'pinia'
+import { useStrategusStore } from '../store/useStrategusStore'
+import { serializeSpec } from './SpecSerializer'
 import { STUDY_TYPE_PRESETS, getPreset, ALL_MODULE_KEYS, applyStudyTypePreset } from './StudyTypePresets'
 
 describe('STUDY_TYPE_PRESETS', () => {
@@ -29,6 +32,20 @@ describe('STUDY_TYPE_PRESETS', () => {
       expect(['Characterization', 'Estimation', 'Prediction']).toContain(p.group)
       expect(p.requiredRoles.length).toBeGreaterThan(0)
     }
+  })
+  it('exports the incidence preset window and follows shared edits until explicitly overridden', () => {
+    const store = useStrategusStore(createPinia())
+    applyStudyTypePreset(store, 'outcomeIncidence')
+    function incidenceDesign() {
+      return serializeSpec(store).moduleSpecifications.find(m => m.module === 'CohortIncidenceModule')?.settings.irDesign
+    }
+    expect(incidenceDesign()).toMatchObject({
+      timeAtRiskDefs: [{ start: { dateField: 'start', offset: 1 }, end: { dateField: 'start', offset: 365 } }],
+    })
+    store.timeAtRisk[0].riskWindowEnd = 90
+    expect(incidenceDesign()).toMatchObject({ timeAtRiskDefs: [{ end: { offset: 90 } }] })
+    store.cohortIncidenceTars = [{ ...store.timeAtRisk[0], riskWindowEnd: 30 }]
+    expect(incidenceDesign()).toMatchObject({ timeAtRiskDefs: [{ end: { offset: 30 } }] })
   })
   it('applyStudyTypePreset sets enabledModules + studyType', () => {
     const store: any = {

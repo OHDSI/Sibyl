@@ -1,22 +1,48 @@
-import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { test, expect, type Page } from '@playwright/test'
 
-test('a failed save retains edits and reopening a saved design performs no write', async ({ page }) => {
-  let writes = 0
-  let saved: { name: string; spec: unknown } | undefined
+const editor = '/tests/browser/editor.html#/plugins/strategus-plugin/?'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/network-api/**/state', route => route.fulfill({ json: { configured: false, status: 'inactive' } }))
+  await page.route('**/WebAPI/cohortdefinition', route => route.fulfill({ json: [] }))
+})
+
+// Keep the server row independent of the page so navigation exercises deserialization.
+async function mockStudies(page: Page, failFirstCreate = false) {
+  const rowId = '845c72ff-03d9-401c-8ab9-dd3d78fb0b66'
+  const creates: unknown[] = []
+  const updates: unknown[] = []
+  let saved: { name: string; description: string; spec: unknown } | undefined
   await page.route('**/trex/graphql', async route => {
     const { query, variables } = route.request().postDataJSON()
     if (query.includes('createNotebookAnalysisDefinition')) {
-      if (++writes === 1) return route.fulfill({ json: { errors: [{ message: 'Temporary failure' }] } })
+      creates.push(variables)
+      if (failFirstCreate && creates.length === 1) {
+        return route.fulfill({ json: { errors: [{ message: 'Temporary failure' }] } })
+      }
       saved = variables
       return route.fulfill({ json: { data: {
-        createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: '123' } },
+        createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId } },
       } } })
     }
-    if (query.includes('mutation')) writes++
-    const nodes = variables.id === '123' ? [{ ...saved, rowId: '123' }] : []
-    await route.fulfill({ json: { data: { allNotebookAnalysisDefinitions: { nodes } } } })
+    if (query.includes('updateNotebookAnalysisDefinitionByRowId')) {
+      updates.push(variables)
+      if (variables.id !== rowId || !saved) return route.fulfill({ status: 404 })
+      saved = { ...saved, ...variables.patch }
+      return route.fulfill({ json: { data: {
+        updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null },
+      } } })
+    }
+    if (!query.includes('allNotebookAnalysisDefinitions')) return route.fulfill({ status: 400 })
+    const nodes = variables.id === rowId && saved ? [{ ...saved, rowId }] : []
+    return route.fulfill({ json: { data: { allNotebookAnalysisDefinitions: { nodes } } } })
   })
-  const editor = '/tests/browser/editor.html#/plugins/strategus-plugin/?'
+  return { rowId, creates, updates }
+}
+
+test('a failed save retains edits and reopening a saved design performs no write', async ({ page }) => {
+  const { rowId, creates, updates } = await mockStudies(page, true)
   await page.goto(editor + 'new=1')
   await page.getByText('Start blank instead').click()
   const name = page.locator('#sec-setup input').first()
@@ -28,11 +54,134 @@ test('a failed save retains edits and reopening a saved design performs no write
   await expect(name).toHaveValue('Safety study')
   await save.click()
   await expect(page.locator('.sidebar-actions__state')).toContainText('Saved')
-  expect(saved).toMatchObject({ name: 'Safety study', spec: expect.any(Object) })
+  expect(creates[1]).toMatchObject({ name: 'Safety study', spec: expect.any(Object) })
   await page.goto('about:blank')
-  await page.goto(editor + 'study=123')
+  await page.goto(editor + 'study=' + rowId)
   await expect(page.locator('.sidebar-nav__study-name')).toHaveText('Safety study')
   await page.getByRole('button', { name: 'Study Design', exact: true }).click()
   await expect(name).toHaveValue('Safety study')
-  expect(writes).toBe(2)
+  expect(creates).toHaveLength(2)
+  expect(updates).toEqual([])
+})
+
+async function createIncidenceStudy(page: Page) {
+  const cohorts = [{ id: 12, name: 'New users' }, { id: 47, name: 'Stroke' }]
+  await page.route('**/WebAPI/cohortdefinition', route => route.fulfill({ json: cohorts }))
+  await page.route('**/WebAPI/cohortdefinition/*', route => {
+    const id = Number(route.request().url().split('/').pop())
+    return route.fulfill({ json: { expression: { ConceptSets: [{ id }] } } })
+  })
+  await page.goto(editor + 'new=1')
+  await page.getByText('Outcome Incidence', { exact: true }).click()
+  await page.locator('#sec-setup input').first().fill('Stroke incidence')
+  await page.getByLabel('Study Start Date').fill('2020-01-01')
+  await page.getByLabel('Study End Date').fill('2024-12-31')
+  for (const cohort of cohorts) {
+    await page.getByRole('button', { name: 'Add Cohort', exact: true }).click()
+    await page.getByRole('dialog').getByRole('row', { name: new RegExp(cohort.name) }).click()
+  }
+  const stroke = page.locator('#sec-cohorts').getByRole('row', { name: /Stroke/ })
+  await stroke.getByText('Target', { exact: true }).click()
+  await page.getByRole('option', { name: 'Outcome', exact: true }).click()
+  await expect(page.locator('#sec-outcomes input[type=number]')).toHaveValue('365')
+}
+
+test('incidence export blocks invalid windows and downloads the preview with cohort IDs and preset dates', async ({ page }) => {
+  await createIncidenceStudy(page)
+  const cleanWindow = page.locator('#sec-outcomes input[type=number]')
+  const run = page.getByRole('button', { name: 'Run', exact: true })
+  const review = page.getByRole('button', { name: 'Export', exact: true })
+  const download = page.getByRole('button', { name: 'Export JSON' })
+  await cleanWindow.fill('-1')
+  await expect(run).toBeDisabled()
+  await review.click()
+  await expect(download).toBeDisabled()
+  await expect(page.locator('#editor').getByText('1 outcome(s) have cleanWindow < 0')).toBeVisible()
+  await page.getByRole('button', { name: 'Study Design', exact: true }).click()
+  await cleanWindow.fill('0')
+  await expect(run).toBeEnabled()
+  await review.click()
+  await expect(page.getByText('All checks passed')).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await download.click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('analysisSpecification.json')
+  const spec = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(spec).toEqual(JSON.parse(await page.locator('.json-preview').innerText()))
+  expect(spec.sharedResources[0].cohortDefinitions).toEqual([
+    { cohortId: 12, cohortName: 'New users', cohortDefinition: '{"ConceptSets":[{"id":12}]}' },
+    { cohortId: 47, cohortName: 'Stroke', cohortDefinition: '{"ConceptSets":[{"id":47}]}' },
+  ])
+  expect(spec.moduleSpecifications).toContainEqual(expect.objectContaining({
+    module: 'CohortIncidenceModule',
+    settings: expect.objectContaining({ irDesign: expect.objectContaining({
+      targetDefs: [{ id: 12, cohortId: 12, name: 'New users' }],
+      outcomeDefs: [{ id: 1, cohortId: 47, name: 'Stroke', cleanWindow: 0 }],
+      timeAtRiskDefs: [{ id: 1, label: '1–365 days from start',
+        start: { dateField: 'start', offset: 1 }, end: { dateField: 'start', offset: 365 } }],
+      analysisList: [{ targets: [12], outcomes: [1], tars: [1] }],
+      studyWindow: { startDate: '20200101', endDate: '20241231' },
+    }) }),
+  }))
+})
+
+test('a failed analysis submission keeps the reviewed design and run parameters for retry', async ({ page }) => {
+  const submissions: unknown[] = []
+  await page.route('**/hades-api/envs', route => route.fulfill({ json: { envs: [{ envName: 'local-r' }] } }))
+  await page.route('**/hades-api/jobs', route => {
+    submissions.push(route.request().postDataJSON())
+    if (submissions.length === 1) return route.fulfill({ status: 503 })
+    return route.fulfill({ json: { jobId: 'run-1' } })
+  })
+  await createIncidenceStudy(page)
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const spec = JSON.parse(await page.locator('.json-preview').innerText())
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const submit = dialog.getByRole('button', { name: 'Run', exact: true })
+  await expect(submit).toBeDisabled()
+  await dialog.getByLabel('CDM schema').fill('synthetic_cdm')
+  await dialog.getByLabel('R environment').selectOption('local-r')
+  await dialog.getByLabel('Run name').fill('Incidence run')
+  await submit.click()
+  await expect(dialog.getByText('hades-api /jobs failed: 503')).toBeVisible()
+  await submit.click()
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByText('Run started — track in Jobs')).toBeVisible()
+  const body = { spec, cdmSchema: 'synthetic_cdm', envName: 'local-r', name: 'Incidence run' }
+  expect(submissions).toEqual([body, body])
+})
+
+test('editing updates one study and deleting it requires confirmation and sends only a timestamp', async ({ page }) => {
+  const { rowId, creates, updates } = await mockStudies(page)
+  await page.goto(editor + 'new=1')
+  await page.getByText('Start blank instead').click()
+  const name = page.locator('#sec-setup input').first()
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const remove = page.getByRole('navigation').getByRole('button', { name: 'Delete', exact: true })
+  await expect(remove).toBeDisabled()
+  await name.fill('First draft')
+  await save.click()
+  await expect(remove).toBeEnabled()
+  await name.fill('Revised study')
+  await save.click()
+  await expect.poll(() => updates.length).toBe(1)
+  expect(updates[0]).toEqual({
+    id: rowId,
+    patch: { name: 'Revised study', description: '', spec: expect.any(Object), updatedAt: expect.any(String) },
+  })
+  await page.goto('about:blank')
+  await page.goto(editor + 'definition=' + rowId)
+  await expect(page.locator('.sidebar-nav__study-name')).toHaveText('Revised study')
+  await remove.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(updates).toHaveLength(1)
+  await remove.click()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(remove).toBeDisabled()
+  expect(creates).toHaveLength(1)
+  expect(updates).toHaveLength(2)
+  expect(updates[1]).toEqual({ id: rowId, patch: { deletedAt: expect.any(String) } })
 })
