@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const baseline = JSON.parse(readFileSync(new URL('./strategus-baseline.json', import.meta.url), 'utf8'))
+const baseline = JSON.parse(readFileSync('tests/fixtures/strategus-baseline.json', 'utf8'))
 
 // The fixture has real OHDSI expressions, the scenarios use synthetic cohorts.
 // Compare the full module settings, and IDs and field names for every cohort.
