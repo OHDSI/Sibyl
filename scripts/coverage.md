@@ -14,7 +14,7 @@ ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-ba
 
 The summary checks every direct Node package in central and plugins against the floor list. Add a lockfile, a matrix entry and floors together. Trex function packages without lockfiles run separately under Deno. The summary compares JUnit with the checkout's JavaScript and TypeScript `*.spec.*` and `*.test.*` files outside `tests/e2e`. Zero tests, skips, failed or missing suites, mismatched test counts and inconsistent JSON or LCOV measurements block the repository score. PRs also run the Vitest `no-conditional-expect` rule on added assertion lines in those test files.
 
-List each approved opt-in suite by path in `scripts/coverage-tools/suites.mjs` with its reason and UTC review date. The summary reports those suites separately. Expired dates fail the check. At review, move the suite into regular discovery or document why it still needs separate execution and set the next review date.
+List each approved opt-in suite by path in `scripts/coverage-tools/suites.mjs` with its reason and UTC review date. The summary reports those suites separately. During the Chromium migration, the WebR and Pyodide baseline exemptions apply only in checkouts that still contain the corresponding jsdom integration files. Expired dates fail the check. At review, move the suite into regular discovery or document why it still needs separate execution and set the next review date.
 
 ## Package floors
 

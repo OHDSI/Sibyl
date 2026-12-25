@@ -56,13 +56,20 @@ function fixture(t) {
 }
 
 test('weights coverage by executable counts and lists opt-ins separately', t => {
-  const { run } = fixture(t);
+  const { cwd, run } = fixture(t);
   const complete = run();
   assert.equal(complete.status, 0, complete.stdout + complete.stderr);
   assert.match(complete.stdout, /All Node packages.*20\.00%/);
   assert.ok(complete.stdout.includes('| plugins/network | 1 | 0 | 1.25 |'));
   assert.match(complete.stdout, /plugins\/network\/src\/index.ts \(40\)/);
   assert.match(complete.stdout, /Opt-in suites[^]*rD2EBootstrap.spec.ts.*WebR.*Review by/);
+  for (const kernel of ['webr', 'pyodide']) {
+    const file = 'plugins/notebook/tests/integration/strategus-spec-baseline-' + kernel + '.test.ts';
+    rmSync(join(cwd, file), { force: true });
+  }
+  const migrated = run();
+  assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+  assert.doesNotMatch(migrated.stdout, /strategus-spec-baseline-/);
 });
 
 test('withholds the repository score on incomplete, inconsistent or malformed uploads', t => {

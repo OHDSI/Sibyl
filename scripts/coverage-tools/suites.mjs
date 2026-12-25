@@ -1,5 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 
 // Keep exclusions file-specific. New integration tests need an explicit decision.
 export const optIns = [
@@ -10,8 +10,9 @@ export const optIns = [
     review: '2027-03-31',
   },
   {
+    // During migration, Chromium replaces these files outside the unit matrix.
     files: ['webr', 'pyodide'].map(name =>
-      'plugins/notebook/tests/integration/strategus-spec-baseline-' + name + '.test.ts'),
+      'plugins/notebook/tests/integration/strategus-spec-baseline-' + name + '.test.ts').filter(file => existsSync(file)),
     reason: 'Real kernel comparisons require RUN_KERNEL_INTEGRATION and runtime downloads.',
     review: '2027-03-31',
   },
@@ -20,7 +21,7 @@ export const optIns = [
     reason: 'The bootstrap suite starts a real WebR session.',
     review: '2027-03-31',
   },
-];
+].filter(entry => entry.files.length);
 
 export function exclusions(entries, today = new Date().toISOString().slice(0, 10)) {
   const paths = new Set();
