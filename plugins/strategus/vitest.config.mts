@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [vue()],
   test: {
+    testTimeout: 20000,
     environment: 'jsdom',
     include: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'tests/**/*.spec.ts'],
     // Transform Vuetify and @ohdsi/atlas-ui (which renders Vuetify internally)

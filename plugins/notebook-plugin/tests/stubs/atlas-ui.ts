@@ -177,3 +177,5 @@ export const AtlasProgressCircular = defineComponent({
     return () => h("div", { role: "progressbar" });
   },
 });
+
+export const AtlasDataTable = defineComponent({ name: "AtlasDataTable", render: () => null });

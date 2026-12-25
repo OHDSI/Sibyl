@@ -8,14 +8,14 @@ const metrics = ['lines', 'statements', 'branches', 'functions'];
 const floors = {
   'central/api': [80, 80, 77, 88],
   'central/shared': [95, 95, 50, 25],
-  'central/web': [72, 72, 86, 62],
-  'plugins/network': [69, 69, 77, 73],
-  'plugins/notebook': [68, 66, 52, 53],
-  'plugins/notebook-plugin': [78, 78, 86, 81],
+  'central/web': [91, 91, 91, 70],
+  'plugins/network': [93, 93, 78, 86],
+  'plugins/notebook': [85, 83, 72, 80],
+  'plugins/notebook-plugin': [94, 94, 88, 83],
   'plugins/results-viewer': [10, 10, 82, 56],
-  'plugins/sibyl': [58, 58, 76, 75],
-  'plugins/strategus': [87, 87, 81, 47],
-  'plugins/studies': [60, 60, 80, 50],
+  'plugins/sibyl': [85, 85, 83, 81],
+  'plugins/strategus': [94, 94, 84, 65],
+  'plugins/studies': [91, 91, 81, 80],
 };
 
 export function violations(pkg, totals) {
