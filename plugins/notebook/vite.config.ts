@@ -6,6 +6,9 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  // The Python worker imports Pyodide dynamically. Discover it before the first
+  // page load so Vite doesn't replace shared Vue chunks between notebook tests.
+  optimizeDeps: { include: ['pyodide'] },
   worker: {
     format: 'es',
   },
