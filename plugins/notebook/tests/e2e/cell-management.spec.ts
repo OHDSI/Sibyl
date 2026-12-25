@@ -1,113 +1,76 @@
-/**
- * E2E tests for cell management (T057)
- */
+import { test, expect, openNotebook, addCell, editCode, editMarkdown } from './fixtures'
 
-import { test, expect } from '@playwright/test'
-
-test.describe('Cell Management', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-    // Wait for the app to load
-    await expect(page.locator('h1:has-text("Notebook")')).toBeVisible()
+for (const language of ['Python', 'R'] as const) {
+  test('creates the first ' + language + ' code cell', async ({ page }) => {
+    await openNotebook(page, 'empty')
+    await page.getByRole('button', { name: language, exact: true }).click()
+    await expect(page.locator('.cm-content')).toBeEditable()
+    await expect(page.getByRole('button', { name: language, exact: true })).toHaveCount(2)
+    await expect(page.getByTitle('Run cell (Shift+Enter)')).toBeDisabled()
   })
+}
 
-  test('creates a Python code cell', async ({ page }) => {
-    // Click Python button in empty state
-    await page.getByRole('button', { name: /Python/i }).first().click()
+test('creates and renders Markdown without a code cell', async ({ page }) => {
+  await openNotebook(page, 'empty')
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click()
+  await editMarkdown(page, '# Study notes')
+  await expect(page.getByRole('heading', { name: 'Study notes' })).toBeVisible()
+  await expect(page.getByTitle('Run cell (Shift+Enter)')).toHaveCount(0)
+})
 
-    // Verify code cell is created
-    await expect(page.locator('.cm-editor')).toBeVisible()
-  })
+test('adds several cells in order and moves the R cell up', async ({ page }) => {
+  await openNotebook(page, 'seeded')
+  await addCell(page, 'R')
+  await editCode(page, 'mean(1:5)', 1)
+  await addCell(page, 'Markdown')
+  await editMarkdown(page, 'Results')
+  await expect(page.locator('.cm-content')).toHaveText(['print(6 * 7)', 'mean(1:5)'])
+  await page.getByTitle('Move up').nth(1).click()
+  await expect(page.locator('.cm-content')).toHaveText(['mean(1:5)', 'print(6 * 7)'])
+})
 
-  test('creates a Markdown cell', async ({ page }) => {
-    // Click Markdown button in empty state
-    await page.getByRole('button', { name: /Markdown/i }).first().click()
+test('keyboard deletion removes the selected cell', async ({ page }) => {
+  await openNotebook(page, 'empty')
+  await page.getByRole('button', { name: 'Python', exact: true }).click()
+  await expect(page.locator('.cm-content')).toBeVisible()
+  await page.keyboard.press('Delete')
+  await expect(page.getByText('Start your notebook')).toBeVisible()
+  await expect(page.locator('.cm-content')).toHaveCount(0)
+})
 
-    // Verify markdown cell is created (look for markdown editor)
-    await expect(page.locator('.cm-editor')).toBeVisible()
-  })
+test('arrow keys move selection between Python and R cells', async ({ page }) => {
+  await openNotebook(page, 'mixed')
+  await page.getByText('[1]', { exact: true }).click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Delete')
+  await expect(page.locator('.cm-content')).toHaveText(['print(6 * 7)'])
+  await page.getByTitle('Undo (Ctrl+Z)').click()
+  await page.getByText('[ ]', { exact: true }).click()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Delete')
+  await expect(page.locator('.cm-content')).toHaveText(['mean(c(1, 3))'])
+})
 
-  test('creates an R code cell', async ({ page }) => {
-    // Click R button in empty state
-    await page.getByRole('button', { name: /^R$/i }).first().click()
+test('duplicates editable source without copying stale outputs', async ({ page }) => {
+  await openNotebook(page, 'seeded')
+  await page.getByRole('button', { name: 'Cell actions' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await expect(page.locator('.cm-content')).toHaveText(['print(6 * 7)', 'print(6 * 7)'])
+  await editCode(page, 'print(43)', 1)
+  await expect(page.locator('.cm-content')).toHaveText(['print(6 * 7)', 'print(43)'])
+  await expect(page.locator('pre')).toHaveText(['42'])
+})
 
-    // Verify code cell is created
-    await expect(page.locator('.cm-editor')).toBeVisible()
-  })
-
-  test('adds multiple cells', async ({ page }) => {
-    // Add first cell
-    await page.getByRole('button', { name: /Python/i }).first().click()
-    await expect(page.locator('.cm-editor')).toHaveCount(1)
-
-    // Add second cell via toolbar or bottom button
-    await page.getByRole('button', { name: /Code/i }).last().click()
-    await expect(page.locator('.cm-editor')).toHaveCount(2)
-
-    // Add markdown cell
-    await page.getByRole('button', { name: /Markdown/i }).last().click()
-    await expect(page.locator('.cm-editor')).toHaveCount(3)
-  })
-
-  test('deletes a cell using keyboard', async ({ page }) => {
-    // Create a cell
-    await page.getByRole('button', { name: /Python/i }).first().click()
-    await expect(page.locator('.cm-editor')).toBeVisible()
-
-    // Press Escape to exit edit mode, then Delete to remove
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('Delete')
-
-    // Cell should be removed
-    await expect(page.locator('.cm-editor')).not.toBeVisible()
-  })
-
-  test('types code in cell', async ({ page }) => {
-    // Create a cell
-    await page.getByRole('button', { name: /Python/i }).first().click()
-
-    // Type code
-    await page.locator('.cm-editor').click()
-    await page.keyboard.type('print("Hello, World!")')
-
-    // Verify code is in the editor
-    await expect(page.locator('.cm-content')).toContainText('print')
-  })
-
-  test('navigates between cells with arrow keys', async ({ page }) => {
-    // Create two cells
-    await page.getByRole('button', { name: /Python/i }).first().click()
-    await page.getByRole('button', { name: /Code/i }).last().click()
-
-    // Press Escape to exit edit mode
-    await page.keyboard.press('Escape')
-
-    // Navigate up
-    await page.keyboard.press('ArrowUp')
-
-    // Navigate down
-    await page.keyboard.press('ArrowDown')
-
-    // Should complete without errors
-    await expect(page.locator('.cm-editor')).toHaveCount(2)
-  })
-
-  test('duplicates a cell', async ({ page }) => {
-    // Create a cell with content
-    await page.getByRole('button', { name: /Python/i }).first().click()
-    await page.locator('.cm-editor').click()
-    await page.keyboard.type('x = 42')
-
-    // Find and click the duplicate button in cell menu
-    // First hover over cell to show controls
-    const cellContainer = page.locator('.cm-editor').first().locator('..')
-    await cellContainer.hover()
-
-    // Look for duplicate button (may be in a menu)
-    const duplicateButton = page.getByRole('button', { name: /duplicate/i })
-    if (await duplicateButton.isVisible()) {
-      await duplicateButton.click()
-      await expect(page.locator('.cm-editor')).toHaveCount(2)
-    }
-  })
+test('read-only cells expose no edit or run actions and ignore shortcuts', async ({ page }) => {
+  await openNotebook(page, 'read-only')
+  const source = page.locator('.cm-content')
+  await expect(source).toHaveAttribute('contenteditable', 'false')
+  await page.getByRole('heading', { name: 'Shared results' }).dblclick()
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('b')
+  await page.keyboard.press('Shift+Enter')
+  await expect(page.getByRole('heading', { name: 'Shared results' })).toBeVisible()
+  await expect(source).toHaveText(['print(6 * 7)'])
+  await expect(page.locator('pre')).toHaveText(['42'])
+  await expect(page.getByRole('button')).toHaveCount(0)
 })

@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notebook test host</title>
+<div id="files" hidden>
+  <button id="new">New</button>
+  <button id="save">Save</button>
+  <input id="open" type="file" aria-label="Open notebook" accept=".ipynb">
+</div>
+<div id="root"></div>
+<script type="module">
+  import { createApp } from 'vue'
+  import Notebook from '/src/components/notebook/Notebook.vue'
+  import { createCodeCell, createEmptyNotebook, createMarkdownCell } from '/src/types/notebook.ts'
+  import { parseIpynb, serializeIpynb } from '/src/utils/serialization.ts'
+  import '/src/index.css'
+
+  const fixture = new URLSearchParams(location.search).get('fixture')
+  const seeded = {
+    ...createCodeCell('python', 'print(6 * 7)'),
+    executionCount: 1,
+    executionState: 'success',
+    outputs: [{ type: 'stream', name: 'stdout', text: '42' }],
+  }
+  const initialData = {
+    empty: { metadata: { title: 'Untitled', createdAt: '2025-01-01T00:00:00Z' }, cells: [] },
+    seeded: { metadata: { title: 'Analysis', createdAt: '2025-01-01T00:00:00Z' }, cells: [seeded] },
+    'read-only': { metadata: {}, cells: [seeded, createMarkdownCell('# Shared results')] },
+    mixed: { metadata: {}, cells: [seeded, createCodeCell('r', 'mean(c(1, 3))')] },
+  }[fixture]
+  if (!initialData) throw new Error('Unknown notebook fixture')
+  const readOnly = fixture === 'read-only'
+  const notebook = createApp(Notebook, { initialData, readOnly }).mount('#root')
+
+  // File commands belong to the embedding page. Use the real component API
+  // and notebook codecs, without an external persistence service or kernels.
+  document.querySelector('#files').hidden = readOnly
+  document.querySelector('#new').onclick = () => notebook.setNotebookData(createEmptyNotebook())
+  document.querySelector('#open').onchange = async event => {
+    const file = event.target.files[0]
+    notebook.setNotebookData(parseIpynb(await file.text()))
+  }
+  document.querySelector('#save').onclick = () => {
+    const file = new Blob([serializeIpynb(notebook.getNotebookData())], { type: 'application/json' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = 'analysis.ipynb'
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+</script>
