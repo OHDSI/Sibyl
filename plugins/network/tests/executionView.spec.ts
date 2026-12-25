@@ -3,12 +3,11 @@ import { createPinia, setActivePinia } from 'pinia';
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue';
 import { flushPromises } from '@vue/test-utils';
 import { createVuetify } from 'vuetify';
-import { VFileInput } from 'vuetify/components/VFileInput';
 import ExecutionView from '../src/views/ExecutionView.vue';
 import DiscoveryView from '../src/views/DiscoveryView.vue';
 import { useNetworkStore } from '../src/store/useNetworkStore';
 
-const options = () => ({ global: { plugins: [createVuetify({ components: { VFileInput } })] } });
+const options = () => ({ global: { plugins: [createVuetify()] } });
 const study = { studyId: 'trial', name: 'Trial', version: '1', status:'published' as const, description:'' };
 const run = { studyId:'trial', id:'job', createdAt:'now', updatedAt:'now', revision:'rev', datasetId:'clinic', status:'completed' };
 beforeEach(() => {
@@ -68,7 +67,7 @@ it('keeps managed runs local until the reviewer explicitly approves and retries 
   vi.useRealTimers();
   expect(download).toHaveBeenCalledOnce();
   expect(submit).not.toHaveBeenCalled();
-  await fireEvent.click(screen.getByRole('checkbox'));
+  await fireEvent.click(screen.getByRole('checkbox', { name: /I reviewed the database/ }));
   await click('Submit reviewed results');
   expect(screen.getByText(/Retry to resume/)).toBeTruthy();
   await click('Submit reviewed results');
@@ -81,14 +80,18 @@ it('offers manual packages and validates the selected archive without managed co
   store.studies = [study];
   vi.spyOn(store,'studyPackage').mockRejectedValue(Error('download'));
   const validate = vi.spyOn(store,'prepareReturn').mockRejectedValue(Error('invalid'));
-  const page = render(ExecutionView, options());
+  render(ExecutionView, options());
   expect(screen.queryByText('Start run')).toBeNull();
   await click('Download study ZIP');
   expect(screen.getByText(/Could not prepare/)).toBeTruthy();
   const file = new File(['invalid'], 'invalid.zip');
-  const input = page.container.querySelector('input[type=file]')!;
+  const input = screen.getByLabelText('Results ZIP');
+  const open = vi.spyOn(input, 'click');
+  await click('Choose results ZIP');
+  expect(open).toHaveBeenCalledOnce();
   Object.defineProperty(input, 'files', { value:[file] });
   await fireEvent(input, new Event('change', {bubbles:true}));
+  expect(screen.getByText(file.name)).toBeTruthy();
   await click('Validate ZIP');
   expect(validate).toHaveBeenCalledWith(study,file);
   expect(screen.getByText(/Check the study revision/)).toBeTruthy();

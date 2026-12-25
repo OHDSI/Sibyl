@@ -23,17 +23,17 @@
       </template>
       <h3 class="mt-5">Return results</h3>
       <p>Choose a results ZIP containing results/results.db.gz. Validation takes place in this browser.</p>
-      <v-file-input v-model="file" :disabled="busy" label="Results ZIP" accept=".zip" class="mt-3" />
+      <input ref="picker" type="file" accept=".zip" aria-label="Results ZIP" hidden @change="selectFile" />
+      <AtlasButton variant="ghost" class="my-3" :disabled="busy" @click="picker?.click()">Choose results ZIP</AtlasButton>
+      <span class="mr-3" aria-live="polite">{{ file?.name }}</span>
       <AtlasButton :disabled="busy || !file" @click="prepare(file!)">Validate ZIP</AtlasButton>
       <section v-if="store.review" class="mt-4">
         <h3>Local disclosure review</h3>
         <p>{{ study.name }} · {{ store.review.datasetId }} · {{ store.review.runId }}</p>
         <p class="digest">results.db.gz · {{ store.review.payload.size }} bytes · SHA-256 {{ store.review.digest }}</p>
         <AtlasButton variant="ghost" @click="save(store.review.payload, 'results.db.gz')">Inspect database</AtlasButton>
-        <label class="d-block my-3">
-          <input v-model="approved" type="checkbox" :disabled="busy" />
-          I reviewed the database for disclosure risk and approve sending it to Central.
-        </label>
+        <AtlasCheckbox v-model="approved" :disabled="busy" class="my-3"
+          label="I reviewed the database for disclosure risk and approve sending it to Central." />
         <AtlasButton :disabled="!approved || busy" @click="submit">Submit reviewed results</AtlasButton>
       </section>
     </template>
@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { AtlasAlert, AtlasButton, AtlasSelect } from '@ohdsi/atlas-ui';
+import { AtlasAlert, AtlasButton, AtlasCheckbox, AtlasSelect } from '@ohdsi/atlas-ui';
 import type { Run } from '../../../../packages/study-package/src/index.ts';
 import { useNetworkStore } from '../store/useNetworkStore';
 
@@ -58,7 +58,13 @@ const runs = computed(() => store.runs.filter(r => r.studyId === studyId.value))
 const busy = ref(false);
 const error = ref('');
 const message = ref('');
+const picker = ref<HTMLInputElement>();
 const file = ref<File>();
+function selectFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  file.value = input.files?.[0];
+  input.value = '';
+}
 const approved = ref(false);
 
 function clear() {

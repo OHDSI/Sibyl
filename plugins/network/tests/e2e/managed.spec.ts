@@ -68,17 +68,20 @@ test('pins the lockfile and retries only the reviewed upload on the reserved ver
   for (const [name, data] of files) hashes[name] = await digest(data);
   files.set('manifest.json', bytes({ ...identity, schemaVersion:'1.0',status:'completed',files:hashes }));
   const archive = new Uint8Array(await writeZip(files).arrayBuffer());
-  await page.locator('input[type=file]').evaluate((input: HTMLInputElement, bytes) => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', {name:'Choose results ZIP'}).click();
+  await (await chooser).element().evaluate((input: HTMLInputElement, bytes) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(bytes)],'results.zip',{type:'application/zip'}));
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles:true }));
   }, Array.from(archive));
+  await expect(page.getByText('results.zip', {exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Validate ZIP'}).click();
   const submit = page.getByRole('button',{name:'Submit reviewed results'});
   await expect(submit).toBeDisabled();
   expect(calls).toEqual(['dispatch']);
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', {name:/I reviewed the database/}).check();
   await submit.click();
   await expect(page.getByText(/Retry to resume/)).toBeVisible();
   await submit.click();
