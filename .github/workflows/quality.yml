@@ -5,6 +5,7 @@ on:
     - cron: '43 4 * * *'
   pull_request:
     paths:
+      - 'scripts/browser-report*'
       - 'central/**'
       - 'plugins/**'
       - '.github/workflows/quality.yml'
@@ -43,6 +44,9 @@ jobs:
       - run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check browser reporter against Playwright
+        if: matrix.package == 'plugins/network'
+        run: node --test ../../scripts/browser-report.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Check notebook spec inventory
         if: matrix.package == 'plugins/notebook'
@@ -53,15 +57,21 @@ jobs:
           if [[ "${{ matrix.package }}" == plugins/notebook ]]; then
             args=(--project=chromium)
           fi
-          npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --reporter=list
+          npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --forbid-only --reporter=list,../../scripts/browser-report.cjs --output=test-results/smoke
+          test -s test-results/smoke/junit.xml
       - name: Create, save and reopen a study
         if: matrix.package == 'plugins/sibyl'
-        run: npx playwright test -c playwright.study.config.ts --retries=0
+        run: |
+          npx playwright test -c playwright.study.config.ts --retries=0 --forbid-only --reporter=list,../../scripts/browser-report.cjs --output=test-results/study
+          test -s test-results/study/junit.xml
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: chromium-traces-${{ strategy.job-index }}
-          path: ${{ matrix.package }}/test-results/
+          name: chromium-results-${{ strategy.job-index }}
+          path: |
+            ${{ matrix.package }}/test-results/*/junit.xml
+            ${{ matrix.package }}/test-results/**/trace.zip
+            ${{ matrix.package }}/test-results/**/*.png
           retention-days: 7
 
   notebook-benchmark:
