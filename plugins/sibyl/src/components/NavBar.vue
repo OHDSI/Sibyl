@@ -10,9 +10,9 @@
             class="nav-bar__nav-item"
             :class="{ 'nav-bar__nav-item--active': isHomeActive }"
           >
-            <router-link to="/" class="nav-bar__nav-link" data-test="nav-home">
+            <AtlasButton variant="ghost" to="/" class="nav-bar__nav-link" data-test="nav-home">
               Home
-            </router-link>
+            </AtlasButton>
           </li>
           <li
             v-for="item in menuItems"
@@ -20,13 +20,14 @@
             class="nav-bar__nav-item"
             :class="{ 'nav-bar__nav-item--active': isItemActive(item.route) }"
           >
-            <router-link
+            <AtlasButton
+              variant="ghost"
               :to="item.route"
               class="nav-bar__nav-link"
               :data-test="`nav-${item.pluginId}`"
             >
               {{ item.name }}
-            </router-link>
+            </AtlasButton>
           </li>
           <li
             v-if="menuItems.length === 0"
@@ -60,11 +61,10 @@
             </AtlasButton>
           </template>
           <AtlasList>
-            <AtlasListItem data-test="nav-logout" @click="handleLogout">
+            <AtlasListItem title="Sign out" data-test="nav-logout" @click="handleLogout">
               <template #prepend>
                 <AtlasIcon>mdi-logout</AtlasIcon>
               </template>
-              <v-list-item-title>Sign out</v-list-item-title>
             </AtlasListItem>
           </AtlasList>
         </AtlasMenu>
@@ -179,8 +179,7 @@ function isItemActive(itemRoute: string): boolean {
 }
 
 .nav-bar__nav-link {
-  display: inline-block;
-  padding: 20px 12px;
+  min-height: 40px;
   color: rgba(var(--v-theme-on-surface), 0.7);
   font-weight: 400;
   text-decoration: none;
@@ -206,7 +205,7 @@ function isItemActive(itemRoute: string): boolean {
 .nav-bar__nav-item--active::after {
   content: '';
   position: absolute;
-  bottom: -1px;
+  bottom: -10px;
   left: 8px;
   right: 8px;
   height: 2px;

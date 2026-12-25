@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
+import { createVuetify } from 'vuetify'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PluginContainer from '@/plugins/components/PluginContainer.vue'
 import { generatePluginRoutes, validatePluginRoute } from '@/plugins/navigation/PluginRoutes'
@@ -25,7 +26,7 @@ beforeEach(async () => {
   vi.useFakeTimers()
   await router.push('/plugins/first')
   root = document.createElement('div')
-  app = createApp(PluginContainer).use(router)
+  app = createApp(PluginContainer).use(router).use(createVuetify())
   app.mount(root)
 })
 
@@ -51,7 +52,7 @@ it('ignores a late registration after navigating and retries only the visible pl
   vi.stubGlobal('__pluginLoader', { retryPlugin })
   pluginRegistry.setPluginError('second', new Error('offline'))
   await nextTick()
-  expect(root.textContent).toContain('offline')
+  expect(root.querySelector('[role=alert]')?.textContent).toContain('offline')
   root.querySelector('button')!.click()
   expect(retryPlugin.mock.calls).toEqual([['second']])
   pluginRegistry.updatePluginState('second', 'loaded')
