@@ -85,3 +85,48 @@ the conversation. Preserve the registry when embedding multiple plugins.
 Standalone Sibyl also listens for `window.dispatchEvent(new Event('sibyl:pythia-open'))`
 to open the authorized study panel. An Atlas3 host can use its own overlay
 control directly.
+
+## Building a study
+
+Choose **Design with Pythia** on a blank study or open the floating assistant
+inside an existing design. For example, ask Pythia to find target and outcome
+cohorts for an incidence study and propose 365 days of follow-up. Check the
+cohort matches and assumptions. A proposal is a preview against a specific
+draft revision. Review the field differences and remaining validation issues,
+then select **Apply changes** or **Reject**. Undo is available until another
+edit or a change of study. The normal Save, Export and Run controls remain
+under your control.
+
+The assistant can inspect the active panel, study design, validation and
+export structure. Cohort search requires the authenticated WebAPI
+`/WebAPI/cohortdefinition` list and detail routes. Only the editor resolves
+expressions. Tool responses can include names, descriptions, cohort IDs,
+concepts and design settings. Use non-identifying study text. Set
+`PYTHIA_BLOCK_PATIENT_DATA=true` on the agent and restrict the service account
+to the required capabilities.
+
+The study registry publishes 12 tools through the v1 Pythia browser interface.
+Read `sibyl_get_study` for a revision, then use `sibyl_validate_proposal` or
+`sibyl_propose_changes` with the same revision and an operations array.
+Both use the same [command schemas](../../strategus/src/commands/schema.ts).
+For module changes, inspect `sibyl_get_module_schema` first. Arrays represent
+the complete intended list. Keep unchanged entries. Presets apply only to
+empty drafts. Imported raw settings and local model paths cannot be edited
+through these commands. Configure a PLP validation model in the editor before
+proposing changes to its validation design.
+
+## Integration tests
+
+The study browser suite exercises the authenticated shell and editor against
+synthetic services. To include the real Pythia parcel, build the matching
+OHDSI/Pythia checkout with `npm ci && npm run build`. With the Sibyl, Studies
+and Strategus dependencies installed, run from `plugins/sibyl`:
+
+```sh
+PYTHIA_DIST=/absolute/path/to/Pythia/dist npx playwright test -c playwright.study.config.ts -g Pythia
+```
+
+This run serves the built parcel, checks the chat authorization header and
+tool advertisement, and replays an agent response. It requires no model key.
+Without the environment variable, the same test invokes the tool registry
+directly.
