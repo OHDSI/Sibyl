@@ -30,6 +30,10 @@ export function affected(files) {
     const pkg = packages.find(p => file.startsWith(p + '/'));
     if (!pkg || /\/(?:[^/]*config\.[^/]+|package(?:-lock)?\.json)$/.test(file)) return packages;
     selected.add(pkg);
+    // The reviewed submission fixture also drives the Strategus round trip.
+    if (file.startsWith('central/shared/tests/fixtures/') || file === 'central/shared/') {
+      selected.add('plugins/strategus');
+    }
   }
   for (const pkg of selected) {
     for (const [consumer, deps] of Object.entries(prerequisites)) {
@@ -45,7 +49,7 @@ export function jobs(selection) {
   return [
     ...['central/web', 'plugins/network', 'plugins/notebook', 'plugins/sibyl']
       .filter(pkg => selected.has(pkg)).map(pkg => 'browser (' + pkg + ')'),
-    ...(selected.has('plugins/notebook') ? ['builders'] : []),
+    ...(selected.has('plugins/notebook') ? ['builders', 'worker-parity', 'notebook-mutation'] : []),
     ...(selected.has('plugins/strategus') ? ['mutation'] : []),
   ];
 }
@@ -96,7 +100,7 @@ function main([mode, target, ...extra]) {
       !(packages.includes(target) || (target === 'all' && mode !== 'affected'))) {
     throw new Error('Usage: node scripts/harness.mjs list | plan BASE | install PACKAGE|all | run PACKAGE|all | affected PACKAGE');
   }
-  const selection = mode === 'affected' ? affected([target + '/src/']) : target === 'all' ? packages : [target];
+  const selection = mode === 'affected' ? affected([target + '/']) : target === 'all' ? packages : [target];
   const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   const npm = execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim();
   report('### ' + mode + ' ' + target + ' · ' + sha + ' · Node ' + process.version +

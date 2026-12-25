@@ -10,6 +10,8 @@ node scripts/harness.mjs install all
 node scripts/harness.mjs affected central/shared
 node scripts/harness.mjs plan "$(git merge-base origin/develop HEAD)"
 node scripts/harness.mjs run all
+# Install the report parser when the coverage integrity tools are present.
+if [ -f scripts/coverage-tools/package-lock.json ]; then npm ci --prefix scripts/coverage-tools --ignore-scripts; fi
 node scripts/coverage-summary.mjs
 ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-base origin/develop HEAD)"
 ```

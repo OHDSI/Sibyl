@@ -9,11 +9,12 @@ import { affected, jobs, packages, classify } from './harness.mjs';
 test('shared modules include downstream browser and builder checks', () => {
   assert.deepEqual(affected(['central/shared/src/schema.ts']),
     ['central/api', 'central/shared', 'central/web', 'plugins/network', 'plugins/sibyl']);
+  assert.ok(affected(['central/shared/tests/fixtures/submission.v1.json']).includes('plugins/strategus'));
   assert.deepEqual(affected(['plugins/notebook/src/kernel.ts']),
     ['plugins/notebook', 'plugins/notebook-plugin', 'plugins/sibyl']);
   assert.deepEqual(jobs(affected(['plugins/studies/src/App.vue'])), ['browser (plugins/sibyl)']);
   assert.deepEqual(jobs(affected(['plugins/strategus/src/model.ts'])),
-    ['browser (plugins/network)', 'browser (plugins/notebook)', 'browser (plugins/sibyl)', 'builders', 'mutation']);
+    ['browser (plugins/network)', 'browser (plugins/notebook)', 'browser (plugins/sibyl)', 'builders', 'worker-parity', 'notebook-mutation', 'mutation']);
 });
 
 test('unknown input or changes to tooling select everything', () => {
