@@ -20,7 +20,8 @@
     "build:pkg": "STRATEGUS_OUT_DIR=dist vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "reports:refresh": "vitest run tests/round-trip-deep.spec.ts tests/fidelity-guard.spec.ts && node -e \"require('node:fs').cpSync('coverage/round-trip', 'tests/__diff_reports__', { recursive: true })\""
   },
   "dependencies": {
     "@ohdsi/atlas-ui": "^0.1.0-20260605045838-e3c7c92",
