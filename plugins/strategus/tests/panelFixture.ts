@@ -60,7 +60,7 @@ export async function clickAction(container: HTMLElement, label: string) {
   await nextTick();
 }
 
-export async function inputValue(field: HTMLInputElement, value: string) {
+export async function inputValue(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   field.value = value;
   field.dispatchEvent(new Event('input', { bubbles: true }));
   await nextTick();

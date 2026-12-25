@@ -15,58 +15,39 @@
     <div class="sub-label">
       Outcomes
     </div>
-    <table
-      v-if="store.outcomes.length > 0"
+    <AtlasDataTable
+      v-if="store.outcomes.length"
+      caption="Outcomes"
       class="bordered-table mb-3"
+      :headers="outcomeHeaders"
+      :items="store.outcomes"
+      item-value="cohortId"
+      :items-per-page="-1"
+      hide-default-footer
     >
-      <thead>
-        <tr>
-          <th>Cohort</th>
-          <th style="width: 180px">
-            Clean Window (days)
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="outcome in store.outcomes"
-          :key="outcome.cohortId"
-        >
-          <td>
-            <AtlasChip
-              v-if="outcomeCohortExists(outcome.cohortId)"
-              size="sm"
-              tone="success"
-            >
-              {{ outcomeName(outcome.cohortId) }}
-            </AtlasChip>
-            <div
-              v-else
-              class="d-flex align-center ga-2"
-            >
-              <AtlasChip
-                size="sm"
-                tone="success"
-              >
-                {{ outcomeName(outcome.cohortId) }}
-              </AtlasChip>
-              <AtlasTextField
-                v-model="outcome.outcomeName"
-                placeholder="Outcome name"
-                style="max-width: 200px"
-              />
-            </div>
-          </td>
-          <td>
-            <AtlasTextField
-              v-model.number="outcome.cleanWindow"
-              type="number"
-              class="clean-window-input"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+      <template #item.cohort="{ item }">
+        <div class="d-flex align-center ga-2">
+          <AtlasChip size="sm" tone="success">{{ outcomeName(item.cohortId) }}</AtlasChip>
+          <AtlasTextField
+            v-if="!outcomeCohortExists(item.cohortId)"
+            v-model="item.outcomeName"
+            :aria-label="`Outcome name for cohort ${item.cohortId}`"
+            placeholder="Outcome name"
+            hide-details
+            style="max-width: 200px"
+          />
+        </div>
+      </template>
+      <template #item.cleanWindow="{ item }">
+        <AtlasTextField
+          v-model.number="item.cleanWindow"
+          :aria-label="`Clean window (days) for ${outcomeName(item.cohortId)}`"
+          type="number"
+          hide-details
+          class="clean-window-input"
+        />
+      </template>
+    </AtlasDataTable>
     <div
       v-else
       class="empty-state-compact mb-4"
@@ -207,9 +188,14 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { AtlasDialog, AtlasButton, AtlasChip, AtlasTextField, AtlasRow, AtlasCol, AtlasCheckbox, AtlasSelect } from '@ohdsi/atlas-ui';
+import { AtlasDataTable, AtlasDialog, AtlasButton, AtlasChip, AtlasTextField, AtlasRow, AtlasCol, AtlasCheckbox, AtlasSelect } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import type { NegativeControlEntry } from '../store/useStrategusStore';
+
+const outcomeHeaders = [
+  { title: 'Cohort', key: 'cohort', sortable: false },
+  { title: 'Clean Window (days)', key: 'cleanWindow', width: 180, sortable: false },
+];
 
 const props = defineProps<{ embedded?: boolean }>();
 const store = useStrategusStore();

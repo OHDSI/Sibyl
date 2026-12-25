@@ -196,11 +196,13 @@ describe('study sidebar', () => {
     store.studyName = '';
     const save = vi.spyOn(studies, 'saveIfChanged');
     await render(SidebarNav);
-    const entries = root.querySelectorAll<HTMLElement>('.sidebar-item');
+    const entries = root.querySelectorAll<HTMLButtonElement>('button.sidebar-item');
     entries[0].click();
     expect(store.activePanel).toBe('study');
     entries[1].click();
     expect(store.activePanel).toBe('modules');
+    await nextTick();
+    expect(entries[1].getAttribute('aria-current')).toBe('page');
     expect(button('.sidebar-actions', 'Save').disabled).toBe(true);
     button('.sidebar-nav', 'All Studies').click();
     await nextTick();

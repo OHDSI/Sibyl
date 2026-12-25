@@ -135,7 +135,7 @@ it('loads only the selected cohort expression and allows a retry after a failed 
   rows()[0].click();
   await vi.waitFor(() => expect(dialog().querySelector('[data-test=select-error]')?.textContent).toContain('Exposed'));
   expect(store.cohorts).toEqual([]);
-  rows()[0].click();
+  await clickAction(rows()[0], 'Exposed');
   await vi.waitFor(() => expect(store.cohorts).toEqual([{
     cohortId: 12, role: 'Target', cohortName: 'Exposed', subjectCount: null,
     cohortDefinition: '{"ConceptSets":[]}',
@@ -205,7 +205,7 @@ it('removes empty subset assignments and cleans up only the deleted cohort', asy
 it('recovers from invalid manual cohort JSON and clears the draft after import', async () => {
   await render(CohortsPanel);
   await clickAction(root, 'Add Cohort');
-  const editor = () => dialog().querySelector<HTMLTextAreaElement>('[data-test=manual-json]')!;
+  const editor = () => dialog().querySelector<HTMLTextAreaElement>('[data-test=manual-json] textarea')!;
   await vi.waitFor(() => expect(editor()).toBeTruthy());
   const paste = async (text: string) => {
     editor().value = text;

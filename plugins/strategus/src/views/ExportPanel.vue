@@ -64,6 +64,8 @@
         <AtlasListItem
           v-for="check in validationChecks"
           :key="check.key"
+          :title="check.label"
+          :subtitle="check.result.message"
         >
           <template #prepend>
             <AtlasIcon
@@ -74,12 +76,6 @@
               {{ check.result.status === 'valid' ? 'mdi-check-circle-outline' : 'mdi-alert-outline' }}
             </AtlasIcon>
           </template>
-          <v-list-item-title class="text-body-2">
-            {{ check.label }}
-          </v-list-item-title>
-          <v-list-item-subtitle class="text-caption">
-            {{ check.result.message }}
-          </v-list-item-subtitle>
         </AtlasListItem>
       </AtlasList>
     </AtlasCard>

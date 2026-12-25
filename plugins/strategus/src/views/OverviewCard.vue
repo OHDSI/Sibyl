@@ -1,12 +1,13 @@
 <template>
-  <a
+  <AtlasCard
+    tag="button"
+    type="button"
+    interactive
+    padding="sm"
     class="overview-tile"
-    role="button"
-    tabindex="0"
     @click="$emit('click')"
-    @keydown.enter.space.prevent="$emit('click')"
   >
-    <div class="overview-tile__top">
+    <span class="overview-tile__top">
       <AtlasIcon
         :color="iconColor || 'primary'"
         size="24"
@@ -21,19 +22,19 @@
       >
         {{ statusIcon }}
       </AtlasIcon>
-    </div>
-    <div class="overview-tile__title">
+    </span>
+    <span class="overview-tile__title">
       {{ title }}
-    </div>
-    <div class="overview-tile__desc">
+    </span>
+    <span class="overview-tile__desc">
       {{ description }}
-    </div>
-  </a>
+    </span>
+  </AtlasCard>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { AtlasIcon } from '@ohdsi/atlas-ui';
+import { AtlasCard, AtlasIcon } from '@ohdsi/atlas-ui';
 import type { ValidationResult } from '../models/Validation';
 
 const props = defineProps<{
@@ -71,29 +72,9 @@ const statusIcon = computed(() => {
 </script>
 
 <style scoped>
-/* Match Atlas3's AtlasCard interactive variant exactly */
 .overview-tile {
-  display: block;
-  background: #fff;
-  border-radius: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-  text-decoration: none;
-  color: rgba(0, 0, 0, 0.87);
-  box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.08),
-    0 8px 24px rgba(15, 23, 42, 0.08);
-  transition:
-    box-shadow 160ms ease,
-    transform 160ms ease;
-}
-
-.overview-tile:hover,
-.overview-tile:focus-visible {
-  box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.1),
-    0 12px 32px rgba(15, 23, 42, 0.12);
-  outline: none;
+  width: 100%;
+  text-align: left;
 }
 
 .overview-tile__top {
@@ -108,6 +89,7 @@ const statusIcon = computed(() => {
 }
 
 .overview-tile__title {
+  display: block;
   font-size: 14px;
   font-weight: 600;
   color: rgba(0, 0, 0, 0.87);

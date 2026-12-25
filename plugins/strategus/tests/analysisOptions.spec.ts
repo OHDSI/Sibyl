@@ -71,6 +71,23 @@ it('persists the population window, model and adjustment-specific settings for e
   }
 }, 20000);
 
+it('keeps all treatment roles editable beyond the default ten-row page', async () => {
+  store.enabledModules.TreatmentPatterns = true;
+  await render(TreatmentPatterns);
+  expect(root.textContent).toContain('No cohorts defined yet');
+  store.cohorts = Array.from({ length: 11 }, (_, i) => ({
+    cohortId: i + 1, cohortName: 'Group ' + (i + 1), role: 'Target' as const,
+    subjectCount: null, cohortDefinition: '',
+  }));
+  await nextTick();
+  expect(root.querySelectorAll('tbody tr')).toHaveLength(11);
+  expect(root.querySelector('tbody [aria-label="TP Role for Group 11"]')).not.toBeNull();
+  await choose(root, 10, 'event');
+  expect(store.treatmentPatternsSettings.cohortRoles).toEqual([
+    { cohortId: 11, cohortName: 'Group 11', type: 'event' },
+  ]);
+});
+
 it('updates and clears a treatment role without changing the other cohort', async () => {
   seedCohorts();
   store.enabledModules.TreatmentPatterns = false;

@@ -1,11 +1,11 @@
 <template>
-  <div
-    class="sidebar-item"
-    :class="{ 'sidebar-item--active': store.activePanel === panel }"
-    role="button"
-    tabindex="0"
+  <AtlasButton
+    class="sidebar-item text-none"
+    :variant="store.activePanel === panel ? 'tonal' : 'ghost'"
+    :aria-current="store.activePanel === panel ? 'page' : undefined"
+    :aria-description="validationResult.message"
+    size="sm"
     @click="activate"
-    @keydown.enter.space.prevent="activate"
   >
     <AtlasIcon
       :icon="icon"
@@ -36,20 +36,12 @@
       :color="statusColor"
       size="14"
     />
-    <AtlasSwitch
-      v-if="toggle"
-      :model-value="enabled"
-      label=""
-      class="sidebar-item__toggle ml-1"
-      @update:model-value="$emit('toggle')"
-      @click.stop
-    />
-  </div>
+  </AtlasButton>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
+import { AtlasButton, AtlasIcon, AtlasTooltip } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useValidation } from '../store/validation';
 import type { SidebarItem } from '../models/Validation';
@@ -58,13 +50,9 @@ const props = defineProps<{
   icon: string;
   label: string;
   panel: SidebarItem;
-  toggle?: boolean;
-  enabled?: boolean;
   /** Optional element id to scroll to after activating (combined scroll page). */
   scrollTo?: string;
 }>();
-
-defineEmits<{ toggle: [] }>();
 
 function activate(): void {
   store.activePanel = props.panel;
@@ -101,26 +89,14 @@ const statusColor = computed(() => {
 
 <style scoped>
 .sidebar-item {
-  display: flex;
-  align-items: center;
+  flex-shrink: 0;
+  text-align: left;
+  letter-spacing: normal;
+}
+.sidebar-item :deep(.v-btn__content) {
+  width: 100%;
   gap: 8px;
-  padding: 3px 12px;
-  cursor: pointer;
-  border-radius: 6px;
-  border-left: 3px solid transparent;
-  transition: background 0.15s, border-color 0.15s;
-  user-select: none;
 }
-
-.sidebar-item:hover {
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.sidebar-item--active {
-  background: rgba(var(--v-theme-primary), 0.1);
-  border-left-color: rgb(var(--v-theme-primary));
-}
-
 .sidebar-item__label {
   font-size: 13px;
   flex: 1;
@@ -129,7 +105,4 @@ const statusColor = computed(() => {
   text-overflow: ellipsis;
 }
 
-.sidebar-item__toggle {
-  flex-shrink: 0;
-}
 </style>
