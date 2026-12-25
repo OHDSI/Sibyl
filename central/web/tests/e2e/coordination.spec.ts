@@ -23,6 +23,8 @@ test('registers a site and clears its one-time secret when the dialog is dismiss
   const register = page.getByRole('button', { name: 'Register site' });
   await register.click();
   const dialog = page.getByRole('dialog', { name: 'Register site' });
+  await expect(dialog).toBeVisible();
+  await page.screenshot({ path: 'atlas-snapshots/register-site.png', animations: 'disabled' });
   await dialog.getByLabel('Name').fill(site.name);
   await dialog.getByLabel('Contact email').fill(site.contact);
   await dialog.getByRole('button', { name: 'Create' }).click();

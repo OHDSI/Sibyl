@@ -54,3 +54,4 @@ docs/specs/
 # Stryker mutation testing
 .stryker-tmp/
 plugins/strategus/reports/mutation/
+atlas-snapshots/

@@ -140,6 +140,7 @@ test('a failed analysis submission keeps the reviewed design and run parameters 
   const dialog = page.getByRole('dialog')
   const submit = dialog.getByRole('button', { name: 'Run', exact: true })
   await expect(submit).toBeDisabled()
+  await page.screenshot({ path: 'atlas-snapshots/run-analysis.png', animations: 'disabled' })
   await dialog.getByLabel('CDM schema').fill('synthetic_cdm')
   await dialog.getByRole('combobox', { name: /R environment/ }).press('ArrowDown')
   await page.getByRole('option', { name: 'local-r', exact: true }).click()

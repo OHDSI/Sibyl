@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { mockTrexAuth, seedSession } from './_auth'
 
-test('environment deletion requires confirmation and can be cancelled with Escape', async ({ page }, info) => {
+test('environment deletion requires confirmation and can be cancelled with Escape', async ({ page }) => {
   await mockTrexAuth(page)
   await seedSession(page)
   const deleted: string[] = []
@@ -18,7 +18,7 @@ test('environment deletion requires confirmation and can be cancelled with Escap
   await remove.press('Enter')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('trial')
-  await page.screenshot({ path: info.outputPath('environment-dialog.png'), animations: 'disabled' })
+  await page.screenshot({ path: 'atlas-snapshots/environment-dialog.png', animations: 'disabled' })
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   expect(deleted).toEqual([])

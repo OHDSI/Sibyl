@@ -41,6 +41,7 @@
             label="Study Start Date"
             placeholder="YYYY-MM-DD"
             hint="Leave empty for all available data"
+            persistent-hint
             @update:model-value="store.studyStartDate = ($event as string) || null"
           />
         </AtlasCol>
@@ -53,6 +54,7 @@
             label="Study End Date"
             placeholder="YYYY-MM-DD"
             hint="Leave empty for all available data"
+            persistent-hint
             @update:model-value="store.studyEndDate = ($event as string) || null"
           />
         </AtlasCol>
