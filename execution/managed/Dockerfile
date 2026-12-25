@@ -1,7 +1,10 @@
-FROM ghcr.io/prefix-dev/pixi:0.63.2 AS bunny
+FROM ghcr.io/prefix-dev/pixi:0.72.2 AS bunny
 WORKDIR /opt/discovery
 COPY execution/cohort_discovery/pyproject.toml execution/cohort_discovery/pixi.lock ./
-RUN pixi install --frozen -e bunny && .pixi/envs/bunny/bin/python -c 'import hutch_bunny.core.db'
+RUN (command -v git || (apt-get update && apt-get install -y --no-install-recommends git)) && \
+    pixi install --frozen -e bunny && \
+    DATASOURCE_DB_DRIVERNAME=duckdb DATASOURCE_DUCKDB_PATH_TO_DB=:memory: DATASOURCE_DB_SCHEMA=main \
+    .pixi/envs/bunny/bin/python -c 'import hutch_bunny.core.db'
 
 FROM sibyl-runner:local AS study
 WORKDIR /app/execution

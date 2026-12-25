@@ -59,7 +59,11 @@ test('weights coverage by executable counts and lists opt-ins separately', t => 
   const { cwd, run } = fixture(t);
   const complete = run();
   assert.equal(complete.status, 0, complete.stdout + complete.stderr);
-  assert.match(complete.stdout, /All Node packages.*20\.00%/);
+  // Every package contributes one covered line. Network adds 40 uncovered lines.
+  const count = Object.keys(floors).length;
+  const expected = (100 * count / (count + 40)).toFixed(2);
+  const row = complete.stdout.split('\n').find(line => line.includes('All Node packages'));
+  assert.ok(row?.includes(expected + '%'), row);
   assert.ok(complete.stdout.includes('| plugins/network | 1 | 0 | 1.25 |'));
   assert.match(complete.stdout, /plugins\/network\/src\/index.ts \(40\)/);
   assert.match(complete.stdout, /Opt-in suites[^]*rD2EBootstrap.spec.ts.*WebR.*Review by/);

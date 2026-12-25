@@ -114,3 +114,22 @@ def test_distribution_rejects_small_nested_count():
         policy.validate_result(
             {"status": "ok", "queryResult": {"files": [item]}}, 10, 10
         )
+
+
+def test_generic_distribution_refuses_extra_host_metadata():
+    items = [
+        {
+            "file_name": "code.distribution",
+            "file_data": b64encode(b"COUNT\n50").decode(),
+        },
+        {
+            "file_name": "metadata.bcos",
+            "file_data": b64encode(b"site-private").decode(),
+        },
+    ]
+    with pytest.raises(ValueError, match="metadata"):
+        policy.validate_result(
+            {"status": "ok", "collection_id": "site", "queryResult": {"files": items}},
+            10,
+            10,
+        )

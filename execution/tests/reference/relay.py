@@ -66,6 +66,40 @@ with (
 ):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
+    import duckdb
+
+    database = str(Path(tmp) / "fixture.duckdb")
+    with duckdb.connect(database) as connection:
+        for name in ("synthetic.sql", "discovery.sql"):
+            sql = Path(__file__).with_name(name).read_text()
+            connection.execute(
+                sql.replace(
+                    "generate_series(1,100) AS people(i)", "range(1,101) AS people(i)"
+                )
+            )
+    group = Path(__file__).resolve().parents[2] / "cohort_discovery"
+    task["collection"] = "ds-test"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "cohort_discovery_plugin/tests/test_integration.py",
+        ],
+        env=dict(
+            os.environ,
+            SIBYL_BUNNY_PYTHON=sys.executable,
+            TEST_OMOP_DUCKDB=database,
+            TEST_RELAY_URL=url,
+        ),
+        cwd=group,
+        check=True,
+        timeout=150,
+    )
+    assert len(posts) == 1 and posts[0]["queryResult"]["count"] == 100
+    posts.clear()
+    task["collection"] = "site"
     env = dict(
         os.environ,
         COLLECTION_ID="site",
@@ -88,13 +122,13 @@ with (
         LOW_NUMBER_SUPPRESSION_THRESHOLD="10",
         ROUNDING_TARGET="10",
     )
-    for index in range(3):
-        if index == 2:
+    for index in range(4):
+        if index >= 2:
             task = {
-                "code": "DEMOGRAPHICS",
+                "code": "DEMOGRAPHICS" if index == 2 else "GENERIC",
                 "analysis": "DISTRIBUTION",
                 "collection": "site",
-                "uuid": "distribution",
+                "uuid": f"distribution{index}",
                 "owner": "owner",
             }
         subprocess.run(
@@ -104,8 +138,13 @@ with (
             check=True,
             timeout=60,
         )
-    assert len(posts) == 2 and posts[0]["queryResult"]["count"] == 100
+    assert len(posts) == 3 and posts[0]["queryResult"]["count"] == 100
     distribution = posts[1]["queryResult"]["files"][0]
     assert distribution["file_name"] == "demographics.distribution"
     data = base64.b64decode(distribution["file_data"])
     assert b"Male|50" in data and b"Female|50" in data
+
+    codes, metadata = posts[2]["queryResult"]["files"]
+    assert metadata["file_name"] == "metadata.bcos"
+    data = base64.b64decode(codes["file_data"])
+    assert b"OMOP:8507\t50" in data and b"OMOP:8532\t50" in data

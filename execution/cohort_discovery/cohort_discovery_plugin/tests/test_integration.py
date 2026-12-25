@@ -1,6 +1,8 @@
 import os, json, subprocess, pathlib, pytest
 
 BUNNY = ["pixi", "run", "--frozen", "-e", "bunny", "python", "-m", "cohort_discovery_plugin.bunny_runner"]
+if os.getenv("SIBYL_BUNNY_PYTHON"):
+    BUNNY = [os.environ["SIBYL_BUNNY_PYTHON"], "-m", "cohort_discovery_plugin.bunny_runner"]
 # Group dir (contains pyproject.toml / pixi.lock), so this works regardless of
 # which directory pytest is invoked from.
 GROUP_DIR = pathlib.Path(__file__).resolve().parents[2]
@@ -15,7 +17,7 @@ def test_child_runs_against_duckdb():
     PostgreSQL wire protocol (`DATASOURCE_DB_DRIVERNAME=postgresql`).
     """
     duckdb_file = pathlib.Path(os.environ.get("TEST_OMOP_DUCKDB", "")).resolve()
-    if not duckdb_file.exists() or not os.environ.get("TEST_RELAY_URL"):
+    if not duckdb_file.is_file() or not os.environ.get("TEST_RELAY_URL"):
         pytest.skip("Set TEST_OMOP_DUCKDB and TEST_RELAY_URL to run this test")
     env = {
         **os.environ,
@@ -30,7 +32,7 @@ def test_child_runs_against_duckdb():
         "TASK_API_ENFORCE_HTTPS": "false",
         "LOW_NUMBER_SUPPRESSION_THRESHOLD": "10", "ROUNDING_TARGET": "10",
     }
-    proc = subprocess.run(BUNNY, cwd=GROUP_DIR, env=env, capture_output=True, text=True)
+    proc = subprocess.run(BUNNY, cwd=GROUP_DIR, env=env, capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr[-2000:]
     out = json.loads(proc.stdout.strip().splitlines()[-1])
     assert out["error"] is None

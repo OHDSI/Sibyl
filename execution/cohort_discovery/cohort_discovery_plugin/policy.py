@@ -43,6 +43,23 @@ def validate_result(result, threshold, rounding):
     if not files:
         check(payload["count"])
         return
+    # The pinned GENERIC solver appends a metadata file. Never release
+    # arbitrary host metadata, extra columns, or additional attachments.
+    if (
+        len(files) == 2
+        and files[0]["file_name"] == "code.distribution"
+        and files[1]["file_name"] == "metadata.bcos"
+    ):
+        expected = (
+            "BIOBANK\tPROTOCOL\tOS\tBCLINK\tDATAMODEL\tROUNDING\tTHRESHOLD\n"
+            + result["collection_id"]
+            + "\tBunny\t\t1.7.0\tOMOP\t0\t0"
+        )
+        if base64.b64decode(files[1]["file_data"], validate=True) != expected.encode():
+            raise ValueError("Unexpected distribution metadata")
+        files = files[:1]
+    if len(files) != 1:
+        raise ValueError("Unexpected result attachments")
     for item in files:
         if item["file_name"] not in ("code.distribution", "demographics.distribution"):
             raise ValueError("Unexpected distribution")
