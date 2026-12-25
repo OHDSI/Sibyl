@@ -65,5 +65,46 @@ it('discards a rejected refresh token and propagates permission failures', async
   await expect(listBackendResults()).rejects.toThrow('Failed to list results: 403');
   expect(storage.getItem('atlas_refresh_token')).toBeNull();
   await expect(downloadBackendResult('study')).rejects.toThrow('Failed to download result: 403');
-  expect(request.mock.calls.at(-1)?.[1].headers).toEqual({});
+  expect(request.mock.lastCall?.[1].headers).toEqual({});
 });
+
+function bearer(secondsLeft: number) {
+  const exp = Math.floor(Date.now() / 1000) + secondsLeft;
+  return 'fixture.' + btoa(JSON.stringify({ exp })) + '.fixture';
+}
+
+it('uses a still-valid token after a network interruption and retries refresh on the next request', async () => {
+  pendingRefresh();
+  const current = bearer(60);
+  const renewed = bearer(3600);
+  storage.setItem('bearerToken', current);
+  const request = vi.fn()
+    .mockRejectedValueOnce(new Error('Token endpoint offline'))
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ access_token: renewed }))
+    .mockResolvedValueOnce(new Response('archive'))
+    .mockResolvedValueOnce(Response.json([]));
+  vi.stubGlobal('fetch', request);
+
+  await listBackendResults();
+  expect(request.mock.calls[1][1].headers).toEqual({ Authorization: 'Bearer ' + current });
+  expect(storage.getItem('atlas_refresh_token')).toBe('old');
+  await downloadBackendResult('run');
+  expect(request.mock.calls[3][1].headers).toEqual({ Authorization: 'Bearer ' + renewed });
+  await listBackendResults();
+  expect(request).toHaveBeenCalledTimes(5);
+  expect(request.mock.calls[4][1].headers).toEqual({ Authorization: 'Bearer ' + renewed });
+});
+
+it.each(['invalid JSON', '{"clientId":"studies"}'])(
+  'omits expired credentials when the host refresh config is unusable (%s)', async config => {
+    pendingRefresh();
+    storage.setItem('atlas_oidc_cfg', config);
+    storage.setItem('bearerToken', bearer(-60));
+    const request = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', request);
+    await expect(listBackendResults()).rejects.toThrow('Failed to list results: 401');
+    expect(request).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledWith(location.origin + '/strategus/results', { headers: {} });
+  },
+);
