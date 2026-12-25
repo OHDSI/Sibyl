@@ -2,7 +2,7 @@
  * Unit tests for serialization utilities
  */
 
-import { describe, it, expect } from 'vitest'
+import { assert, describe, it, expect } from 'vitest'
 import {
   toIpynb,
   fromIpynb,
@@ -199,10 +199,7 @@ describe('serialization', () => {
 
       const notebook = fromIpynb(ipynb)
 
-      expect(notebook.cells[0].type).toBe('code')
-      if (notebook.cells[0].type === 'code') {
-        expect(notebook.cells[0].language).toBe('r')
-      }
+      expect(notebook.cells[0]).toMatchObject({ type: 'code', language: 'r' })
     })
   })
 
@@ -272,10 +269,9 @@ describe('serialization', () => {
       const notebook = fromIpynb(ipynb)
       const cell = notebook.cells[0]
 
-      if (cell.type === 'code' && cell.outputs[0].type === 'stream') {
-        expect(cell.outputs[0].name).toBe('stderr')
-        expect(cell.outputs[0].text).toBe('Warning message')
-      }
+      expect(cell).toMatchObject({
+        type: 'code', outputs: [{ type: 'stream', name: 'stderr', text: 'Warning message' }],
+      })
     })
 
     it('handles display_data output', () => {
@@ -306,10 +302,10 @@ describe('serialization', () => {
       const notebook = fromIpynb(ipynb)
       const cell = notebook.cells[0]
 
-      if (cell.type === 'code' && cell.outputs[0].type === 'display_data') {
-        expect(cell.outputs[0].data['image/png']).toBe('base64data')
-        expect(cell.outputs[0].data['text/plain']).toBe('<Figure>')
-      }
+      expect(cell).toMatchObject({
+        type: 'code',
+        outputs: [{ type: 'display_data', data: { 'image/png': 'base64data', 'text/plain': '<Figure>' } }],
+      })
     })
 
     it('handles error output', () => {
@@ -338,11 +334,110 @@ describe('serialization', () => {
       const notebook = fromIpynb(ipynb)
       const cell = notebook.cells[0]
 
-      if (cell.type === 'code' && cell.outputs[0].type === 'error') {
-        expect(cell.outputs[0].ename).toBe('ValueError')
-        expect(cell.outputs[0].evalue).toBe('invalid value')
-        expect(cell.outputs[0].traceback.length).toBe(3)
-      }
+      expect(cell).toMatchObject({
+        type: 'code',
+        outputs: [{
+          type: 'error', ename: 'ValueError', evalue: 'invalid value',
+          traceback: ['Traceback...', '  File...', 'ValueError: invalid value'],
+        }],
+      })
     })
+  })
+})
+
+describe('Jupyter interoperability', () => {
+  const code = {
+    cell_type: 'code' as const, id: 'analysis', metadata: {},
+    source: ['estimate = 42\n', 'estimate'], execution_count: 7, outputs: [],
+  }
+
+  it.each([
+    [{ language_info: { name: 'Python' }, kernelspec: { name: 'virtualenv' } }, 'python'],
+    [{ kernelspec: { name: 'virtualenv', language: 'python' } }, 'python'],
+    [{ kernelspec: { name: 'virtualenv' } }, 'python'],
+    [{ kernelspec: { name: 'ir-4.4' } }, 'r'],
+    [{ language_info: { name: 'R' } }, 'r'],
+  ] as const)('selects the language from %j', (metadata, language) => {
+    const imported = parseIpynb(JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata, cells: [code] }))
+    expect(imported.cells[0]).toMatchObject({ type: 'code', language })
+  })
+
+  it('preserves structured JSON and plot metadata while joining multiline text', () => {
+    const table = [{ cohort: 12, rate: null }, { cohort: 23, rate: 0.2 }]
+    const plot = { mark: 'point', data: { values: table } }
+    const input = {
+      nbformat: 4, nbformat_minor: 5, metadata: { title: 'Incidence' },
+      cells: [{ ...code, outputs: [
+        { output_type: 'display_data', metadata: { isolated: true }, data: {
+          'application/json': table, 'text/html': ['<p>', 'Rates</p>'],
+        } },
+        { output_type: 'execute_result', execution_count: 7, metadata: {}, data: {
+          'application/vnd.vegalite.v5+json': plot, 'text/plain': ['point', ' plot'],
+        } },
+      ] }],
+    }
+    const notebook = parseIpynb(JSON.stringify(input))
+    expect(notebook.cells[0]).toMatchObject({
+      id: 'analysis', source: 'estimate = 42\nestimate', executionState: 'idle',
+      outputs: [
+        { type: 'display_data', data: { 'application/json': table, 'text/html': '<p>Rates</p>' } },
+        { type: 'execute_result', executionCount: 7, data: {
+          'application/vnd.vegalite.v5+json': plot, 'text/plain': 'point plot',
+        } },
+      ],
+    })
+    const exported = JSON.parse(serializeIpynb(notebook))
+    expect(exported.cells[0].outputs).toEqual([
+      { output_type: 'display_data', metadata: { isolated: true },
+        data: { 'application/json': table, 'text/html': '<p>Rates</p>' } },
+      { output_type: 'execute_result', execution_count: 7, metadata: {},
+        data: { 'application/vnd.vegalite.v5+json': plot, 'text/plain': 'point plot' } },
+    ])
+  })
+
+  it('keeps extension outputs readable and skips undefined MIME entries', () => {
+    const notebook = fromIpynb({
+      nbformat: 4, nbformat_minor: 5, metadata: {},
+      cells: [{ ...code, outputs: [{
+        output_type: 'display_data', metadata: {},
+        data: { 'text/plain': undefined, 'application/x-custom': { count: 1 } },
+      }] }],
+    })
+    expect(notebook.cells[0]).toMatchObject({
+      outputs: [{ data: { 'application/x-custom': '{"count":1}' } }],
+    })
+    const cell = notebook.cells[0]
+    assert(cell.type === 'code' && cell.outputs[0].type === 'display_data')
+    expect(cell.outputs[0].data).not.toHaveProperty('text/plain')
+  })
+
+  it('imports raw cells as non-executable text and unknown outputs as plain text', () => {
+    const output = { output_type: 'custom', label: 'score' }
+    const notebook = parseIpynb(JSON.stringify({
+      nbformat: 4, nbformat_minor: 5, metadata: {}, cells: [
+        { cell_type: 'raw', id: 'note', metadata: {}, source: ['raw ', 'text'] },
+        { ...code, outputs: [output] },
+      ],
+    }))
+    expect(notebook.cells).toMatchObject([
+      { type: 'markdown', id: 'note', source: 'raw text' },
+      { type: 'code', outputs: [{ type: 'display_data', data: { 'text/plain': JSON.stringify(output) } }] },
+    ])
+  })
+
+  it('exports fresh rich outputs with empty metadata and preserves error tracebacks', () => {
+    const cell = createCodeCell('python')
+    cell.outputs = [
+      { type: 'display_data', data: { 'image/png': 'abcd' } },
+      { type: 'execute_result', executionCount: 4, data: { 'text/plain': '42' } },
+      { type: 'error', ename: 'ValueError', evalue: 'missing', traceback: ['line 1', 'missing'] },
+    ]
+    const notebook = { ...createEmptyNotebook(), cells: [cell] }
+    const exported = JSON.parse(serializeIpynb(notebook))
+    expect(exported.cells[0].outputs).toEqual([
+      { output_type: 'display_data', data: { 'image/png': 'abcd' }, metadata: {} },
+      { output_type: 'execute_result', execution_count: 4, data: { 'text/plain': '42' }, metadata: {} },
+      { output_type: 'error', ename: 'ValueError', evalue: 'missing', traceback: ['line 1', 'missing'] },
+    ])
   })
 })
