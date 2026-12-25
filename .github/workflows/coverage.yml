@@ -86,9 +86,9 @@ jobs:
           exit 1
       - run: node scripts/coverage-summary.mjs reports | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
-      - name: Check package floors and report changed code
+      - name: Enforce package floors and changed code coverage
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ENFORCE_CHANGED_COVERAGE: ${{ vars.ENFORCE_CHANGED_COVERAGE }}
+          ENFORCE_CHANGED_COVERAGE: ${{ vars.ENFORCE_CHANGED_COVERAGE != 'false' }}
         shell: bash
         run: node scripts/coverage-policy.mjs reports "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
