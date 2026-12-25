@@ -1,7 +1,8 @@
-import type { NotebookData, CellData, CellOutput, CellLanguage } from '@/types/notebook'
+import type { NotebookData, CellData, CellOutput, CellLanguage, MimeBundle } from '@/types/notebook'
 import { createCodeCell, createMarkdownCell, isCodeCell } from '@/types/notebook'
 import type {
   IpynbNotebook,
+  IpynbMimeBundle,
   IpynbCell,
   IpynbCodeCell,
   IpynbMarkdownCell,
@@ -27,6 +28,19 @@ function normalizeText(text: string | string[]): string {
   return text
 }
 
+// nbformat stores JSON values directly, including arrays. Only multiline
+// representations of non-JSON media (text, SVG, base64, etc.) need joining.
+function normalizeMimeBundle(bundle: IpynbMimeBundle): MimeBundle {
+  const data: MimeBundle = {}
+  for (const [mimeType, content] of Object.entries(bundle)) {
+    if (content === undefined) continue
+    const json = mimeType === 'application/json' || mimeType.endsWith('+json')
+    if (json || typeof content === 'string') data[mimeType] = content
+    else data[mimeType] = Array.isArray(content) ? content.join('') : JSON.stringify(content)
+  }
+  return data
+}
+
 function convertIpynbOutput(output: IpynbOutput): CellOutput {
   switch (output.output_type) {
     case 'stream':
@@ -37,32 +51,18 @@ function convertIpynbOutput(output: IpynbOutput): CellOutput {
       }
 
     case 'display_data': {
-      const data: Record<string, string> = {}
-      for (const [mimeType, content] of Object.entries(output.data)) {
-        if (content !== undefined) {
-          data[mimeType] = typeof content === 'string' ? content :
-            Array.isArray(content) ? content.join('') : JSON.stringify(content)
-        }
-      }
       return {
         type: 'display_data',
-        data,
+        data: normalizeMimeBundle(output.data),
         metadata: output.metadata,
       }
     }
 
     case 'execute_result': {
-      const data: Record<string, string> = {}
-      for (const [mimeType, content] of Object.entries(output.data)) {
-        if (content !== undefined) {
-          data[mimeType] = typeof content === 'string' ? content :
-            Array.isArray(content) ? content.join('') : JSON.stringify(content)
-        }
-      }
       return {
         type: 'execute_result',
         executionCount: output.execution_count,
-        data,
+        data: normalizeMimeBundle(output.data),
         metadata: output.metadata,
       }
     }
@@ -123,11 +123,10 @@ function detectLanguage(ipynb: IpynbNotebook): CellLanguage {
   const kernelLang = ipynb.metadata.kernelspec?.language?.toLowerCase()
   const kernelName = ipynb.metadata.kernelspec?.name?.toLowerCase()
 
-  if (langInfo === 'r' || kernelLang === 'r' || kernelName?.includes('ir')) {
-    return 'r'
-  }
-
-  return 'python'
+  if (langInfo === 'r' || kernelLang === 'r') return 'r'
+  if (langInfo === 'python' || kernelLang === 'python') return 'python'
+  // Match IRkernel names without treating "virtualenv" as an R kernel.
+  return /^ir(?:kernel)?(?:$|[-_.0-9])/.test(kernelName ?? '') ? 'r' : 'python'
 }
 
 function convertIpynbCell(cell: IpynbCell, defaultLanguage: CellLanguage): CellData {
