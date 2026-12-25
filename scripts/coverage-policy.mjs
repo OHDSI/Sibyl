@@ -13,7 +13,7 @@ const floors = {
   'plugins/notebook': [68, 66, 52, 53],
   'plugins/notebook-plugin': [78, 78, 86, 81],
   'plugins/results-viewer': [10, 10, 82, 56],
-  'plugins/sibyl': [49, 49, 71, 68],
+  'plugins/sibyl': [58, 58, 76, 75],
   'plugins/strategus': [87, 87, 81, 47],
   'plugins/studies': [60, 60, 80, 50],
 };
