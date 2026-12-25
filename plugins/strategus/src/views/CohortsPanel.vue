@@ -498,7 +498,7 @@ function setSubsetAssignment(cohortId: number, subsetId: number, assign: boolean
 
 // ── Cohort management ─────────────────────────────────────────────────────────
 
-function syncOutcomeEntry(cohortId: number, cohortName: string, add: boolean) {
+function syncOutcomeEntry(cohortId: number, add: boolean) {
   const idx = store.outcomes.findIndex(o => o.cohortId === cohortId);
   if (add && idx === -1) {
     store.outcomes.push({ cohortId, cleanWindow: 365 });
@@ -519,7 +519,7 @@ function onCohortSelected(cohort: { cohortId: number; cohortName: string; subjec
   store.cohorts.push(entry);
 
   if (entry.role === 'Outcome') {
-    syncOutcomeEntry(entry.cohortId, entry.cohortName, true);
+    syncOutcomeEntry(entry.cohortId, true);
   }
 }
 
@@ -529,9 +529,9 @@ function onRoleChange(cohort: CohortEntry, newRole: CohortRole) {
   cohort.role = newRole;
 
   if (!wasOutcome && isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, cohort.cohortName, true);
+    syncOutcomeEntry(cohort.cohortId, true);
   } else if (wasOutcome && !isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, cohort.cohortName, false);
+    syncOutcomeEntry(cohort.cohortId, false);
   }
 }
 
@@ -539,7 +539,7 @@ function removeCohort(cohortId: number) {
   const idx = store.cohorts.findIndex(c => c.cohortId === cohortId);
   if (idx !== -1) store.cohorts.splice(idx, 1);
   // Also remove from outcomes
-  syncOutcomeEntry(cohortId, '', false);
+  syncOutcomeEntry(cohortId, false);
   // Remove subset assignments for this cohort
   const aIdx = store.cohortSubsetAssignments.findIndex((a) => a.cohortId === cohortId);
   if (aIdx !== -1) store.cohortSubsetAssignments.splice(aIdx, 1);

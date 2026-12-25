@@ -1,3 +1,5 @@
+import type { TimeAtRiskWindow } from './DefaultsFactory'
+
 // The 8 typical OHDSI study types (Book of OHDSI use cases). Each preset is pure
 // data: it names the analysis modules to enable and the cohort roles the user
 // must define. Applying a preset is a starting point — every module/setting stays
@@ -20,9 +22,8 @@ export type StudyGroup = 'Characterization' | 'Estimation' | 'Prediction'
 export type CohortRole = 'Target' | 'Comparator' | 'Outcome' | 'Treatment' | 'NegativeControl'
 
 export interface StudyStoreLike {
-  timeAtRisk: { id: string; label: string; riskWindowStart: number; startAnchor: string;
-                riskWindowEnd: number; endAnchor: string }[]
-  cohortIncidenceTars: StudyStoreLike['timeAtRisk']
+  timeAtRisk: Array<TimeAtRiskWindow & { id?: string }>
+  cohortIncidenceTars: TimeAtRiskWindow[]
 }
 
 export interface StudyTypePreset {

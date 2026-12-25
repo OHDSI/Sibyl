@@ -262,9 +262,7 @@ const outcomeDescription = computed(() => {
 });
 
 const tarDescription = computed(() => {
-  const tar = store.timeAtRisk;
-  if (!tar || !tar.label) return 'Not configured';
-  return tar.label;
+  return store.timeAtRisk.map(window => window.label).filter(Boolean).join(', ') || 'Not configured';
 });
 
 // ── Module definitions ────────────────────────────────────────────────────────

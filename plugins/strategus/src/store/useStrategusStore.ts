@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
+import type { NegativeControlEntry } from '../models/AnalysisSpec';
 import type { SidebarItem } from '../models/Validation';
 import type {
   CohortDiagnosticsSettings,
@@ -30,6 +31,7 @@ import type { StudyTypeId } from '../services/StudyTypePresets';
 
 // Exported types consumed by UI components
 
+export type { NegativeControlEntry } from '../models/AnalysisSpec';
 export type CohortRole = 'Target' | 'Comparator' | 'Outcome' | 'Indication';
 
 export interface CohortSubsetOperator {
@@ -89,25 +91,6 @@ export interface CohortIncidenceAnalysis {
   targets: number[]; // cohort IDs (subset of all Target cohorts)
   outcomes: number[]; // outcomeDef indices (1-based) — references into outcomeDefs
   tars: number[]; // TAR indices (1-based) — references into cohortIncidenceTars
-}
-
-export interface NegativeControlEntry {
-  cohortId: number;
-  cohortName: string;
-  outcomeConceptId: number;
-  // Optional concept metadata round-tripped from real OHDSI specs.
-  // The UI doesn't surface these but real specs always carry them, so we
-  // preserve them as opaque passthrough to keep export byte-stable.
-  standardConcept?: string;
-  standardConceptCaption?: string;
-  invalidReason?: string;
-  invalidReasonCaption?: string;
-  conceptCode?: string;
-  domainId?: string;
-  vocabularyId?: string;
-  conceptClassId?: string;
-  validStartDate?: string;
-  validEndDate?: string;
 }
 
 type ModuleName =

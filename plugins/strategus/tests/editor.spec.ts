@@ -108,6 +108,19 @@ describe('analysis modules', () => {
   });
 });
 
+it('shows configured time-at-risk labels in order and a fallback when no windows remain', async () => {
+  const window = store.timeAtRisk[0];
+  store.timeAtRisk = [{ ...window, label: 'First month' }, { ...window, label: 'Follow-up' }];
+  await render(OverviewPanel);
+  const description = () => Array.from(root.querySelectorAll('.overview-tile'))
+    .find(tile => tile.querySelector('.overview-tile__title')?.textContent === 'Time-at-Risk')
+    ?.querySelector('.overview-tile__desc')?.textContent;
+  expect(description()).toBe('First month, Follow-up');
+  store.timeAtRisk = [];
+  await nextTick();
+  expect(description()).toBe('Not configured');
+});
+
 it('summarizes cohort roles and opens the corresponding design or module section', async () => {
   await render(OverviewPanel);
   expect(root.textContent).toContain('No cohorts defined');

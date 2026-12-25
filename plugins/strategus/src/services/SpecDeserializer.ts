@@ -95,13 +95,13 @@ interface StrategusStore {
 }
 
 function isCohortDefinitionSharedResources(sr: SharedResource): sr is Extract<SharedResource, { cohortDefinitions: unknown[] }> {
-  return Array.isArray((sr as Record<string, unknown>).attr_class) &&
-    ((sr as Record<string, unknown>).attr_class as string[]).includes('CohortDefinitionSharedResources');
+  const classes: readonly string[] = sr.attr_class;
+  return Array.isArray(classes) && classes.includes('CohortDefinitionSharedResources');
 }
 
 function isNegativeControlSharedResources(sr: SharedResource): sr is Extract<SharedResource, { negativeControlOutcomes: unknown }> {
-  return Array.isArray((sr as Record<string, unknown>).attr_class) &&
-    ((sr as Record<string, unknown>).attr_class as string[]).includes('NegativeControlOutcomeSharedResources');
+  const classes: readonly string[] = sr.attr_class;
+  return Array.isArray(classes) && classes.includes('NegativeControlOutcomeSharedResources');
 }
 
 // Age/gender restriction a TCI-generated subset def encodes, recovered so
@@ -167,12 +167,7 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
   // Step 2: Extract cohort definitions
   for (const sr of spec.sharedResources) {
     if (isCohortDefinitionSharedResources(sr)) {
-      const cohortSR = sr as unknown as {
-        cohortDefinitions: Array<{ cohortId: number; cohortName: string; cohortDefinition: string }>;
-        subsetDefs?: unknown[];
-        cohortSubsets?: Array<{ cohortId: number; subsetId: number; targetCohortId: number }>;
-      };
-      store.cohorts = cohortSR.cohortDefinitions.map((cd) => ({
+      store.cohorts = sr.cohortDefinitions.map((cd) => ({
         cohortId: cd.cohortId,
         cohortName: cd.cohortName,
         cohortDefinition: cd.cohortDefinition,
@@ -181,8 +176,8 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
       }));
 
       // Build reverse map from cohortSubsets: subsetCohortId → original targetCohortId
-      if (Array.isArray(cohortSR.cohortSubsets)) {
-        for (const cs of cohortSR.cohortSubsets) {
+      if (Array.isArray(sr.cohortSubsets)) {
+        for (const cs of sr.cohortSubsets) {
           if (typeof cs.cohortId === 'number' && typeof cs.targetCohortId === 'number') {
             subsetToOriginalId.set(cs.cohortId, cs.targetCohortId);
           }
@@ -193,8 +188,8 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
       // (definitionId 1..999) and index them by subset cohort id so the
       // comparisons rebuilt in parseCohortMethodSettings carry them back.
       const restrictionBySubsetId = new Map<number, TciRestriction>();
-      if (Array.isArray(cohortSR.subsetDefs)) {
-        for (const raw of cohortSR.subsetDefs) {
+      if (Array.isArray(sr.subsetDefs)) {
+        for (const raw of sr.subsetDefs) {
           let def: Record<string, unknown>;
           if (typeof raw === 'string') {
             try { def = JSON.parse(raw); } catch { continue; }
@@ -207,8 +202,8 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
           restrictionBySubsetId.set(defId, parseTciRestriction(ops));
         }
       }
-      if (Array.isArray(cohortSR.cohortSubsets)) {
-        for (const cs of cohortSR.cohortSubsets) {
+      if (Array.isArray(sr.cohortSubsets)) {
+        for (const cs of sr.cohortSubsets) {
           const restriction = restrictionBySubsetId.get(cs.subsetId);
           if (restriction && typeof cs.cohortId === 'number') {
             subsetToRestriction.set(cs.cohortId, restriction);
@@ -217,9 +212,9 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
       }
 
       // Parse subsetDefs: each entry is a JSON string or a bare object
-      if (Array.isArray(cohortSR.subsetDefs)) {
+      if (Array.isArray(sr.subsetDefs)) {
         const userDefs: typeof store.cohortSubsetDefinitions = [];
-        for (const raw of cohortSR.subsetDefs) {
+        for (const raw of sr.subsetDefs) {
           let def: Record<string, unknown>;
           if (typeof raw === 'string') {
             try { def = JSON.parse(raw); } catch { continue; }
@@ -265,9 +260,9 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
         store.cohortSubsetDefinitions = userDefs;
 
         // Reconstruct cohortSubsetAssignments from cohortSubsets for user-defined subsets
-        if (Array.isArray(cohortSR.cohortSubsets)) {
+        if (Array.isArray(sr.cohortSubsets)) {
           const assignmentMap = new Map<number, number[]>();
-          for (const cs of cohortSR.cohortSubsets) {
+          for (const cs of sr.cohortSubsets) {
             if (cs.subsetId >= 1000) {
               const existing = assignmentMap.get(cs.targetCohortId) ?? [];
               if (!existing.includes(cs.subsetId)) existing.push(cs.subsetId);
@@ -284,18 +279,7 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
 
     // Step 3: Extract negative controls
     if (isNegativeControlSharedResources(sr)) {
-      const ncSR = sr as unknown as {
-        negativeControlOutcomes: {
-          negativeControlOutcomeCohortSet: Array<Record<string, unknown> & {
-            cohortId: number;
-            cohortName: string;
-            outcomeConceptId: number;
-          }>;
-          occurrenceType: 'first' | 'all';
-          detectOnDescendants: boolean;
-        };
-      };
-      const nc = ncSR.negativeControlOutcomes;
+      const nc = sr.negativeControlOutcomes;
       // Optional concept metadata passthrough keys preserved from real OHDSI specs
       const META_KEYS = [
         'standardConcept', 'standardConceptCaption',
@@ -304,7 +288,7 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
         'validStartDate', 'validEndDate',
       ] as const;
       store.negativeControls = nc.negativeControlOutcomeCohortSet.map((entry) => {
-        const base: Record<string, unknown> = {
+        const base: NegativeControlEntry = {
           cohortId: entry.cohortId,
           cohortName: entry.cohortName,
           outcomeConceptId: entry.outcomeConceptId,
@@ -312,7 +296,7 @@ export function deserializeSpec(spec: AnalysisSpecification, store: StrategusSto
         for (const k of META_KEYS) {
           if (entry[k] !== undefined) base[k] = entry[k];
         }
-        return base as NegativeControlEntry;
+        return base;
       });
       store.ncOccurrenceType = nc.occurrenceType;
       store.ncDetectOnDescendants = nc.detectOnDescendants;
