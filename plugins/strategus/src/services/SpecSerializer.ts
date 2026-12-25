@@ -1133,14 +1133,15 @@ function buildSccsModule(store: StrategusStoreSnapshot): ModuleSpecification {
     // Build getDbSccsDataArgs — include nestingCohortId when TCIs have indication
     const getDbSccsDataArgs: Record<string, unknown> = {
       useCustomCovariates: false,
-      useNestingCohort: firstIndicationId !== null,
       deleteCovariatesSmallCount: 0,
+      exposureIds: 'exposureId',
+      customCovariateIds: '',
+      ...(isPlainObject(imported.getDbSccsDataArgs) ? imported.getDbSccsDataArgs : {}),
+      useNestingCohort: firstIndicationId !== null,
       // Strategus uses studyStartDate/studyEndDate (singular) in newer schema
       studyStartDate: store.studyStartDate ? isoToYyyymmdd(store.studyStartDate) : '',
       studyEndDate: store.studyEndDate ? isoToYyyymmdd(store.studyEndDate) : '',
       maxCasesPerOutcome: sccs.maxCasesPerOutcome,
-      exposureIds: 'exposureId',
-      customCovariateIds: '',
     };
     if (firstIndicationId !== null) {
       getDbSccsDataArgs['nestingCohortId'] = firstIndicationId;
@@ -1160,7 +1161,8 @@ function buildSccsModule(store: StrategusStoreSnapshot): ModuleSpecification {
       description: analysis.description,
       getDbSccsDataArgs,
       createStudyPopulationArgs,
-      fitSccsModelArgs: {
+      // Model fitting options are not editable. Keep even explicit nulls from R.
+      fitSccsModelArgs: isPlainObject(imported.fitSccsModelArgs) ? imported.fitSccsModelArgs : {
         prior: {
           priorType: 'laplace',
           variance: 1,

@@ -121,6 +121,13 @@ it('writes edits back to the wrapped legacy list and preserves the remaining era
   expect(intervals(output)[0].eraCovariateSettings).toMatchObject([
     { start: 4, preExposure: false, label: 'Main', excludeEraIds: null },
   ]);
+  const settings = output.moduleSpecifications.find(m => m.module === 'SelfControlledCaseSeriesModule')!.settings;
+  const analysisList = [{
+    getDbSccsDataArgs: { customCovariateIds: null },
+    fitSccsModelArgs: { profileBounds: null },
+  }];
+  expect(settings.sccsAnalysisList).toMatchObject(analysisList);
+  expect(settings.sccsAnalysesSpecifications).toMatchObject({ sccsAnalysisList: analysisList });
   const reloaded = open(output).sccsSettings.analyses[0];
   expect(reloaded.includeSeasonality).toBe(false);
   expect(reloaded.eraWindows).toMatchObject([{ start: 4, label: 'Main' }]);
