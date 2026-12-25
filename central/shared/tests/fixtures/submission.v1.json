@@ -1,0 +1,72 @@
+{
+  "rowId": "98c12ce4-2331-4ce4-a202-5241dd521a02",
+  "study": {
+    "studyId": "incidence",
+    "name": "Incidence",
+    "version": "1.0",
+    "description": "Synthetic incidence",
+    "status": "published",
+    "strategusKey": "studies/incidence/strategus.json",
+    "renvLockKey": "studies/incidence/renv.lock",
+    "createdAt": "2026-05-01T00:00:00.000Z"
+  },
+  "spec": {
+    "attr_class": "AnalysisSpecifications",
+    "sharedResources": [{
+      "cohortDefinitions": [
+        { "cohortId": 11, "cohortName": "Exposed", "cohortDefinition": "{}" },
+        { "cohortId": 22, "cohortName": "Event", "cohortDefinition": "{}" }
+      ],
+      "attr_class": ["CohortDefinitionSharedResources", "SharedResources"]
+    }],
+    "moduleSpecifications": [
+      {
+        "module": "CohortGeneratorModule",
+        "settings": { "generateStats": true },
+        "attr_class": ["CohortGeneratorModuleSpecifications", "ModuleSpecifications"]
+      },
+      {
+        "module": "CohortIncidenceModule",
+        "settings": {
+          "irDesign": {
+            "targetDefs": [{ "id": 11, "name": "Exposed", "cohortId": 11 }],
+            "outcomeDefs": [{ "id": 1, "name": "Event", "cohortId": 22, "cleanWindow": 30 }],
+            "timeAtRiskDefs": [{
+              "id": 1, "label": "Follow-up",
+              "start": { "dateField": "start", "offset": 1 },
+              "end": { "dateField": "end", "offset": 30 }
+            }],
+            "analysisList": [{ "targets": [11], "outcomes": [1], "tars": [1] }],
+            "strataSettings": { "byAge": false, "byGender": true, "byYear": false, "ageBreaks": [18, 65] }
+          }
+        },
+        "attr_class": ["CohortIncidenceModuleSpecifications", "ModuleSpecifications"]
+      }
+    ]
+  },
+  "package": {
+    "studyId": "incidence",
+    "strategusUrl": "https://example.test/studies/incidence/strategus.json",
+    "renvLockUrl": "https://example.test/studies/incidence/renv.lock"
+  },
+  "reserve": { "files": [{ "filename": "results.db.gz" }] },
+  "pending": {
+    "studyId": "incidence", "siteId": "north", "version": 3, "status": "pending",
+    "submittedAt": "2026-06-01T00:00:00.000Z", "submittedBy": "client:north-client",
+    "files": [{
+      "filename": "results.db.gz", "s3Key": "submissions/incidence/north/3/results.db.gz",
+      "sizeBytes": 0, "etag": ""
+    }],
+    "urls": [{
+      "filename": "results.db.gz", "url": "https://example.test/submissions/incidence/north/3/results.db.gz"
+    }]
+  },
+  "complete": {
+    "studyId": "incidence", "siteId": "north", "version": 3, "status": "complete",
+    "submittedAt": "2026-06-01T00:00:00.000Z", "submittedBy": "client:north-client",
+    "files": [{
+      "filename": "results.db.gz", "s3Key": "submissions/incidence/north/3/results.db.gz",
+      "sizeBytes": 512, "etag": "fixture-etag"
+    }]
+  }
+}
