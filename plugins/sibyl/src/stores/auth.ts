@@ -12,14 +12,21 @@ export const useAuthStore = defineStore('auth', () => {
 
   const authContext = computed<AuthContext>(() => trexAuth.toAuthContext(session.value, user.value))
 
+  let loginAttempt = 0
+
   async function login(email: string, password: string): Promise<void> {
+    const attempt = ++loginAttempt
     const s = await trexAuth.login(email, password)
-    session.value = s
+    const profile = await trexAuth.fetchUser(s.access_token)
+    // Logout or a later sign-in can supersede a pending profile request.
+    if (attempt !== loginAttempt) throw new Error('Sign in cancelled')
     trexAuth.saveSession(s)
-    user.value = await trexAuth.fetchUser(s.access_token)
+    user.value = profile
+    session.value = s
   }
 
   function logout(): void {
+    loginAttempt++
     if (session.value) void trexAuth.logout(session.value.access_token)
     session.value = null
     user.value = null

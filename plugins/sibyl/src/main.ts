@@ -25,15 +25,15 @@ async function bootstrap() {
 
   const pinia = createPinia()
   app.use(pinia)
-  app.use(router)
   app.use(vuetify)
-
-  setupGlobalMessageHandler(router)
 
   // Load + validate any stored session before mount so the first route guard
   // and the framework-init watcher see a complete auth state.
   const auth = useAuthStore(pinia)
   await auth.hydrate()
+  // Installing the router starts initial navigation and runs the auth guard.
+  app.use(router)
+  setupGlobalMessageHandler(router)
 
   app.mount('#app')
 
