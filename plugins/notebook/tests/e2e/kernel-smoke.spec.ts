@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { editCode, expect, test } from './fixtures'
 
 // WebR normally reads the worker, WebAssembly and R filesystem from its CDN.
 // Use the matching runtime shipped in the lockfile and keep package installs offline.
@@ -31,15 +31,16 @@ for (const example of [
 ]) {
   test(`${example.runtime} displays streams and recovers from a failed cell without losing state`, async ({ page }) => {
     test.setTimeout(150_000)
+    const documents: string[] = []
+    page.on('framenavigated', frame => {
+      if (frame === page.mainFrame()) documents.push(frame.url())
+    })
     await page.goto('/tests/e2e/kernel.html?language=' + example.language)
     const run = page.getByTitle('Run cell (Shift+Enter)')
     await expect(run).toBeEnabled({ timeout: 90_000 })
 
     async function execute(source: string, count: number) {
-      const editor = page.locator('.cm-content')
-      await editor.click()
-      await editor.press('ControlOrMeta+a')
-      await page.keyboard.insertText(source)
+      await editCode(page, source)
       await run.click()
       await expect(page.getByText('[' + count + ']', { exact: true })).toBeVisible({ timeout: 20_000 })
     }
@@ -55,5 +56,6 @@ for (const example of [
     await execute('total + 1', 3)
     await expect(page.locator('pre')).toHaveText(['43'])
     await expect(page.getByRole('button', { name: 'Run All' })).toBeEnabled()
+    expect(documents, 'starting the worker must not reload the notebook').toHaveLength(1)
   })
 }

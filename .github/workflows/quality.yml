@@ -44,11 +44,14 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npx playwright install --with-deps chromium
+      - name: Check notebook spec inventory
+        if: matrix.package == 'plugins/notebook'
+        run: node tests/e2e/inventory.mjs
       - name: Chromium smoke tests
         run: |
           args=()
           if [[ "${{ matrix.package }}" == plugins/notebook ]]; then
-            args=(editor-smoke kernel-smoke --project=chromium)
+            args=(--project=chromium)
           fi
           npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --reporter=list
       - name: Create, save and reopen a study
@@ -59,6 +62,42 @@ jobs:
         with:
           name: chromium-traces-${{ strategy.job-index }}
           path: ${{ matrix.package }}/test-results/
+          retention-days: 7
+
+  notebook-benchmark:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: plugins/notebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
+      - name: Install locked notebook dependencies
+        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify Playwright image matches the locked client
+        id: setup_browser
+        run: node -e "require('node:assert/strict').equal(require('@playwright/test/package.json').version, '1.57.0')"
+      - name: Notebook timing benchmarks
+        run: npx playwright test --project=benchmark --workers=1 --retries=0 --reporter=list --output=test-results/benchmark
+      - name: Ten cold starts without retries
+        if: ${{ !cancelled() && steps.setup_browser.outcome == 'success' }}
+        run: node tests/e2e/cold-start.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notebook-benchmark
+          path: plugins/notebook/test-results/
           retention-days: 7
 
   builders:
