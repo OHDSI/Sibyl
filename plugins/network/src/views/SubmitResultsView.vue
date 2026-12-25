@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed } from 'vue';
 import { AtlasAlert, AtlasButton, AtlasSelect } from '@ohdsi/atlas-ui';
 import { useNetworkStore } from '../store/useNetworkStore';
 
@@ -21,8 +21,6 @@ const files = ref<File[]>([]);
 const busy = ref(false);
 const message = ref('');
 const error = ref(false);
-
-onMounted(() => void store.loadStudies());
 
 const studyItems = computed(() =>
   store.studies.map((s) => ({ title: `${s.name} (${s.version})`, value: s.studyId })),

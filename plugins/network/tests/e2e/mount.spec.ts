@@ -10,3 +10,18 @@ test('session-backed plugin lists studies from the site proxy', async ({ page })
   await page.getByLabel('CDM schema').fill('');
   await expect(page.getByRole('button', { name: 'Run & submit' })).toBeDisabled();
 });
+
+test('recovers both study actions after a single failed catalog request', async ({ page }, info) => {
+  let attempts = 0;
+  await page.route('**/network-api/studies', route => ++attempts === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: [{ studyId: 'demo', name: 'Trial', version: '1' }] }));
+  await page.goto('/');
+  const retry = page.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await page.screenshot({ path: info.outputPath('network-recovery.png'), animations: 'disabled' });
+  await retry.press('Enter');
+  await expect(page.getByRole('row').filter({ hasText: 'Trial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Submit results' })).toBeVisible();
+  expect(attempts).toBe(2);
+});

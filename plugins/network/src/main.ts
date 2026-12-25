@@ -1,6 +1,7 @@
 import { h, createApp } from 'vue';
 import { setAuthTokenSource } from './api/authToken';
 import { createPinia } from 'pinia';
+import { buildVuetifyOptions } from '@ohdsi/atlas-ui';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi';
 import singleSpaVue from 'single-spa-vue';
@@ -49,27 +50,14 @@ export interface PluginProps {
   section?: 'main' | 'configuration';
 }
 
-function getSharedDefaults(): Record<string, Record<string, unknown>> {
-  const config =
-    typeof window !== 'undefined'
-      ? (window as unknown as { __atlasUiConfig?: { defaults?: Record<string, Record<string, unknown>> } })
-          .__atlasUiConfig
-      : undefined;
-  if (config?.defaults) return config.defaults;
-  return {
-    VBtn: { variant: 'flat', color: 'primary', rounded: 'lg' },
-    VCard: { variant: 'flat', rounded: 'lg' },
-    VTextField: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VSelect: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VChip: { variant: 'tonal', rounded: 'md', density: 'compact' },
-    VAlert: { variant: 'tonal', rounded: 'md' },
-  };
-}
+// Embedded plugins inherit the host's theme. Standalone previews use Atlas defaults.
+const hostDefaults = (window as Window & {
+  __atlasUiConfig?: { defaults?: ReturnType<typeof buildVuetifyOptions>['defaults'] };
+}).__atlasUiConfig?.defaults;
 
 const vuetify = createVuetify({
-  theme: false as never,
+  ...(hostDefaults ? { theme: false as const, defaults: hostDefaults } : buildVuetifyOptions()),
   icons: { defaultSet: 'mdi', aliases, sets: { mdi } },
-  defaults: getSharedDefaults(),
 });
 
 const vueLifecycles = singleSpaVue({

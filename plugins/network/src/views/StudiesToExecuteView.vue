@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed } from 'vue';
 import { AtlasDataTable, AtlasButton, AtlasTextField, AtlasAlert } from '@ohdsi/atlas-ui';
 import { useNetworkStore } from '../store/useNetworkStore';
 
@@ -51,16 +51,19 @@ const headers = [
   { key: 'action', title: '', sortable: false, align: 'end' as const },
 ];
 
-onMounted(() => void store.loadStudies());
-
 const canRun = computed(() => !!cdmSchema.value && !!envName.value);
 
 async function download(studyId: string) {
   busy.value = studyId;
+  status.value = '';
+  error.value = false;
   try {
     const pkg = await store.getPackage(studyId);
     window.open(pkg.strategusUrl, '_blank');
     window.open(pkg.renvLockUrl, '_blank');
+  } catch (e) {
+    error.value = true;
+    status.value = e instanceof Error ? e.message : 'Package download failed';
   } finally {
     busy.value = '';
   }
