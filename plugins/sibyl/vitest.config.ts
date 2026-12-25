@@ -11,7 +11,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.{test,spec}.ts'],
     exclude: ['node_modules/', 'tests/e2e/**'],
-    server: { deps: { inline: ['vuetify'] } },
+    server: { deps: { inline: ['vuetify', '@ohdsi/atlas-ui'] } },
   },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

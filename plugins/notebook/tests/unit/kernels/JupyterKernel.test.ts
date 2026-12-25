@@ -174,6 +174,33 @@ describe('JupyterKernel', () => {
       })
     })
 
+    it('streams rich output and traceback before rejecting a failed reply', async () => {
+      const data = { 'text/plain': '42' }
+      const error = { ename: 'ValueError', evalue: 'bad input', traceback: ['line 2'] }
+      vi.spyOn(MockWebSocket.prototype, 'send').mockImplementationOnce(function (this: MockWebSocket, raw) {
+        const parent_header = JSON.parse(raw).header
+        const send = (msg_type: string, content: object) =>
+          this.simulateMessage({ header: { msg_type }, parent_header, content })
+        send('status', { execution_state: 'busy' })
+        send('display_data', { data, metadata: {} })
+        send('execute_result', { data, metadata: {}, execution_count: 42 })
+        send('error', error)
+        send('status', { execution_state: 'idle' })
+        send('execute_reply', { ...error, status: 'error' })
+      })
+      const outputs: unknown[] = []
+      async function execute() {
+        for await (const output of kernel.execute('display(42)\nraise ValueError()')) outputs.push(output)
+      }
+      await expect(execute()).rejects.toThrow('ValueError: bad input')
+      expect(outputs).toEqual([
+        { type: 'display_data', data, metadata: {} },
+        { type: 'execute_result', data, metadata: {}, executionCount: 1 },
+        { type: 'error', ...error },
+      ])
+      expect(kernel.status).toBe('idle')
+    })
+
     it('executes code and returns output', async () => {
       const outputs: unknown[] = []
       for await (const output of kernel.execute('print("Hello")', 'python')) {

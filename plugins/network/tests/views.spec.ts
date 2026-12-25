@@ -113,3 +113,29 @@ it('never completes a submission when the signed upload is denied', async () => 
   expect(post).toHaveBeenCalledOnce();
   expect(post.mock.calls[0][0]).toBe('/studies/a/submissions');
 });
+
+it('retries a denied specification download without launching a partial job', async () => {
+  const api = new ApiClient('/proxy', () => null);
+  vi.spyOn(api, 'get').mockResolvedValue({ strategusUrl: '/spec' });
+  const store = useNetworkStore(api);
+  const execute = vi.fn().mockResolvedValue('job');
+  store._hades.value = { execute, getJob: vi.fn() };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ modules: [] })));
+  const options = { cdmSchema: 'cdm', envName: 'local' };
+  await expect(store.runStudy('trial', options)).rejects.toThrow('fetch spec failed (403)');
+  expect(execute).not.toHaveBeenCalled();
+  await expect(store.runStudy('trial', options)).resolves.toBe('job');
+  expect(execute.mock.calls).toEqual([[{ ...options, name: 'trial', spec: { modules: [] } }]]);
+});
+
+it('does not signal completion if the metadata export fails', async () => {
+  const api = new ApiClient('/proxy', () => null);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ urls: [{ filename: 'results.db.gz', url: '/put' }] });
+  const store = useNetworkStore(api);
+  const request = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', request);
+  await expect(store.submitRun('trial', 'job')).rejects.toThrow('export-gz failed (503)');
+  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ jobId: 'job', uploadUrl: '/put' });
+  expect(post).toHaveBeenCalledOnce();
+});

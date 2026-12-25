@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, fireEvent } from '@testing-library/vue'
 import Cell from '@/components/notebook/Cell.vue'
 import type { CellData } from '@/types/notebook'
 
@@ -19,4 +19,15 @@ describe('Cell', () => {
     // The type label appears (Python)
     expect(screen.getAllByText('Python').length).toBeGreaterThan(0)
   })
+})
+
+it('dispatches cell actions without changing selection', async () => {
+  const { emitted } = render(Cell, {
+    props: { cell: codeCell, isSelected: true, canMoveUp: true, canMoveDown: true },
+  })
+  await fireEvent.click(screen.getByTitle(/^Run cell/))
+  await fireEvent.click(screen.getByTitle('Move up'))
+  await fireEvent.click(screen.getByTitle('Move down'))
+  expect(emitted().select).toBeUndefined()
+  for (const event of ['moveUp', 'moveDown', 'run']) expect(emitted()[event]).toHaveLength(1)
 })

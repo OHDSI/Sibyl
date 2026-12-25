@@ -1,10 +1,11 @@
-// Keep the pilot focused on deterministic import/serialization helpers.
+// Focus on deterministic validation, import and serialization helpers.
 export default {
   testRunner: 'vitest',
   vitest: { configFile: 'vitest.mutation.mts' },
   coverageAnalysis: 'perTest',
   mutate: [
     'src/services/mergeSettings.ts',
+    'src/services/PlpModelDefaults.ts',
     'src/services/parseManualCohort.ts',
     'src/store/validation.ts:40-61', // outcome and risk window eligibility
     'src/services/SpecSerializer.ts:229-238', // ISO date conversion

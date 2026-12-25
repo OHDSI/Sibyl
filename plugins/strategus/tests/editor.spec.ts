@@ -1,3 +1,10 @@
+import CohortIncidencePanel from '../src/views/modules/CohortIncidencePanel.vue';
+import CohortMethodPanel from '../src/views/modules/CohortMethodPanel.vue';
+import SccsPanel from '../src/views/modules/SccsPanel.vue';
+import PlpValidationPanel from '../src/views/modules/PlpValidationPanel.vue';
+import EvidenceSynthesisPanel from '../src/views/modules/EvidenceSynthesisPanel.vue';
+import CohortsPanel from '../src/views/CohortsPanel.vue';
+import OutcomesPanel from '../src/views/OutcomesPanel.vue';
 import SidebarNav from '../src/components/SidebarNav.vue';
 import { useStudiesStore } from '../src/store/useStudiesStore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -280,3 +287,258 @@ it('maps each diagnostic, characterization and prediction checkbox to its own se
     'runSampleData', 'runPreprocessData', 'runModelDevelopment', 'runCovariateSummary', 'skipDiagnostics',
   ]);
 }, 20000);
+
+// Vuetify teleports dialogs outside the component root.
+const dialog = () => document.querySelector<HTMLElement>('.v-overlay--active [role="document"]')
+  ?? document.querySelector<HTMLElement>('.v-overlay--active')!;
+
+async function clickAction(container: HTMLElement, label: string) {
+  const action = Array.from(container.querySelectorAll('button')).find(
+    b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label
+  );
+  if (!action) throw new Error('Missing action ' + label + ' in ' + container.textContent?.slice(0, 170));
+  expect(action.disabled).toBe(false);
+  action.click();
+  await nextTick();
+  await nextTick();
+}
+
+async function inputValue(field: HTMLInputElement, value: string) {
+  field.value = value;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+}
+
+it.each([
+  ['CohortMethod', CohortMethodPanel, 'cohortMethodSettings'],
+  ['SCCS', SccsPanel, 'sccsSettings'],
+] as const)('creates, cancels edits to and deletes a %s analysis', async (module, component, key) => {
+  store.enabledModules[module] = true;
+  const analyses = store[key].analyses;
+  analyses.splice(0);
+  await render(component);
+  await clickAction(root, 'Add Analysis');
+  await inputValue(dialog().querySelector('input')!, 'First pass');
+  await clickAction(dialog(), 'Save');
+  expect(analyses).toMatchObject([{ analysisId: 1, description: 'First pass' }]);
+  await clickAction(root, 'Edit analysis');
+  await inputValue(dialog().querySelector('input')!, 'Discarded');
+  await clickAction(dialog(), 'Cancel');
+  expect(analyses[0].description).toBe('First pass');
+  expect(root.querySelector<HTMLButtonElement>('[aria-label="Delete analysis"]')!.disabled).toBe(true);
+  await clickAction(root, 'Add Analysis');
+  await inputValue(dialog().querySelector('input')!, 'Second pass');
+  await clickAction(dialog(), 'Save');
+  await clickAction(root, 'Delete analysis');
+  expect(analyses).toMatchObject([{ analysisId: 2, description: 'Second pass' }]);
+});
+
+it('adds a validation design and removes it without disabling PLP validation', async () => {
+  store.enabledModules.PLPValidation = true;
+  await render(PlpValidationPanel);
+  await clickAction(root, 'Add Model');
+  await inputValue(dialog().querySelector('input')!, 'models/example');
+  const ids = dialog().querySelectorAll<HTMLInputElement>('input[type=number]');
+  await inputValue(ids[0], '12');
+  await inputValue(ids[1], '47');
+  dialog().querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(field => field.click());
+  await clickAction(dialog(), 'Add');
+  expect(store.plpValidationSettings.validationDesigns).toMatchObject([{ plpModelPath: 'models/example', targetId: 12, outcomeId: 47 }]);
+  await clickAction(root, 'Remove validation design');
+  expect(store.plpValidationSettings.validationDesigns).toHaveLength(0);
+  expect(store.enabledModules.PLPValidation).toBe(true);
+});
+
+it('adds and removes a synthesis analysis', async () => {
+  store.enabledModules.EvidenceSynthesis = true;
+  await render(EvidenceSynthesisPanel);
+  await clickAction(root, 'Add Analysis');
+  await inputValue(dialog().querySelector('input')!, 'Pooled estimates');
+  await clickAction(dialog(), 'Add');
+  expect(store.evidenceSynthesisSettings.analyses).toMatchObject([
+    { evidenceSynthesisAnalysisId: 1, description: 'Pooled estimates' },
+  ]);
+  await clickAction(root, 'Delete analysis');
+  expect(store.evidenceSynthesisSettings.analyses).toHaveLength(0);
+});
+
+it('commits a manual negative control with numeric identifiers', async () => {
+  await render(OutcomesPanel);
+  await clickAction(root, 'Add Negative Control');
+  const fields = dialog().querySelectorAll('input');
+  await inputValue(fields[0], '121');
+  await inputValue(fields[1], 'Control');
+  await inputValue(fields[2], '456');
+  await clickAction(dialog(), 'Add');
+  expect(store.negativeControls).toEqual([{ cohortId: 121, cohortName: 'Control', outcomeConceptId: 456 }]);
+});
+
+it('preserves subset identity on edit and cleans up assignments on deletion', async () => {
+  seedCohorts();
+  await render(CohortsPanel);
+  await clickAction(root, 'Add Subset Definition');
+  await inputValue(dialog().querySelector('input')!, 'First exposure');
+  await clickAction(dialog(), 'Add Operator');
+  await clickAction(dialog(), 'Save');
+  expect(store.cohortSubsetDefinitions).toMatchObject([
+    { id: 1000, name: 'First exposure', operators: [{ limitTo: 'firstEver' }] },
+  ]);
+  await clickAction(root, 'Edit subset');
+  await inputValue(dialog().querySelector('input')!, 'Renamed');
+  await clickAction(dialog(), 'Save');
+  expect(store.cohortSubsetDefinitions[0]).toMatchObject({ id: 1000, name: 'Renamed' });
+  store.cohortSubsetAssignments = [{ cohortId: 12, subsetIds: [1000] }];
+  await clickAction(root, 'Delete subset');
+  expect(store.cohortSubsetDefinitions).toEqual([]);
+  expect(store.cohortSubsetAssignments).toEqual([]);
+});
+
+it('writes numeric advanced parameters to the intended analysis modules', async () => {
+  seedCohorts();
+  store.enabledModules.PLP = true;
+  store.enabledModules.TreatmentPatterns = true;
+  store.enabledModules.EvidenceSynthesis = true;
+  store.plpSettings.runCalibration = true;
+  store.plpSettings.samplingStrategy = 'underSample';
+  await render(ModulesPanel);
+  const cases = [
+    ['cohortDiagnostics', store.cohortDiagnosticsSettings, {
+      minCharacterizationMean: 0.02, irWashoutPeriod: 182,
+    }],
+    ['characterization', store.characterizationSettings, {
+      minPriorObservation: 200, dechallengeStopInterval: 15, dechallengeEvaluationWindow: 45,
+      casePreTargetDuration: 120, casePostOutcomeDuration: 90, minCharacterizationMean: 0.03,
+    }],
+    ['treatmentPatterns', store.treatmentPatternsSettings, {
+      maxPathLength: 9, combinationWindow: 21, eraCollapseSize: 30, minEraDuration: 5,
+      minPostCombinationDuration: 4, minCellCount: 11, ageWindow: 8, indexDateOffset: 2,
+    }],
+    ['plp', store.plpSettings, {
+      maxSampleSize: 45000, testFraction: 0.15, nfold: 7, minFraction: 0.002,
+      washoutPeriod: 99, priorOutcomeLookback: 365, samplingNumberOutcomesToSampleTo: 140, calibrationBins: 9,
+    }],
+    ['evidenceSynthesis', store.evidenceSynthesisSettings, {
+      mdrrThreshold: 1.8, easeThreshold: 0.1, i2Threshold: 0.3, tauThreshold: 0.2, alpha: 0.04,
+    }],
+  ] as const;
+  for (const [id, settings, values] of cases) {
+    const section = '#sec-' + id;
+    await clickAction(root.querySelector(section)!, 'Advanced');
+    const fields = root.querySelectorAll<HTMLInputElement>(section + ' input[type=number]');
+    expect(fields.length, id).toBe(Object.keys(values).length);
+    for (const [index, value] of Object.values(values).entries()) {
+      await inputValue(fields[index], String(value));
+    }
+    expect(settings, id).toMatchObject(values);
+  }
+}, 20000);
+
+it('keeps SCCS and PLP windows independent from shared risk windows', async () => {
+  store.sccsTimeAtRiskOverride = null;
+  await render(StudyPanel);
+  const section = root.querySelector<HTMLElement>('#sec-tar')!;
+  await clickAction(section, 'Advanced');
+  const toggle = section.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+  toggle.click();
+  await nextTick();
+  const windows = [store.timeAtRisk, store.sccsTimeAtRiskOverride, store.plpTimeAtRiskOverride];
+  const tables = section.querySelectorAll('table');
+  expect(tables).toHaveLength(3);
+  for (const [index, table] of tables.entries()) {
+    const inputs = table.querySelectorAll('input');
+    await inputValue(inputs[0], 'Risk ' + index);
+    const numbers = table.querySelectorAll('input[type=number]');
+    await inputValue(numbers[0], String(index + 1));
+    await inputValue(numbers[1], String(index + 20));
+    expect(windows[index]?.[0]).toMatchObject({
+      label: 'Risk ' + index, riskWindowStart: index + 1, riskWindowEnd: index + 20,
+    });
+  }
+  const add = Array.from(section.querySelectorAll('button')).filter(b => b.textContent?.trim() === 'Add Window');
+  for (const index of [1, 2]) {
+    add[index].click();
+    await nextTick();
+    expect(windows[index]).toHaveLength(2);
+    await clickAction(tables[index], 'Remove window');
+    expect(windows[index]).toHaveLength(1);
+  }
+  toggle.click();
+  await nextTick();
+  expect(store.sccsTimeAtRiskOverride).toBeNull();
+  expect(store.timeAtRisk[0].label).toBe('Risk 0');
+});
+
+async function setNumbers(container: Element, values: number[]) {
+  const inputs = container.querySelectorAll<HTMLInputElement>('input[type=number]');
+  expect(inputs).toHaveLength(values.length);
+  for (const [i, value] of values.entries()) await inputValue(inputs[i], String(value));
+}
+
+it('edits incidence strata and removes local windows without changing the shared window', async () => {
+  store.cohortIncidenceTars = [];
+  await render(CohortIncidencePanel);
+  const settings = store.cohortIncidenceSettings;
+  const before = [settings.byAge, settings.byGender, settings.byYear];
+  root.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(input => input.click());
+  await clickAction(root, 'Advanced');
+  expect([settings.byAge, settings.byGender, settings.byYear]).toEqual(before.map(v => !v));
+  await inputValue(root.querySelector('input[type=text]')!, '20, invalid, 45, 65');
+  expect(settings.ageBreaks).toEqual([20, 45, 65]);
+  await clickAction(root, 'Add TAR');
+  const table = root.querySelector('table')!;
+  await inputValue(table.querySelector('input')!, 'Custom');
+  await setNumbers(table, [3, 31]);
+  expect(store.cohortIncidenceTars).toMatchObject([{ label: 'Custom', riskWindowStart: 3, riskWindowEnd: 31 }]);
+  await clickAction(root, 'Remove TAR');
+  expect(store.cohortIncidenceTars).toEqual([]);
+  expect(store.timeAtRisk[0].label).not.toBe('Custom');
+});
+
+it('filters invalid concept IDs and customizes cohort method covariate windows', async () => {
+  await render(CohortMethodPanel);
+  await clickAction(root, 'Advanced');
+  await setNumbers(root, [15000, 12000]);
+  const fields = root.querySelectorAll<HTMLInputElement>('input[type=text]');
+  await inputValue(fields[0], '12, -1, , bad, 42');
+  await inputValue(fields[1], 'Clinical');
+  const settings = store.cohortMethodSettings;
+  expect(settings).toMatchObject({
+    includedCovariateConceptIds: [12, 42], customCovariateGroupName: 'Clinical',
+    maxCohortSizeForFitting: 15000, maxCovBalanceCohortSize: 12000,
+  });
+  await clickAction(root, 'Customize covariate features…');
+  await setNumbers(dialog(), [-365, -45, -2]);
+  expect(settings.covariateWindows).toMatchObject({ longTermStartDays: -365, shortTermStartDays: -45, endDays: -2 });
+  const before = Object.values(settings.covariateFeatures).filter(Boolean).length;
+  dialog().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await nextTick();
+  expect(Math.abs(Object.values(settings.covariateFeatures).filter(Boolean).length - before)).toBe(1);
+});
+
+it('saves SCCS era windows and time effects together', async () => {
+  const settings = store.sccsSettings;
+  settings.analyses.splice(0);
+  await render(SccsPanel);
+  await setNumbers(root, [5000]);
+  expect(settings.maxCasesPerOutcome).toBe(5000);
+  await clickAction(root, 'Add Analysis');
+  const rows = () => dialog().querySelectorAll('tbody tr');
+  const count = rows().length;
+  await clickAction(dialog(), 'Add Era Window');
+  expect(rows()).toHaveLength(count + 1);
+  await clickAction(dialog(), 'Remove era window');
+  expect(rows()).toHaveLength(count);
+  const row = rows()[0];
+  await inputValue(row.querySelector('input')!, 'Exposure');
+  await setNumbers(row, [4, 22]);
+  const effects = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type=checkbox]')).slice(-3);
+  const expected = effects.map(input => !input.checked);
+  effects.forEach(input => input.click());
+  const numbers = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type=number]')).slice(-3);
+  for (const [index, value] of ['88', '6', '5'].entries()) await inputValue(numbers[index], value);
+  await clickAction(dialog(), 'Save');
+  const analysis = settings.analyses[0];
+  expect(analysis.eraWindows[0]).toMatchObject({ label: 'Exposure', start: 4, end: 22 });
+  expect(analysis).toMatchObject({ naivePeriod: 88, calendarTimeKnots: 6, seasonalityKnots: 5 });
+  expect([analysis.includeAgeEffect, analysis.includeSeasonality, analysis.includeCalendarTime]).toEqual(expected);
+});

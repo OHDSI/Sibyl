@@ -9,6 +9,7 @@ on:
     paths:
       - 'plugins/**'
       - 'central/**'
+      - 'scripts/plugin-host.ts'
       - 'scripts/*coverage*.mjs'
       - '.github/workflows/coverage.yml'
 
