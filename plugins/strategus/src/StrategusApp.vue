@@ -93,6 +93,8 @@ watch(
 // window.location.search, which is always empty here.
 function readHashQuery(): URLSearchParams {
   const hash = window.location.hash || '';
+  // Sibyl uses history mode. Keep Atlas hash routes independent of the host query.
+  if (!hash.startsWith('#/')) return new URLSearchParams(window.location.search);
   const i = hash.indexOf('?');
   return i >= 0 ? new URLSearchParams(hash.slice(i + 1)) : new URLSearchParams();
 }

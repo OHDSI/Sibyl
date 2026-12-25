@@ -1,17 +1,10 @@
-import { defineStore, createPinia } from 'pinia';
+import { defineStore, createPinia, getActivePinia } from 'pinia';
 import { ref } from 'vue';
 import { GraphqlClient, defaultGraphqlEndpoint } from '../api/graphqlClient';
 import { deserializeSpec } from '../services/SpecDeserializer';
 import { serializeSpec } from '../services/SpecSerializer';
-import { useStrategusStore } from './useStrategusStore';
+import { useStrategusStore as useEditorStore } from './useStrategusStore';
 import type { AnalysisSpecification } from '../models/AnalysisSpec';
-
-// Minimal shape of the strategus editor store that save/load/serialize need.
-// Kept structural so the store actions are unit-testable with a lightweight stub.
-interface StrategusLike {
-  studyName: string;
-  description: string;
-}
 
 // Fetch a single server-stored definition by our uuid PK. PostGraphile exposes
 // the uuid `id` column as `rowId` (the `id` field is the opaque Node global id),
@@ -80,12 +73,16 @@ const LEGACY_STORAGE_KEY = 'strategus-plugin:studies';
 export type PluginMode = 'list' | 'editor';
 
 export const useStudiesStore = defineStore('strategus-studies', () => {
+  // Every shell mount gets its own Pinia instance. A later mount can be active
+  // when an earlier request resolves, so retain the originating editor.
+  const editorPinia = getActivePinia();
+  const useStrategusStore = () => useEditorStore(editorPinia);
   const mode = ref<PluginMode>('list');
   const currentRowId = ref<string | null>(null);
   let savedFingerprint: string | null = null;
 
   function buildPayload(): { name: string; description: string; spec: AnalysisSpecification } {
-    const strategus = useStrategusStore() as unknown as StrategusLike;
+    const strategus = useStrategusStore();
     const name = (strategus.studyName || '').trim();
     const description = strategus.description || '';
     const spec = serializeSpec(strategus as unknown as Parameters<typeof serializeSpec>[0]);
@@ -123,7 +120,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
           // A legacy `state` is the raw editor snapshot, NOT an AnalysisSpecification.
           // Restore it onto an isolated store (its own pinia, so the live editor is
           // untouched) and run it through serializeSpec to produce a valid spec.
-          const scratch = useStrategusStore(createPinia());
+          const scratch = useEditorStore(createPinia());
           scratch.restore(rec.state ?? {});
           const spec = serializeSpec(scratch as unknown as Parameters<typeof serializeSpec>[0]);
           await gql.request(CREATE_DEFINITION, { name, description, spec });
