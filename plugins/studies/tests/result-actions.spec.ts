@@ -65,7 +65,7 @@ it('imports a local database, handles a cancelled picker and deletes only the im
   expect(request).toHaveBeenCalledOnce();
 
   await choose(new File(['abc'], 'Local-analysis.db.gz'));
-  await vi.waitFor(() => expect(wrapper.get('tbody a').text()).toBe('Local analysis'));
+  await vi.waitFor(() => expect(wrapper.get('tbody :is(a, button.study-name)').text()).toBe('Local analysis'));
   const rows = wrapper.findAll('tbody tr');
   expect(rows).toHaveLength(2);
   expect(rows[0].text()).toContain('3 B');
@@ -83,12 +83,12 @@ it('retries a failed download, opens the cached id and returns to the same list 
   request.mockResolvedValueOnce(new Response(null, { status: 503 }));
   await wrapper.get(download).trigger('click');
   await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to download result: 503'));
-  expect(wrapper.find('tbody a').exists()).toBe(false);
+  expect(wrapper.find('tbody :is(a, button.study-name)').exists()).toBe(false);
   expect(await listResults()).toEqual([]);
 
   request.mockResolvedValueOnce(new Response(new Blob(['study data'])));
   await wrapper.get(download).trigger('click');
-  await vi.waitFor(() => expect(wrapper.get('tbody a').text()).toBe('Kidney study'));
+  await vi.waitFor(() => expect(wrapper.get('tbody :is(a, button.study-name)').text()).toBe('Kidney study'));
   expect(request).toHaveBeenCalledWith(endpoint + '/run%2F42/download', { headers: {} });
   expect(wrapper.text()).not.toContain('503');
   expect(wrapper.findAll('tbody tr')).toHaveLength(1);
@@ -96,14 +96,14 @@ it('retries a failed download, opens the cached id and returns to the same list 
   expect(wrapper.find(remove).exists()).toBe(false);
   expect(await listResults()).toEqual([expect.objectContaining({ id: remote.id, name: remote.name })]);
 
-  await wrapper.get('tbody a').trigger('click');
+  await wrapper.get('tbody :is(a, button.study-name)').trigger('click');
   await flushPromises();
   expect(mountParcel).toHaveBeenCalledWith({}, expect.objectContaining({ embedded: true, openResultId: remote.id }));
   await wrapper.get('.studies-results-full__back').trigger('click');
   await flushPromises();
   expect(unmount).toHaveBeenCalledOnce();
   expect(wrapper.get('nav .is-active').text()).toBe('Results');
-  await wrapper.get('tbody a').trigger('click');
+  await wrapper.get('tbody :is(a, button.study-name)').trigger('click');
   await flushPromises();
   expect(subscribe.mock.calls[0][0]).toBe('results-viewer:back');
   subscribe.mock.calls[0][1]();
@@ -119,14 +119,14 @@ it('keeps local results usable during an outage and restores the backend list af
     .mockResolvedValueOnce(Response.json([remote]));
   const { wrapper, mountParcel, choose } = await showResults(request, 'Previous run');
   expect(wrapper.text()).toContain('Site offline');
-  await wrapper.get('tbody a').trigger('click');
+  await wrapper.get('tbody :is(a, button.study-name)').trigger('click');
   await flushPromises();
   expect(mountParcel).toHaveBeenCalledWith({}, expect.objectContaining({ openResultId: saved.id }));
   await wrapper.get('.studies-results-full__back').trigger('click');
   await choose(new File(['data'], 'Another-run.db'));
   await vi.waitFor(() => expect(wrapper.text()).toContain('Kidney study'));
   expect(wrapper.text()).not.toContain('Site offline');
-  expect(wrapper.findAll('tbody a').map(link => link.text())).toEqual(['Another run', 'Previous run']);
+  expect(wrapper.findAll('tbody :is(a, button.study-name)').map(link => link.text())).toEqual(['Another run', 'Previous run']);
 });
 
 it('keeps remote downloads available when local storage fails and recovers from import and deletion errors', async () => {
@@ -141,13 +141,13 @@ it('keeps remote downloads available when local storage fails and recovers from 
   await vi.waitFor(() => expect(wrapper.text()).toContain('Cannot import'));
   expect(wrapper.find(remove).exists()).toBe(false);
   await choose(file);
-  await vi.waitFor(() => expect(wrapper.get('tbody a').text()).toBe('New run'));
+  await vi.waitFor(() => expect(wrapper.get('tbody :is(a, button.study-name)').text()).toBe('New run'));
   expect(wrapper.text()).not.toContain('Cannot import');
 
   open.mockImplementationOnce(() => { throw new Error('Cannot delete'); });
   await wrapper.get(remove).trigger('click');
   await vi.waitFor(() => expect(wrapper.text()).toContain('Cannot delete'));
-  expect(wrapper.get('tbody a').text()).toBe('New run');
+  expect(wrapper.get('tbody :is(a, button.study-name)').text()).toBe('New run');
   await wrapper.get(remove).trigger('click');
   await vi.waitFor(() => expect(wrapper.find(remove).exists()).toBe(false));
   expect(wrapper.text()).not.toContain('Cannot delete');
