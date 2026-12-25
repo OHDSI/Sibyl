@@ -83,6 +83,8 @@ Open **`http://localhost:8011/plugins/sibyl`** (8011 = HTTP, 8010 = TLS; ports
 are offset from trex's own compose so both can run in parallel). The strategus and
 network sub-plugins appear in sibyl's navigation once loaded.
 
+> **Optional Pythia assistant** — [Deploy the matching study advisor and TREX agent](plugins/sibyl/docs/pythia.md#packaged-standalone-deployment) using the Pythia Compose overlay.
+
 > **Network plugin runtime config:** the network sub-plugin expects the host to
 > inject `window.__networkPluginConfig` (`apiUrl`, `cognitoDomain`, `clientId`,
 > `redirectUri`) from the Central Serverless API deploy. Until that's provided it

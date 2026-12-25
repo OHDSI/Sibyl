@@ -1,3 +1,4 @@
+ARG TREX_IMAGE=ghcr.io/ohdsi/trexsql:latest@sha256:6c3ec02c884766fd52b27c34b3dcd1a12cd385efa74edbfba03d620018794733
 # Fully self-contained trex image: builds ALL plugins from source (no host
 # npm/R steps, no bind-mounts) and bakes them into the trex backend.
 #
@@ -162,7 +163,7 @@ RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
 # ---------------------------------------------------------------------------
 # Stage 3: bake the finished sibyl dist into the trex backend.
 # ---------------------------------------------------------------------------
-FROM ghcr.io/ohdsi/trexsql:latest@sha256:6c3ec02c884766fd52b27c34b3dcd1a12cd385efa74edbfba03d620018794733
+FROM ${TREX_IMAGE} AS sibyl-runtime
 
 # --- R runtime for hades / Strategus ---------------------------------------
 # The trexsql base ships the hades DuckDB extension but NOT R, so hades_execute
@@ -197,8 +198,11 @@ RUN mkdir -p /usr/local/jdbc \
 # client's stale content-length after the body is re-serialized (→ "user body
 # write aborted: early end"). Upstream fix belongs in OHDSI/trex core/server;
 # patch the baked copy here so a rebuilt image keeps it.
-RUN sed -i 's/router.use(express.json());/router.use(express.json({ limit: "50mb" }));/' /usr/src/core/server/routes/cli-login.ts \
- && sed -i 's/if (lower === "accept-encoding") continue;/if (lower === "accept-encoding" || lower === "content-length" || lower === "transfer-encoding") continue;/' /usr/src/core/server/plugin/function.ts
+# The agent-capable runtime can ship a bundled server without editable
+# TypeScript. Only apply the patch to the original unbundled layout.
+RUN if [ ! -f /usr/src/core/server/index.eszip ]; then \
+    sed -i 's/router.use(express.json());/router.use(express.json({ limit: "50mb" }));/' /usr/src/core/server/routes/cli-login.ts \
+ && sed -i 's/if (lower === "accept-encoding") continue;/if (lower === "accept-encoding" || lower === "content-length" || lower === "transfer-encoding") continue;/' /usr/src/core/server/plugin/function.ts || exit 1; fi
 USER node
 
 # package.json carries the trex.ui.routes entry (path /sibyl, dir dist); trex
@@ -235,3 +239,26 @@ COPY plugins/metadata-api/migrations    /usr/src/plugins/metadata-api/migrations
 # --chmod sets the exec bit at copy time (the final stage runs as USER node,
 # which can't chmod a root-owned file via a separate RUN).
 COPY --chmod=755 docker/write-network-config.sh /usr/local/bin/write-network-config.sh
+
+# Opt-in target. BuildKit skips this source and stage for ordinary Sibyl.
+FROM scratch AS pythia-source
+ADD --checksum=sha256:e6a04d9905f5ddc677e153aadee1f0b950907e4014993ea79da09cce3687426e \
+    https://codeload.github.com/OHDSI/Pythia/tar.gz/1115211ae85ad7027bdc8079b044600cfb6ab249 /source.tar.gz
+COPY docker/package-pythia.mjs plugins/sibyl/public/config/plugins.json /
+
+FROM node:24-alpine AS pythia-build
+RUN --mount=from=pythia-source,target=/input --mount=type=secret,id=npm_ca \
+    --mount=type=tmpfs,target=/build --mount=type=tmpfs,target=/root/.npm \
+    if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
+    cd /build && tar xzf /input/source.tar.gz --strip-components=1 \
+ && npm ci --no-audit --no-fund && npm run build \
+ && node /input/package-pythia.mjs /build /input/plugins.json /staged
+
+FROM scratch AS pythia-assets
+COPY --from=pythia-build /staged/ /
+
+FROM sibyl-runtime AS sibyl-pythia
+RUN test -d /usr/src/core/server/agents/service
+COPY --from=pythia-assets --chown=node:node / /usr/src/plugins/
+
+FROM sibyl-runtime AS standalone

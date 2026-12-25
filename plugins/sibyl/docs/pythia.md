@@ -1,6 +1,59 @@
 # Optional Pythia study assistant
 
-## Standalone Sibyl
+## Packaged standalone deployment
+
+Use the optional Compose file to build the Sibyl image with the Pythia parcel,
+the matching compiled agent and an agent-capable TREX version. The normal
+Compose file keeps its existing runtime and does not fetch Pythia. BuildKit
+checks the Pythia source archive against the SHA-256 in the Dockerfile.
+
+From the repository root, use a secret manager or an untracked environment
+file for the model provider key. Keep the ordinary Sibyl build prerequisites,
+including the GitHub Packages token. For an OpenAI-compatible example set
+
+```sh
+export COMPOSE_FILE=docker-compose.yml:docker-compose.pythia.yml
+export PYTHIA_MODEL=openai/your-model-id
+# Supply OPENAI_API_KEY and NODE_AUTH_TOKEN in the calling environment.
+docker compose build trex-data
+docker compose up -d
+```
+
+The server and data node share the resulting image. Use the overlay for
+every Compose command in this deployment. Set `OPENAI_BASE_URL` for a custom
+OpenAI-compatible endpoint. For Bedrock set `PYTHIA_MODEL=bedrock/your-model-id`,
+`AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION`. Only configure the chosen provider.
+The server receives the provider environment. TREX can share provider settings
+among agents on the same instance. Restrict access to the host and Docker
+daemon, and do not log expanded Compose configuration.
+
+The packaged assistant is available to signed-in users on this TREX instance.
+Enable it only on a site where those users may use the model. The trusted
+agent uses the native `/plugins/ohdsi/pythia/chat` mount. Patient lookup tools
+are blocked in the package. Do not include identifiers in prompts or studies.
+The assistant can inspect and propose edits to a study without an Atlas UI.
+To search a shared cohort catalogue, expose your authenticated WebAPI under
+`/WebAPI` on the browser origin and set `PYTHIA_WEBAPI_URL` to its trusted
+server-side base URL. The overlay does not provision a WebAPI or a CDM.
+
+Before using real data, verify that signed-out requests to the chat route are
+denied. Sign in, choose **Design with Pythia** and ask for a synthetic incidence
+study. Check rejection, approval, manual editing and export. Verify patient
+lookups are denied. Back up the database and shared secrets before changing
+TREX versions. To revert, stop the overlay without deleting volumes, restore
+the pre-upgrade backup if migrations require it, unset `COMPOSE_FILE` and
+start the ordinary stack with its original image. Keep any optional
+single-node or site overrides consistent across both configurations.
+
+For a packaging check without credentials or the R image, run
+
+```sh
+export PYTHIA_ASSETS="$(mktemp -d)"
+docker buildx build --target pythia-assets --output "type=local,dest=$PYTHIA_ASSETS" .
+node --test docker/pythia.test.mjs
+```
+
+## Manual standalone deployment
 
 Deploy the complete Pythia `dist/` directory under `public/plugins/pythia-plugin/`.
 Keep `index.system.js`, `style.css` and any lazy-loaded chunks together.
@@ -8,7 +61,7 @@ Use a Pythia release that accepts the
 `chatEndpoint` parcel prop and supports the Sibyl study tools. Use a trusted,
 same-origin deployment. The parcel runs with the signed-in user's privileges.
 
-Expose an authenticated Pythia service at `/trex/pythia/chat` or set a different
+Expose an authenticated Pythia service at `/plugins/ohdsi/pythia/chat` or set a different
 root-relative path in the manifest. Configure the service to verify tokens and
 enforce access, including the intended roles. Review the service's model, data
 handling and retention settings before enabling it. Keep model keys on the server.
@@ -33,7 +86,7 @@ and reload the shell.
   ],
   "activationConditions": {
     "permission": "admin",
-    "chatEndpoint": "/trex/pythia/chat"
+    "chatEndpoint": "/plugins/ohdsi/pythia/chat"
   }
 }
 ```

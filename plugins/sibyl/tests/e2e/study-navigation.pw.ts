@@ -62,7 +62,8 @@ test('direct study links survive a reload and All Studies returns to the list', 
 })
 
 test('Pythia proposes an incidence study for human review and manual export', async ({ page }) => {
-  const bundle = process.env.PYTHIA_DIST
+  const assets = process.env.PYTHIA_ASSETS
+  const bundle = assets ? assets + '/sibyl/dist/plugins/pythia-plugin' : process.env.PYTHIA_DIST
   const operations = [
     { op: 'setStudyType', studyType: 'outcomeIncidence' },
     { op: 'setMetadata', studyName: 'Stroke incidence' },
@@ -73,6 +74,10 @@ test('Pythia proposes an incidence study for human review and manual export', as
     const manifest = await (await route.fetch()).json()
     manifest.plugins = manifest.plugins.filter(({ id }: { id: string }) =>
       ['studies-plugin', 'strategus-plugin'].includes(id))
+    if (assets) {
+      await route.fulfill({ path: assets + '/sibyl/dist/config/plugins.json' })
+      return
+    }
     manifest.plugins.push({
       id: 'pythia-plugin', name: 'Pythia', version: '0.1.0',
       entryPoint: 'pythia-plugin/index.system.js', menuItems: [],
@@ -102,7 +107,8 @@ test('Pythia proposes an incidence study for human review and manual export', as
   if (bundle) {
     // Optional cross-repository run. Only the agent's stream is scripted.
     let turns = 0
-    await page.route('**/trex/pythia/chat', async route => {
+    const chat = assets ? '**/plugins/ohdsi/pythia/chat' : '**/trex/pythia/chat'
+    await page.route(chat, async route => {
       const tools = route.request().postDataJSON().metadata.clientTools.tools
       expect(tools.map((t: { name: string }) => t.name)).toContain('sibyl_propose_changes')
       expect(route.request().headers().authorization).toBe('Bearer fake-jwt')
