@@ -920,6 +920,8 @@ function parseSccsAnalysis(entry: Record<string, unknown>, analysisId: number): 
     const eraCovariateSettings = createIntervalDataArgs['eraCovariateSettings'] as Array<Record<string, unknown>> | undefined;
     if (Array.isArray(eraCovariateSettings) && eraCovariateSettings.length > 0) {
       eraWindows = eraCovariateSettings.map((e): SccsEraWindow => ({
+        // Keep unmodeled R options on each window so they follow edits and removals.
+        ...e,
         label: typeof e['label'] === 'string' ? e['label'] : '',
         start: typeof e['start'] === 'number' ? e['start'] : 0,
         end: typeof e['end'] === 'number' ? e['end'] : 0,
@@ -953,6 +955,7 @@ function parseSccsAnalysis(entry: Record<string, unknown>, analysisId: number): 
 
   return {
     analysisId,
+    importedIndex: analysisId - 1,
     description: typeof entry['description'] === 'string' ? entry['description'] : `SCCS ${analysisId}`,
     eraWindows,
     naivePeriod,

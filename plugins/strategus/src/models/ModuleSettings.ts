@@ -84,6 +84,8 @@ export interface SccsEraWindow {
 }
 
 export interface SccsAnalysis {
+  // Original position in moduleRawSettings. New analyses have no source row.
+  importedIndex?: number | null;
   analysisId: number;
   description: string;
   eraWindows: SccsEraWindow[];
