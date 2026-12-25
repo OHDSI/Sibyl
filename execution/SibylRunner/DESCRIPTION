@@ -1,0 +1,13 @@
+Package: SibylRunner
+Type: Package
+Title: Run and Validate Sibyl Study Packages
+Version: 1.0.0
+Authors@R: person("Sibyl", "Contributors", role = c("aut", "cre"), email = "954078+p-hoffmann@users.noreply.github.com")
+Description: Validates versioned study packages, executes reviewed Strategus
+    specifications against a local CDM and produces verified results archives.
+    Archive operations run offline without a database or orchestration service.
+License: Apache License (== 2.0)
+Encoding: UTF-8
+Depends: R (>= 4.3.0)
+Imports: digest, jsonlite, utils, zip
+Suggests: DBI, duckdb, CohortGenerator, DatabaseConnector, ParallelLogger, Strategus, TreatmentPatterns
