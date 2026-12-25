@@ -1237,13 +1237,10 @@ describe('SpecSerializer', () => {
     expect(operators[0]['priorTime']).toBe(365);
     expect(operators[0]['limitTo']).toBe('firstEver');
 
-    // cohortSubsets should have an entry for cohort 5 with subset 1000
-    expect(cohortSR.cohortSubsets).toBeDefined();
-    const subsetEntry = cohortSR.cohortSubsets!.find((s) => s.targetCohortId === 5);
-    expect(subsetEntry).toBeDefined();
-    expect(subsetEntry!.subsetId).toBe(1000);
-    // cohortId = originalId * 1000 + subsetId = 5 * 1000 + 1000 = 6000
-    expect(subsetEntry!.cohortId).toBe(6000);
+    // No comparisons were requested. Only the explicit assignment may appear.
+    expect(cohortSR.cohortSubsets).toEqual([
+      { cohortId: 6000, subsetId: 1000, targetCohortId: 5 },
+    ]);
   });
 
   // Task 8: User-defined subset coexists with TCI-generated subsets

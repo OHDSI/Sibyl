@@ -146,5 +146,6 @@ jobs:
         if: always()
         with:
           name: strategus-mutation
+          if-no-files-found: error
           path: plugins/strategus/reports/mutation/
           retention-days: 14
