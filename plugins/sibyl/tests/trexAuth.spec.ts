@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import {
   login,
+  refresh,
   fetchUser,
   toAuthContext,
   isExpired,
@@ -98,6 +99,32 @@ describe('trexAuth', () => {
     saveSession(s)
     expect(loadSession()).toEqual(s)
     clearSession()
+    expect(loadSession()).toBeNull()
+  })
+})
+
+describe('session recovery', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    clearSession()
+  })
+
+  it('exchanges the refresh token for a rotated session', async () => {
+    const rotated = { access_token: 'new', refresh_token: 'rotated', expires_at: 12345 }
+    const request = vi.fn().mockResolvedValue(Response.json({ ...rotated, token_type: 'bearer' }))
+    vi.stubGlobal('fetch', request)
+    await expect(refresh('old')).resolves.toEqual(rotated)
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/v1\/token\?grant_type=refresh_token$/),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ refresh_token: 'old' }) }))
+  })
+
+  it('reports a rejected refresh even with an empty error response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+    await expect(refresh('expired')).rejects.toThrow('Refresh failed (401)')
+  })
+
+  it('treats truncated session JSON as signed out', () => {
+    localStorage.setItem('sibyl.auth.session', '{"access_token":')
     expect(loadSession()).toBeNull()
   })
 })

@@ -59,3 +59,47 @@ describe('auth store', () => {
     expect(store.authContext.user?.id).toBe('u1')
   })
 })
+
+describe('session validation failures', () => {
+  const session = { access_token: 'a', refresh_token: 'r', expires_at: future }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    vi.resetAllMocks()
+    vi.mocked(trexAuth.login).mockResolvedValue(session)
+  })
+
+  it('leaves no authenticated session when profile lookup fails', async () => {
+    vi.mocked(trexAuth.fetchUser).mockRejectedValue(new Error('profile unavailable'))
+    const store = useAuthStore()
+    await expect(store.login('user@example.org', 'pw')).rejects.toThrow('profile unavailable')
+    expect(store.isAuthenticated).toBe(false)
+    expect(store.authContext.token).toBeNull()
+    expect(trexAuth.loadSession()).toBeNull()
+  })
+
+  it('discards a late profile response after logout', async () => {
+    const profile = Promise.withResolvers<trexAuth.TrexUser>()
+    vi.mocked(trexAuth.fetchUser).mockReturnValue(profile.promise)
+    const store = useAuthStore()
+    const pending = store.login('user@example.org', 'pw')
+    await vi.waitFor(() => expect(trexAuth.fetchUser).toHaveBeenCalledWith('a'))
+    store.logout()
+    profile.resolve({ id: 'late', email: 'user@example.org' })
+    await expect(pending).rejects.toThrow('Sign in cancelled')
+    expect(store.user).toBeNull()
+    expect(store.isAuthenticated).toBe(false)
+    expect(trexAuth.loadSession()).toBeNull()
+  })
+
+  it('clears expired sessions without fetching a profile', async () => {
+    trexAuth.saveSession({ ...session, expires_at: 1 })
+    const store = useAuthStore()
+    await store.hydrate()
+    expect(trexAuth.fetchUser).not.toHaveBeenCalled()
+    expect(trexAuth.logout).toHaveBeenCalledWith('a')
+    expect(store.session).toBeNull()
+    expect(trexAuth.loadSession()).toBeNull()
+  })
+})
