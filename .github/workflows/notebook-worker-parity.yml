@@ -1,0 +1,41 @@
+name: Notebook worker parity
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/notebook-worker-parity.yml"
+      - "plugins/notebook/package*.json"
+      - "plugins/notebook/vite.config.ts"
+      - "plugins/notebook/playwright.parity.config.ts"
+      - "plugins/notebook/src/kernels/**"
+      - "plugins/notebook/tests/fixtures/**"
+      - "plugins/notebook/tests/worker-parity/**"
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  builders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: plugins/notebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: plugins/notebook/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.parity.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: worker-parity-traces
+          path: plugins/notebook/test-results/**/trace.zip
+          retention-days: 7
