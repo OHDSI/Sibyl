@@ -7,6 +7,12 @@ on:
     branches: [develop]
   pull_request:
     paths:
+      - '.github/workflows/central-api.yml'
+      - '.github/workflows/network-plugin.yml'
+      - '.github/workflows/studies-plugin.yml'
+      - '.github/workflows/strategus-plugin.yml'
+      - '.github/workflows/sibyl.yml'
+      - '.github/workflows/notebook-plugin.yml'
       - 'plugins/**'
       - 'central/**'
       - 'scripts/plugin-host.ts'
