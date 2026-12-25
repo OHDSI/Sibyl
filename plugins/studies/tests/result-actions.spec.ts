@@ -135,7 +135,7 @@ it('keeps remote downloads available when local storage fails and recovers from 
   const { wrapper, choose } = await showResults();
   expect(wrapper.text()).toContain('Storage unavailable');
   expect(wrapper.find(download).exists()).toBe(true);
-  const file = new File(['data'], 'New-run.zip');
+  const file = new File(['data'], 'New-run.db');
   open.mockImplementationOnce(() => { throw new Error('Cannot import'); });
   await choose(file);
   await vi.waitFor(() => expect(wrapper.text()).toContain('Cannot import'));
@@ -152,4 +152,82 @@ it('keeps remote downloads available when local storage fails and recovers from 
   await vi.waitFor(() => expect(wrapper.find(remove).exists()).toBe(false));
   expect(wrapper.text()).not.toContain('Cannot delete');
   expect(wrapper.get('tbody tr').text()).toContain('Kidney study');
+});
+
+it('registers an offline study, verifies returned results once and uploads only after explicit review', async () => {
+  const { webcrypto, createHash } = await import('node:crypto');
+  vi.stubGlobal('crypto', webcrypto);
+  const { exportStudy } = await import('../../../packages/study-package/src/index.ts');
+  const { writeZip } = await import('../../../packages/study-package/src/zip.ts');
+  const { wrapper, choose, request } = await showResults();
+  const spec = {
+    sharedResources: [{cohortDefinitions:[{cohortId:1,cohortDefinition:'{"ConceptSets":[]}'}]}],
+    moduleSpecifications: [{module:'CohortGeneratorModule',settings:{}}],
+  };
+  const { manifest, blob } = await exportStudy('test','Offline study',spec,'{"R":{"Version":"4.4"}}');
+  const { studyId, revision, specificationSha256 } = manifest;
+  const identity = {studyId, revision, specificationSha256, runId:'sample', method:'manual'};
+  const bytes = (o: unknown) => new TextEncoder().encode(JSON.stringify(o));
+  const files = new Map([
+    ['execution.json', bytes({...identity, datasetId:'local', environmentSha256:manifest.files[manifest.environment],
+      modules:[{name:'CohortGeneratorModule',status:'completed'}]})],
+    ['validation.json', bytes({valid:true,status:'passed'})],
+    ['results/tables/summary.csv', new TextEncoder().encode('count\n45\n')],
+  ]);
+  const hashes = Object.fromEntries(Array.from(files, ([name, data]) => [name,createHash('sha256').update(data).digest('hex')]));
+  const resultFile = async (revision: string) => {
+    files.set('manifest.json', bytes({...identity,revision,schemaVersion:'1.0',status:'completed',files:hashes}));
+    return new File([await writeZip(files).arrayBuffer()], 'results.zip');
+  };
+  const result = await resultFile(revision);
+  await choose(result);
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Register the original'));
+  const input = wrapper.get('[aria-label="Register study package"]');
+  Object.defineProperty(input.element, 'files', {value:[new File([await blob.arrayBuffer()], 'study.zip')]});
+  await input.trigger('change');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Registered Offline study'));
+  await choose(await resultFile('wrong'));
+  await vi.waitFor(() => expect(wrapper.text()).toContain('different study revision'));
+  await choose(result);
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Revision matched'));
+  await choose(result);
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Run already imported'));
+  expect(await listResults()).toHaveLength(1);
+  expect(request.mock.calls.flat().join(' ')).not.toContain('/plugins/execution-api/execution/results/import');
+  const send = wrapper.findAll('button').find(b => b.text() === 'Send verified result to this site')!;
+  request.mockResolvedValueOnce(new Response(null,{status:503})).mockResolvedValueOnce(Response.json({id:'site-run'}));
+  await send.trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('503'));
+  await send.trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Imported as run site-run'));
+});
+
+it('imports a verified study as a fresh copy and opens only the newly returned row', async () => {
+  const { webcrypto } = await import('node:crypto');
+  vi.stubGlobal('crypto', webcrypto);
+  const { exportStudy } = await import('../../../packages/study-package/src/index.ts');
+  const LocalTab = (await import('../src/views/LocalTab.vue')).default;
+  const spec = {
+    sharedResources:[{cohortDefinitions:[{cohortId:1,cohortDefinition:'{"ConceptSets":[]}'}]}],
+    moduleSpecifications:[{module:'CohortGeneratorModule',settings:{}}],
+  };
+  const archive = await exportStudy('source','Example',spec,'{"R":{"Version":"4.4"}}');
+  const file = new File([await archive.blob.arrayBuffer()], 'study.zip');
+  const send = vi.fn();
+  const fetch = vi.fn().mockImplementation(async () => Response.json({data:{}}));
+  vi.stubGlobal('fetch', fetch);
+  const wrapper = mount(LocalTab, {
+    global:{plugins:[createVuetify()],provide:{studiesHostCtx:{messageBus:{send}}}},
+  });
+  await flushPromises();
+  const input = wrapper.get('[aria-label="Import a study copy"]');
+  Object.defineProperty(input.element,'files',{value:[file]});
+  fetch.mockResolvedValueOnce(Response.json({data:{createNotebookAnalysisDefinition:null}}));
+  await input.trigger('change');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Import was not confirmed'));
+  expect(send).not.toHaveBeenCalled();
+  fetch.mockResolvedValueOnce(Response.json({data:{createNotebookAnalysisDefinition:{notebookAnalysisDefinition:{rowId:'copy'}}}}));
+  await input.trigger('change');
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('navigation:request',{path:'/plugins/strategus-plugin/?study=copy'}));
+  expect(JSON.parse(fetch.mock.lastCall![1].body).variables).toEqual({name:'Example',spec});
 });

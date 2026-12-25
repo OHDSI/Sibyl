@@ -35,6 +35,7 @@ type Item = { key: StudiesSection; label: string; icon: string };
 const items = computed<Item[]>(() => [
   { key: 'overview', label: 'Overview', icon: 'mdi-view-dashboard-outline' },
   ...(networkEnabled.value ? [{ key: 'network' as const, label: 'Network', icon: 'mdi-earth' }] : []),
+  { key: 'executions', label: 'Executions', icon: 'mdi-play-circle-outline' },
   { key: 'results', label: 'Results', icon: 'mdi-chart-box-outline' },
   ...(networkEnabled.value ? [{ key: 'configuration' as const, label: 'Configuration', icon: 'mdi-cog-outline' }] : []),
 ]);

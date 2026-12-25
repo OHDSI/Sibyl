@@ -11,13 +11,14 @@
       All Studies
     </AtlasButton>
 
+    <p v-if="saveError" role="alert">{{ saveError }}</p>
     <!-- Header -->
     <div class="sidebar-nav__header">
       <div class="sidebar-nav__study-name text-truncate">
         {{ store.studyName.trim() || 'Untitled Study' }}
       </div>
       <div class="sidebar-nav__draft-badge text-caption text-medium-emphasis">
-        {{ studiesStore.currentRowId ? 'SAVED' : 'UNSAVED' }}
+        {{ studiesStore.currentRowId && !studiesStore.dirty ? 'SAVED' : 'UNSAVED' }}
       </div>
     </div>
 
@@ -123,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { AtlasButton, AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useStudiesStore } from '../store/useStudiesStore';
@@ -226,6 +227,7 @@ function scrollTo(anchorId: string) {
   document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+const saveError = ref('');
 async function handleBack(): Promise<void> {
   // Only persist if the study already exists on the server or the user gave
   // it a name — an untitled, never-saved study shouldn't be created on Back.
@@ -234,7 +236,8 @@ async function handleBack(): Promise<void> {
     try {
       await studiesStore.saveIfChanged();
     } catch (e) {
-      console.error('Failed to save study', e);
+      saveError.value = e instanceof Error ? e.message : String(e);
+      return;
     }
   }
   studiesStore.closeEditor();

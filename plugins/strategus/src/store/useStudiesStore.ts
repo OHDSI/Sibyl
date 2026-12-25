@@ -1,5 +1,5 @@
-import { defineStore, createPinia, getActivePinia } from 'pinia';
-import { ref } from 'vue';
+import { defineStore, createPinia, getActivePinia, setActivePinia } from 'pinia';
+import { ref, computed } from 'vue';
 import { GraphqlClient, defaultGraphqlEndpoint } from '../api/graphqlClient';
 import { deserializeSpec } from '../services/SpecDeserializer';
 import { serializeSpec } from '../services/SpecSerializer';
@@ -16,11 +16,13 @@ const LIST_DEFINITIONS = `query {
   }
 }`;
 
-const GET_DEFINITION = `query($id: UUID!) {
+const getDefinition = (fields: string) => `query($id: UUID!) {
   allNotebookAnalysisDefinitions(condition: { rowId: $id }) {
-    nodes { rowId name description spec }
+    nodes { rowId updatedAt deletedAt ${fields} }
   }
 }`;
+
+const GET_DEFINITION = getDefinition('name description spec');
 
 // Schema-prefixed PostGraphile mutations for notebook.analysis_definition
 // (verified live: create/updateByRowId, *Patch arg). Update uses the generic
@@ -28,16 +30,26 @@ const GET_DEFINITION = `query($id: UUID!) {
 // only) go through the same mutation string.
 const CREATE_DEFINITION = `mutation($name: String!, $description: String!, $spec: JSON!) {
   createNotebookAnalysisDefinition(input: { notebookAnalysisDefinition: { name: $name, description: $description, spec: $spec } }) {
-    notebookAnalysisDefinition { rowId }
+    notebookAnalysisDefinition { rowId updatedAt }
   }
 }`;
 const UPDATE_DEFINITION = `mutation($id: UUID!, $patch: NotebookAnalysisDefinitionPatch!) {
   updateNotebookAnalysisDefinitionByRowId(input: { rowId: $id, notebookAnalysisDefinitionPatch: $patch }) {
-    clientMutationId
+    notebookAnalysisDefinition { rowId updatedAt }
   }
 }`;
 
+type Mutation = { notebookAnalysisDefinition: { rowId: string; updatedAt?: string } | null } | null;
+function verify(result: Mutation, id?: string) {
+  const row = result?.notebookAnalysisDefinition;
+  if (!row?.rowId || (id && row.rowId !== id)) throw Error('Study write was not confirmed');
+  return row;
+}
+
 interface ServerDefinition {
+  revisionNumber?: number;
+  updatedAt?: string;
+  deletedAt?: string;
   rowId: string;
   name: string;
   description: string;
@@ -77,9 +89,13 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   // when an earlier request resolves, so retain the originating editor.
   const editorPinia = getActivePinia();
   const useStrategusStore = () => useEditorStore(editorPinia);
+  const draftId = ref(crypto.randomUUID());
   const mode = ref<PluginMode>('list');
   const currentRowId = ref<string | null>(null);
-  let savedFingerprint: string | null = null;
+  const savedFingerprint = ref<string | null>(null);
+  const dirty = computed(() => mode.value === 'editor' && savedFingerprint.value !== fingerprint(buildPayload()));
+  let version: string | undefined;
+  const saving = ref(false);
   // Only the latest navigation may hydrate the shared editor.
   let openGeneration = 0;
 
@@ -102,13 +118,12 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   // localStorage scheme to server-backed analysis_definition rows. Any record
   // that already carries a serverId was migrated previously and is skipped.
   // Failures (bad JSON, network) must never block listing, so this swallows
-  // all errors; the key is cleared up front so a poison record can't retry
-  // forever.
+  // all errors and keeps failed records for the next session.
   async function migrateLegacyLocalStorage(): Promise<void> {
     try {
       const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return;
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      const failed: LegacyStudyRecord[] = [];
 
       const records: unknown = JSON.parse(raw);
       if (!Array.isArray(records)) return;
@@ -122,14 +137,23 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
           // A legacy `state` is the raw editor snapshot, NOT an AnalysisSpecification.
           // Restore it onto an isolated store (its own pinia, so the live editor is
           // untouched) and run it through serializeSpec to produce a valid spec.
-          const scratch = useEditorStore(createPinia());
-          scratch.restore(rec.state ?? {});
-          const spec = serializeSpec(scratch as unknown as Parameters<typeof serializeSpec>[0]);
-          await gql.request(CREATE_DEFINITION, { name, description, spec });
+          const active = getActivePinia();
+          let spec: AnalysisSpecification;
+          try {
+            const scratch = useEditorStore(createPinia());
+            scratch.restore(rec.state ?? {});
+            spec = serializeSpec(scratch);
+          } finally {
+            setActivePinia(active);
+          }
+          const result = await gql.request<{createNotebookAnalysisDefinition: Mutation}>(CREATE_DEFINITION, {name, description, spec});
+          verify(result.createNotebookAnalysisDefinition);
         } catch {
-          // best-effort per record: skip a study that fails to restore/serialize/create
+          failed.push(rec);
         }
       }
+      if (failed.length) localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(failed));
+      else localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // best-effort; a failed migration must not break listing
     }
@@ -163,30 +187,53 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     );
     if (generation !== openGeneration) return;
     const def = data.allNotebookAnalysisDefinitions.nodes[0];
-    if (!def) return;
+    if (!def || def.deletedAt) return;
 
     const strategus = useStrategusStore();
     deserializeSpec(def.spec, strategus as unknown as Parameters<typeof deserializeSpec>[1]);
     if (typeof def.name === 'string' && def.name) strategus.studyName = def.name;
     if (typeof def.description === 'string') strategus.description = def.description;
 
+    version = def.updatedAt;
     currentRowId.value = rowId;
-    savedFingerprint = fingerprint(buildPayload());
+    savedFingerprint.value = fingerprint(buildPayload());
     mode.value = 'editor';
   }
 
   function openNew(): void {
+    draftId.value = crypto.randomUUID();
     openGeneration++;
     currentRowId.value = null;
-    savedFingerprint = null;
+    version = undefined;
+    savedFingerprint.value = null;
     mode.value = 'editor';
   }
 
   function closeEditor(): void {
     openGeneration++;
     currentRowId.value = null;
-    savedFingerprint = null;
+    version = undefined;
+    savedFingerprint.value = null;
     mode.value = 'list';
+  }
+
+  async function revisionPatch(gql: GraphqlClient, id: string) {
+    if (!version) return {};
+    type Definition = { allNotebookAnalysisDefinitions: { nodes: ServerDefinition[] } };
+    const withVersion = getDefinition('revisionNumber');
+    let data: Definition;
+    try {
+      data = await gql.request<Definition>(withVersion, { id });
+    } catch (e) {
+      // Old deployments have no revision column. Retry only this read, never a write.
+      if (!(e instanceof Error && /Cannot query field "revisionNumber"/.test(e.message))) throw e;
+      data = await gql.request<Definition>(GET_DEFINITION, { id });
+    }
+    const row = data.allNotebookAnalysisDefinitions.nodes[0];
+    if (!row || row.deletedAt || row.updatedAt !== version) {
+      throw Error('Another editor changed this study. Export your changes before reopening.');
+    }
+    return row.revisionNumber === undefined ? {} : { revisionNumber: row.revisionNumber };
   }
 
   /**
@@ -196,25 +243,32 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
    * definition instead of creating a duplicate.
    */
   async function saveCurrent(): Promise<string> {
-    const payload = buildPayload();
-    const { name, description, spec } = payload;
-    if (!name) throw new Error('Study name is required');
-
+    if (saving.value) throw Error('A save is already in progress');
+    const generation = openGeneration;
+    const id = currentRowId.value;
+    const sent = fingerprint(buildPayload());
+    const { name, description, spec } = JSON.parse(sent);
+    if (!name) throw Error('Study name is required');
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
-    if (!currentRowId.value) {
-      const data = await gql.request<{
-        createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: string } };
-      }>(CREATE_DEFINITION, { name, description, spec });
-      currentRowId.value = data.createNotebookAnalysisDefinition.notebookAnalysisDefinition.rowId;
-    } else {
-      await gql.request(UPDATE_DEFINITION, {
-        id: currentRowId.value,
-        patch: { name, description, spec, updatedAt: new Date().toISOString() },
-      });
+    saving.value = true;
+    try {
+      const revision = id ? await revisionPatch(gql, id) : {};
+      if (generation !== openGeneration) throw Error('The open study changed');
+      const row = id
+        ? verify((await gql.request<{updateNotebookAnalysisDefinitionByRowId: Mutation}>(UPDATE_DEFINITION, {
+          id, patch: { ...revision, name, description, spec, updatedAt: new Date().toISOString() },
+        })).updateNotebookAnalysisDefinitionByRowId, id)
+        : verify((await gql.request<{createNotebookAnalysisDefinition: Mutation}>(CREATE_DEFINITION,
+          { name, description, spec })).createNotebookAnalysisDefinition);
+      if (generation !== openGeneration) throw Error('The open study changed');
+      version = row.updatedAt;
+      currentRowId.value = row.rowId;
+      savedFingerprint.value = sent;
+      if (sent !== fingerprint(buildPayload())) throw Error('New edits remain unsaved');
+      return row.rowId;
+    } finally {
+      saving.value = false;
     }
-    // Only after the mutation succeeds: a failed save stays dirty.
-    savedFingerprint = fingerprint(payload);
-    return currentRowId.value;
   }
 
   /**
@@ -223,7 +277,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
    * Returns whether a save happened.
    */
   async function saveIfChanged(): Promise<boolean> {
-    if (currentRowId.value && savedFingerprint !== null && fingerprint(buildPayload()) === savedFingerprint) {
+    if (currentRowId.value && savedFingerprint.value !== null && fingerprint(buildPayload()) === savedFingerprint.value) {
       return false;
     }
     await saveCurrent();
@@ -234,15 +288,24 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   async function deleteCurrent(): Promise<void> {
     if (currentRowId.value) {
       const gql = new GraphqlClient(defaultGraphqlEndpoint());
-      await gql.request(UPDATE_DEFINITION, {
-        id: currentRowId.value,
-        patch: { deletedAt: new Date().toISOString() },
+      const id = currentRowId.value;
+      const generation = openGeneration;
+      const revision = await revisionPatch(gql, id);
+      if (generation !== openGeneration) throw Error('The open study changed');
+      const result = await gql.request<{updateNotebookAnalysisDefinitionByRowId: Mutation}>(UPDATE_DEFINITION, {
+        id,
+        patch: { ...revision, deletedAt: new Date().toISOString() },
       });
+      verify(result.updateNotebookAnalysisDefinitionByRowId, id);
+      if (generation !== openGeneration) return;
     }
     closeEditor();
   }
 
   return {
+    draftId,
+    dirty,
+    saving,
     mode,
     currentRowId,
     listStudies,

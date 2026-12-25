@@ -23,7 +23,8 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { runKey } from '../../../../packages/study-package/src/browser.ts';
+import { ref, computed, onMounted, watch } from 'vue';
 import { AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import RunAnalysisDialog from './RunAnalysisDialog.vue';
 import SubmitToNetworkDialog from './SubmitToNetworkDialog.vue';
@@ -59,9 +60,11 @@ onMounted(async () => {
 // The persisted state is derived from the store's currentRowId so it agrees with the
 // sidebar header badge and is correct on open without needing a Save click. A transient
 // message (save timestamp, or an error) overrides it after an explicit action.
-const savedState = computed(() => (studies.currentRowId ? 'Saved' : 'Unsaved'));
+const savedState = computed(() => (studies.currentRowId && !studies.dirty ? 'Saved' : 'Unsaved'));
 const transient = ref<string | null>(null);
 const stateText = computed(() => transient.value ?? savedState.value);
+
+watch(() => studies.dirty, dirty => { if (dirty) transient.value = null; });
 
 async function onSave() {
   saving.value = true; stateError.value = false; transient.value = null;
@@ -75,7 +78,12 @@ async function onDelete() {
   catch (e) { stateError.value = true; transient.value = e instanceof Error ? e.message : String(e); }
   finally { deleting.value = false; }
 }
-function onRun() { runOpen.value = false; snackText.value = 'Run started — track in Jobs'; snack.value = true; }
+function onRun(id: string) {
+  runOpen.value = false;
+  snackText.value = 'Run ' + id + ' started. Track in Studies → Executions';
+  snack.value = true;
+  localStorage.setItem(runKey, id);
+}
 function onNetworkSubmitted() {
   submitOpen.value = false;
   snackText.value = 'Submitted to network';

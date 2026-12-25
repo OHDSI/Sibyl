@@ -37,7 +37,7 @@ describe('useStudiesStore (GraphQL-backed)', () => {
     expect(s.currentRowId).toBe('R1');
     expect(request.mock.calls[0][0]).toContain('createNotebookAnalysisDefinition');
 
-    request.mockResolvedValueOnce({ updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null } });
+    request.mockResolvedValueOnce({ updateNotebookAnalysisDefinitionByRowId: { notebookAnalysisDefinition: { rowId: 'R1' } } });
     await s.saveCurrent();
     expect(request.mock.calls[1][0]).toContain('updateNotebookAnalysisDefinitionByRowId');
   });
@@ -46,7 +46,7 @@ describe('useStudiesStore (GraphQL-backed)', () => {
     const s = useStudiesStore();
     s.currentRowId = 'R1';
     s.mode = 'editor';
-    request.mockResolvedValueOnce({ updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null } });
+    request.mockResolvedValueOnce({ updateNotebookAnalysisDefinitionByRowId: { notebookAnalysisDefinition: { rowId: 'R1' } } });
     await s.deleteCurrent();
     const [q, vars] = request.mock.calls[0];
     expect(q).toContain('updateNotebookAnalysisDefinitionByRowId');
@@ -128,14 +128,14 @@ describe('useStudiesStore (GraphQL-backed)', () => {
 
     expect(out).toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem('strategus-plugin:studies')).toBeNull();
+    expect(localStorage.getItem('strategus-plugin:studies')).toBe('{not json');
   });
 });
 
 // #3802: leaving via All Studies must not re-save (and bump updatedAt for) a
 // study the user only looked at.
 describe('saveIfChanged (skip unchanged saved study)', () => {
-  const UPDATED = { updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null } };
+  const UPDATED = { updateNotebookAnalysisDefinitionByRowId: { notebookAnalysisDefinition: { rowId: 'R1' } } };
 
   // Open R1 with a spec produced by the real serializer, as the server would hold it.
   async function openSaved() {
@@ -394,5 +394,85 @@ describe('parseTciRestriction (D1 gender/age read-back)', () => {
       {} as unknown as Record<string, unknown>,
     ]);
     expect(r).toEqual({ genderConceptIds: BOTH_GENDERS, minAge: null, maxAge: null });
+  });
+});
+
+describe('save integrity', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    request.mockReset();
+    localStorage.clear();
+  });
+
+  it('retains only records still awaiting migration and does not replace the live Pinia', async () => {
+    const editor = useStrategusStore();
+    const local = [{name:'First'}, {name:'Second'}];
+    localStorage.setItem('strategus-plugin:studies', JSON.stringify(local));
+    request.mockResolvedValueOnce({ createNotebookAnalysisDefinition: { notebookAnalysisDefinition: {rowId:'R1'} } })
+      .mockResolvedValueOnce({createNotebookAnalysisDefinition:null})
+      .mockResolvedValueOnce({allNotebookAnalysisDefinitions:{nodes:[]}});
+    await useStudiesStore().listStudies();
+    expect(localStorage.getItem('strategus-plugin:studies')).toBe(JSON.stringify([local[1]]));
+    expect(useStrategusStore()).toBe(editor);
+  });
+
+  it('sends the observed revision under the write lock and never retries a rejected mutation', async () => {
+    const store = useStudiesStore();
+    store.openNew();
+    useStrategusStore().studyName = 'First';
+    request.mockResolvedValueOnce({createNotebookAnalysisDefinition:{notebookAnalysisDefinition:{rowId:'R1',updatedAt:'v1'}}})
+      .mockResolvedValueOnce({allNotebookAnalysisDefinitions:{nodes:[{rowId:'R1',updatedAt:'v1',revisionNumber:3}]}})
+      .mockRejectedValueOnce(Error('Study revision conflict'));
+    await store.saveCurrent();
+    useStrategusStore().studyName = 'Second';
+    await expect(store.saveCurrent()).rejects.toThrow('Study revision conflict');
+    expect(request.mock.calls[2][1].patch.revisionNumber).toBe(3);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(store.dirty).toBe(true);
+  });
+
+  it('falls back to a timestamp read only for a legacy GraphQL schema', async () => {
+    const store = useStudiesStore();
+    store.openNew();
+    useStrategusStore().studyName = 'Legacy';
+    request.mockResolvedValueOnce({createNotebookAnalysisDefinition:{notebookAnalysisDefinition:{rowId:'R1',updatedAt:'v1'}}})
+      .mockRejectedValueOnce(Error('Cannot query field "revisionNumber" on type "NotebookAnalysisDefinition"'))
+      .mockResolvedValueOnce({allNotebookAnalysisDefinitions:{nodes:[{rowId:'R1',updatedAt:'v1'}]}})
+      .mockResolvedValueOnce({updateNotebookAnalysisDefinitionByRowId:{notebookAnalysisDefinition:{rowId:'R1',updatedAt:'v2'}}});
+    await store.saveCurrent();
+    await store.deleteCurrent();
+    expect(request.mock.calls[3][1].patch).toEqual({deletedAt:expect.any(String)});
+    expect(store.mode).toBe('list');
+  });
+
+  it('rejects a changed server version before sending a patch', async () => {
+    const store = useStudiesStore();
+    store.openNew();
+    useStrategusStore().studyName = 'First';
+    request.mockResolvedValueOnce({createNotebookAnalysisDefinition:{notebookAnalysisDefinition:{rowId:'R1',updatedAt:'v1'}}})
+      .mockResolvedValueOnce({allNotebookAnalysisDefinitions:{nodes:[{rowId:'R1',updatedAt:'v2'}]}});
+    await store.saveCurrent();
+    expect(store.dirty).toBe(false);
+    useStrategusStore().studyName = 'Second';
+    await expect(store.saveCurrent()).rejects.toThrow('Another editor');
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(store.dirty).toBe(true);
+  });
+
+  it('keeps changes made in flight dirty and rejects unconfirmed or mismatched updates', async () => {
+    const store = useStudiesStore();
+    store.openNew();
+    const editor = useStrategusStore();
+    editor.studyName = 'First';
+    request.mockResolvedValueOnce({createNotebookAnalysisDefinition:{notebookAnalysisDefinition:{rowId:'R1'}}})
+      .mockResolvedValueOnce({updateNotebookAnalysisDefinitionByRowId:null})
+      .mockResolvedValueOnce({updateNotebookAnalysisDefinitionByRowId:{notebookAnalysisDefinition:{rowId:'R2'}}});
+    const pending = store.saveCurrent();
+    editor.studyName = 'Second';
+    await expect(pending).rejects.toThrow('New edits');
+    expect(store.currentRowId).toBe('R1');
+    await expect(store.saveCurrent()).rejects.toThrow('not confirmed');
+    await expect(store.saveCurrent()).rejects.toThrow('not confirmed');
+    expect(store.dirty).toBe(true);
   });
 });

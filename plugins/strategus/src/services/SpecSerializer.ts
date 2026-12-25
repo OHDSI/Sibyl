@@ -15,6 +15,7 @@ import { overlay, overlayArrayByIndex, overlayScalarArrayKeepTail, isPlainObject
 
 // The store type — we use a duck-typed interface so we don't create a circular dep
 interface StrategusStoreSnapshot {
+  sourceSpec?: AnalysisSpecification | null;
   cohorts: Array<{
     cohortId: number;
     cohortName: string;
@@ -1572,7 +1573,35 @@ export function serializeSpec(store: StrategusStoreSnapshot): AnalysisSpecificat
     }
   }
 
+  const source = store.sourceSpec;
+  if (source) {
+    const remaining = new Map(moduleSpecifications.map(m => [m.module, m]));
+    const ordered: ModuleSpecification[] = [];
+    for (const original of source.moduleSpecifications) {
+      const built = remaining.get(original.module);
+      if (original.module === 'CohortGeneratorModule' || !Object.values(SHORT_TO_LONG).includes(original.module)) {
+        ordered.push(original);
+      } else if (built) {
+        ordered.push({ ...original, settings: built.settings });
+      }
+      remaining.delete(original.module);
+    }
+    if (remaining.delete('CohortGeneratorModule')) ordered.unshift(buildCohortGeneratorModule());
+    moduleSpecifications.splice(0, moduleSpecifications.length, ...ordered, ...remaining.values());
+    for (const original of source.sharedResources) {
+      const idx = sharedResources.findIndex(r => r.attr_class[0] === original.attr_class[0]);
+      if (idx >= 0) {
+        // Keep extra provenance without bringing deleted subsets back.
+        const extras = Object.fromEntries(Object.entries(original).filter(([key]) =>
+          !['cohortDefinitions', 'cohortSubsets', 'subsetDefs', 'negativeControlOutcomes'].includes(key)));
+        sharedResources[idx] = { ...extras, ...sharedResources[idx] };
+      } else if (original.attr_class[0] !== 'NegativeControlOutcomeSharedResources') {
+        sharedResources.push(original);
+      }
+    }
+  }
   return {
+    ...source,
     sharedResources,
     moduleSpecifications,
     attr_class: 'AnalysisSpecifications',

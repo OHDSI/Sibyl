@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, onMounted, ref, watch } from 'vue';
+import { computed, provide, onMounted, onUnmounted, ref, watch } from 'vue';
 import StudyTypePicker from './components/StudyTypePicker.vue';
 import { applyStudyTypePreset, type StudyTypeId } from './services/StudyTypePresets';
 import StrategusLayout from './components/StrategusLayout.vue';
@@ -122,4 +122,11 @@ onMounted(() => {
     goToStudiesOverview();
   }
 });
+function warnOnReload(event: BeforeUnloadEvent) {
+  if (!studiesStore.dirty) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
+onMounted(() => window.addEventListener('beforeunload', warnOnReload));
+onUnmounted(() => window.removeEventListener('beforeunload', warnOnReload));
 </script>

@@ -1,3 +1,5 @@
+import { createPinia, getActivePinia, setActivePinia } from 'pinia';
+import { useStrategusStore } from '../store/useStrategusStore';
 import type { AnalysisSpecification, SharedResource, ModuleSpecification } from '../models/AnalysisSpec';
 import type { CohortEntry, NegativeControlEntry, TciDefinition, CohortIncidenceAnalysis } from '../store/useStrategusStore';
 import type { TimeAtRiskWindow } from './DefaultsFactory';
@@ -42,7 +44,7 @@ const ALL_SHORT_NAMES = [
 
 // Duck-typed store interface for the deserializer
 interface StrategusStore {
-  resetToDefaults(): void;
+  restore(snapshot: Record<string, unknown>): void;
   cohorts: CohortEntry[];
   outcomes: Array<{ cohortId: number; cleanWindow: number; outcomeName?: string }>;
   negativeControls: NegativeControlEntry[];
@@ -153,8 +155,39 @@ export function importSpec(
 }
 
 export function deserializeSpec(spec: AnalysisSpecification, store: StrategusStore): void {
-  // Step 1: Reset store to defaults
-  store.resetToDefaults();
+  if (!Array.isArray(spec?.sharedResources) || !Array.isArray(spec.moduleSpecifications)) {
+    throw Error('Expected a Strategus analysis specification');
+  }
+  const source: AnalysisSpecification = JSON.parse(JSON.stringify(spec), (key, value) => {
+    if (['__proto__', 'constructor', 'prototype'].includes(key)) throw Error('Invalid specification key');
+    return value;
+  });
+  for (const m of source.moduleSpecifications) {
+    if (typeof m?.module !== 'string' || !m.module.trim() || m.module in Object.prototype ||
+        !m.settings || typeof m.settings !== 'object') {
+      throw Error('Invalid module specification');
+    }
+  }
+  for (const resource of source.sharedResources) {
+    if (!resource || typeof resource !== 'object' || !Array.isArray(resource.attr_class)) {
+      throw Error('Invalid shared resource');
+    }
+  }
+
+  // Parsers can fail late. Apply the detached snapshot only after every parser succeeds.
+  const active = getActivePinia();
+  try {
+    const staged = useStrategusStore(createPinia());
+    hydrate(source, staged);
+    staged.sourceSpec = source;
+    store.restore(staged.snapshot());
+    store.activePanel = 'overview';
+  } finally {
+    setActivePinia(active);
+  }
+}
+
+function hydrate(spec: AnalysisSpecification, store: StrategusStore): void {
 
   // Build a reverse map: subsetCohortId → originalCohortId
   // Used to un-subset TCO targetId/comparatorId when reading comparisons

@@ -40,12 +40,12 @@ const LIST_DEFINITIONS = `query {
   }
 }`;
 
-async function graphqlRequest<T>(query: string): Promise<T> {
+async function graphqlRequest<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
   await ensureAuthToken();
   const res = await fetch(GRAPHQL_ENDPOINT(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables }),
   });
   if (!res.ok) throw new Error(`graphql ${res.status}`);
   const body = await res.json();
@@ -97,4 +97,19 @@ export async function listLocalItems(): Promise<LocalItem[]> {
     listStrategusItems(),
   ]);
   return [...notebooks, ...strategus].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+// A package is always imported as a new local definition. Its source ID is
+// never used as the target of a write.
+export async function createStudyCopy(name: string, spec: object): Promise<string> {
+  const result = await graphqlRequest<{
+    createNotebookAnalysisDefinition: {notebookAnalysisDefinition: {rowId:string} | null} | null;
+  }>(`mutation($name: String!, $spec: JSON!) {
+    createNotebookAnalysisDefinition(input:{ notebookAnalysisDefinition:{name:$name, spec:$spec} }) {
+      notebookAnalysisDefinition { rowId }
+    }
+  }`, {name, spec});
+  const id = result.createNotebookAnalysisDefinition?.notebookAnalysisDefinition?.rowId;
+  if (!id) throw Error('Import was not confirmed');
+  return id;
 }

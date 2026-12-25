@@ -33,9 +33,11 @@
         >
           Export JSON
         </AtlasButton>
+        <AtlasButton size="sm" :disabled="!allValid" @click="exportPackage">Export package</AtlasButton>
       </div>
     </div>
 
+    <p role="alert" v-if="packageError">{{ packageError }}</p>
     <!-- Validation card -->
     <AtlasCard
       variant="outlined"
@@ -126,6 +128,7 @@
 </template>
 
 <script setup lang="ts">
+import { downloadPackage } from '../services/studyPackage';
 import { computed, ref } from 'vue';
 import { AtlasButton, AtlasCard, AtlasDivider, AtlasIcon, AtlasSpacer, AtlasChip, AtlasList, AtlasListItem, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
@@ -151,6 +154,16 @@ const validationChecks = computed(() => [
 ]);
 
 const allValid = computed(() => validation.canExport.value);
+
+const packageError = ref('');
+async function exportPackage() {
+  packageError.value = '';
+  try {
+    await downloadPackage(spec.value);
+  } catch (e) {
+    packageError.value = e instanceof Error ? e.message : String(e);
+  }
+}
 
 async function copyJson() {
   try {

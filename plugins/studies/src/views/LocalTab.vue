@@ -2,6 +2,9 @@
   <div class="studies-section-body">
     <AtlasPageShell class="sibyl-section-heading" hero compact eyebrow="OHDSI · Studies" title="Overview" subtitle="Studies and notebooks running against this site's local data">
     <template #actions>
+      <input ref="packageInput" type="file" aria-label="Import a study copy" accept=".zip"
+        style="display:none" @change="importPackage" />
+      <AtlasButton variant="ghost" :loading="importing" @click="packageInput?.click()">Import study copy</AtlasButton>
       <AtlasButton
         variant="ghost"
         icon="mdi-notebook-plus-outline"
@@ -47,7 +50,9 @@
 import { ref, inject, onMounted } from 'vue';
 import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
 import '../../../atlas/embedded-header.css';
-import { listLocalItems, type LocalItem } from '../data/local';
+import { registerStudy } from '../../../../packages/study-package/src/browser.ts';
+import { readStudy } from '../../../../packages/study-package/src/index.ts';
+import { createStudyCopy, listLocalItems, type LocalItem } from '../data/local';
 import type { StudiesHostCtx } from '../main';
 
 const hostCtx = inject<StudiesHostCtx>('studiesHostCtx');
@@ -82,6 +87,27 @@ async function reload(): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     loading.value = false;
+  }
+}
+
+const packageInput = ref<HTMLInputElement>();
+const importing = ref(false);
+async function importPackage(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  importing.value = true;
+  error.value = null;
+  try {
+    const { manifest, spec } = await readStudy(file);
+    registerStudy(manifest);
+    const id = await createStudyCopy(manifest.name, spec);
+    navigate('/plugins/strategus-plugin/?study=' + encodeURIComponent(id));
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    importing.value = false;
   }
 }
 

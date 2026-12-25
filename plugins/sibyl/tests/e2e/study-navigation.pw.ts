@@ -60,3 +60,19 @@ test('direct study links survive a reload and All Studies returns to the list', 
   await expect(page).toHaveURL(list)
   await expect(page.getByText(studies[0].name, { exact: true })).toBeVisible()
 })
+
+test('a direct execution link reopens the selected run and its logs after reload', async ({ page }) => {
+  const run = { id: 'run-123', status: 'completed', studyId: studies[0].rowId, datasetId: 'clinic' }
+  await page.route('**/plugins/execution-api/execution/capabilities', route => route.fulfill({
+    json: { mode: 'prefect', discovery: false, datasets: [] },
+  }))
+  await page.route('**/plugins/execution-api/execution/runs', route => route.fulfill({ json: [run] }))
+  await page.route('**/plugins/execution-api/execution/runs/run-123', route => route.fulfill({ json: run }))
+  await page.route('**/plugins/execution-api/execution/runs/run-123/logs', route => route.fulfill({ json: { logs: ['Finished all modules'] } }))
+  await page.goto(list + '?runId=run-123')
+  const details = page.getByRole('region', { name: 'Run details' })
+  await expect(details).toContainText('clinic · completed')
+  await page.reload()
+  await details.getByRole('button', { name: 'View logs' }).click()
+  await expect(details).toContainText('Finished all modules')
+})
