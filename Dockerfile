@@ -149,9 +149,9 @@ RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
  && cd plugins/results-viewer && npm ci && npm run build && rm -f /root/.npmrc
 # notebook-plugin embeds the @trex/notebook lib (file:../notebook) and bundles it
 # from source, so the lib's own deps must be installed first.
-RUN cd plugins/notebook && npm ci
 RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
     printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > /root/.npmrc \
+ && npm ci --prefix plugins/notebook \
  && cd plugins/notebook-plugin && npm ci && npm run build && rm -f /root/.npmrc
 # sibyl last — build:trex sets the /plugins/sibyl/ base and copies public/
 # (now containing all sub-plugins + config/plugins.json) into dist/.
