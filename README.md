@@ -4,11 +4,13 @@ A monorepo of **trex UI plugins**. Each plugin under `plugins/` is a standalone
 package (its own `package.json`, build and tests) loaded by the trex backend via
 its `trex.ui.routes` registration.
 
+See the [Atlas UI guide](plugins/atlas) for component choices, screenshots and CI checks.
+
 ## Plugins
 
 | Plugin | Package | Route | What it is |
 |--------|---------|-------|------------|
-| [`plugins/notebook`](plugins/notebook) | `@trex/notebook` | `/plugins/trex/notebook` | React notebook component (Python via Pyodide, R via WebR, Markdown). |
+| [`plugins/notebook`](plugins/notebook) | `@trex/notebook` | `/plugins/trex/notebook` | Vue 3 notebook component (Python via Pyodide, R via WebR, Markdown). |
 | [`plugins/sibyl`](plugins/sibyl) | `trex-sibyl` | `/plugins/sibyl` | ATLAS-plugin host shell; authenticates against trex. See `plugins/sibyl/README.md`. |
 | [`plugins/strategus`](plugins/strategus) | `strategus-plugin` | sibyl sub-plugin | Strategus Analysis Spec Builder. SystemJS module hosted *inside* sibyl. |
 | [`plugins/network`](plugins/network) | `network-plugin` | sibyl sub-plugin | Federated network studies — site plugin. SystemJS module hosted *inside* sibyl; auths to a central API via Cognito. |
