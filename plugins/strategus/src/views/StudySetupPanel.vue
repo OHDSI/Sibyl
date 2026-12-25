@@ -5,7 +5,7 @@
       <div class="text-overline text-medium-emphasis">
         Study
       </div>
-      <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+      <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
       <h1 class="text-h4 font-weight-light text-primary mb-3">
         Study Setup
       </h1>

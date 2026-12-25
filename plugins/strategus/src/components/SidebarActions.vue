@@ -83,8 +83,8 @@ function onNetworkSubmitted() {
 }
 </script>
 <style scoped>
-.sidebar-actions { padding: 8px 10px; border-top: 1px solid rgba(0,0,0,.06); display:flex; flex-direction:column; gap:6px; }
+.sidebar-actions { padding: 8px 10px; border-top: 1px solid rgba(var(--v-theme-on-surface), .06); display:flex; flex-direction:column; gap:6px; }
 .sidebar-actions__row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-.sidebar-actions__state { font-size:11px; color: rgba(0,0,0,.5); }
-.sidebar-actions__state.is-error { color:#c62828; }
+.sidebar-actions__state { font-size:11px; color: rgba(var(--v-theme-on-surface), .5); }
+.sidebar-actions__state.is-error { color:rgb(var(--v-theme-error)); }
 </style>

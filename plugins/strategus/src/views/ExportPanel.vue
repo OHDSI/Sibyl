@@ -4,7 +4,7 @@
     <div class="text-overline text-medium-emphasis">
       Export
     </div>
-    <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+    <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
     <div class="d-flex align-start justify-space-between mb-4">
       <div>
         <h1 class="text-h4 font-weight-light text-primary mb-1">
@@ -192,8 +192,8 @@ function downloadJson() {
 .json-preview {
   margin: 0;
   padding: 16px;
-  background: #1e1e2e;
-  color: #cdd6f4;
+  background: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-surface));
   font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
   font-size: 12px;
   line-height: 1.6;

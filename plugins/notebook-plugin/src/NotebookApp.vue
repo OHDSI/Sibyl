@@ -136,7 +136,7 @@ onMounted(() => {
   flex-direction: column;
   background: rgb(var(--v-theme-surface));
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 8px 24px rgba(15, 23, 42, .04);
+  box-shadow: var(--atlas-elevation-ambient), var(--atlas-elevation-diffuse);
   height: 100%;
   overflow: hidden;
 }

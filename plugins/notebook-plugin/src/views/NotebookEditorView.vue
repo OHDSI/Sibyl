@@ -520,7 +520,7 @@ onUnmounted(() => {
   padding: 32px;
   background: rgb(var(--v-theme-surface));
   border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--atlas-elevation-ambient);
 }
 .notebook-editor__empty {
   display: flex;

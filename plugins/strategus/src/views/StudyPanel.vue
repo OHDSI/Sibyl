@@ -4,7 +4,7 @@
     <div class="text-overline text-medium-emphasis">
       Strategus Analysis
     </div>
-    <div style="width: 28px; height: 2px; background: #eb6622; margin: 4px 0 8px" />
+    <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin: 4px 0 8px" />
     <h1 class="text-h4 font-weight-light text-primary mb-1">
       {{ store.studyName.trim() || 'Untitled Study' }}
     </h1>
@@ -104,7 +104,7 @@ function colorFor(key: SidebarItem): string {
 <style scoped>
 .study-section {
   padding: 14px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
   scroll-margin-top: 24px;
 }
 .study-section:first-of-type {
@@ -119,21 +119,21 @@ function colorFor(key: SidebarItem): string {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: rgba(0, 0, 0, 0.72);
+  color: rgba(var(--v-theme-on-surface), 0.72);
   margin-bottom: 8px;
 }
 .study-section__heading .v-icon {
-  color: rgba(0, 0, 0, 0.4);
+  color: rgba(var(--v-theme-on-surface), 0.4);
 }
 .study-section__title {
   flex: 0 0 auto;
 }
 .study-section__disabled-hint {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: rgba(var(--v-theme-on-surface), 0.45);
   padding: 8px 14px;
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px dashed rgba(0, 0, 0, 0.08);
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px dashed rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 8px;
 }
 </style>

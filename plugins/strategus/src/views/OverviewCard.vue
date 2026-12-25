@@ -39,7 +39,6 @@ import type { ValidationResult } from '../models/Validation';
 
 const props = defineProps<{
   icon: string;
-  iconBg?: string;
   iconColor?: string;
   title: string;
   description: string;
@@ -92,14 +91,14 @@ const statusIcon = computed(() => {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.87);
+  color: rgba(var(--v-theme-on-surface), 0.87);
   line-height: 1.3;
   margin-bottom: 4px;
 }
 
 .overview-tile__desc {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.55);
+  color: rgba(var(--v-theme-on-surface), 0.55);
   line-height: 1.45;
 }
 </style>

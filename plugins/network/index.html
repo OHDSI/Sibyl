@@ -8,6 +8,9 @@
   <body>
     <div id="app"></div>
     <script type="module">
+      import 'vuetify/styles';
+      import '@mdi/font/css/materialdesignicons.css';
+      import '@ohdsi/atlas-ui/tokens.css';
       import * as plugin from '/src/main.ts';
       const props = { name: 'network', uiFilesUrl: '', authContext: null, messageBus: null,
         domElement: document.getElementById('app') };

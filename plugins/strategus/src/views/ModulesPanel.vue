@@ -3,7 +3,7 @@
     <div class="text-overline text-medium-emphasis">
       Strategus Analysis
     </div>
-    <div style="width: 28px; height: 2px; background: #eb6622; margin: 4px 0 8px" />
+    <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin: 4px 0 8px" />
     <h1 class="text-h4 font-weight-light text-primary mb-1">
       Modules
     </h1>
@@ -141,7 +141,7 @@ function colorFor(key: SidebarItem): string {
 <style scoped>
 .module-section {
   padding: 14px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
   scroll-margin-top: 24px;
 }
 .module-section:first-of-type {
@@ -156,11 +156,11 @@ function colorFor(key: SidebarItem): string {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: rgba(0, 0, 0, 0.72);
+  color: rgba(var(--v-theme-on-surface), 0.72);
   margin-bottom: 8px;
 }
 .module-section__heading .v-icon {
-  color: rgba(0, 0, 0, 0.4);
+  color: rgba(var(--v-theme-on-surface), 0.4);
 }
 .module-section__title {
   flex: 0 0 auto;

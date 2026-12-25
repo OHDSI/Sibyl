@@ -5,7 +5,7 @@
       <div class="text-overline text-medium-emphasis">
         Module
       </div>
-      <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+      <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
       <h1 class="text-h4 font-weight-light text-primary mb-1">
         Evidence Synthesis
       </h1>
@@ -71,7 +71,7 @@
               rounded="lg"
               class="mb-2"
               padding="sm"
-              style="border: 1px solid rgba(0,0,0,0.12)"
+              style="border: 1px solid rgba(var(--v-theme-on-surface), 0.12)"
             >
               <div class="d-flex align-center justify-space-between">
                 <div>
