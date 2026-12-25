@@ -35,7 +35,7 @@ describe('useValidation', () => {
       status: 'warning', message: 'To enable: define a time-at-risk window (Study Design → Time-at-Risk).',
     });
     store.timeAtRisk[0].label = 'Follow-up';
-    expect(validation.statusFor('tar').message).toBe('1 time-at-risk window defined');
+    expect(validation.statusFor('tar')).toEqual({ status: 'valid', message: '1 time-at-risk window defined' });
     expect(incidence()).toEqual({ status: 'valid', message: 'Design auto-built from cohorts and TAR.' });
     store.cohorts.shift();
     expect(incidence()).toEqual({

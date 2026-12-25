@@ -583,6 +583,30 @@ describe('SpecSerializer', () => {
     expect(fitArgs.profileBounds).toBeDefined();
   });
 
+  it('omits subset resources until comparisons are defined', () => {
+    const store = useStrategusStore();
+    store.comparisons = [];
+    const resource = serializeSpec(store).sharedResources[0];
+    expect(resource).not.toHaveProperty('subsetDefs');
+    expect(resource).not.toHaveProperty('cohortSubsets');
+  });
+
+  it('distinguishes unrestricted cohorts from upper-only age limits and custom gender lists', () => {
+    const store = useStrategusStore();
+    const base = {
+      targetId: 1, comparatorId: 2, indicationId: null, genderConceptIds: [],
+      minAge: null, maxAge: null, excludedCovariateConceptIds: [],
+    };
+    store.comparisons = [base, { ...base, maxAge: 17 }, { ...base, genderConceptIds: [8507, 8551] }];
+    const resource = serializeSpec(store).sharedResources[0] as { subsetDefs: string[] };
+    const limit = { subsetType: 'LimitSubsetOperator' };
+    expect(resource.subsetDefs.map(json => JSON.parse(json))).toMatchObject([
+      { name: 'Subset 1', subsetOperators: [limit] },
+      { name: 'Subset 2', subsetOperators: [limit, { ageMin: null, ageMax: 17 }] },
+      { name: 'Subset 3', subsetOperators: [limit, { gender: [8507, 8551] }] },
+    ]);
+  });
+
   it('reuses subset IDs across equivalent restrictions and separates distinct age bounds', () => {
     const store = useStrategusStore();
     const base = {
