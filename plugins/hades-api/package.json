@@ -10,6 +10,7 @@
       ],
       "env": {
         "_shared": {
+          "SIBYL_EXECUTION_MODE": "${SIBYL_EXECUTION_MODE:-legacy}",
           "HADES_ENVS_BASE_DIR": "${HADES_ENVS_BASE_DIR}",
           "HADES_OUTPUT_BASE_DIR": "${HADES_OUTPUT_BASE_DIR}",
           "HADES_WORK_SCHEMA": "${HADES_WORK_SCHEMA}"

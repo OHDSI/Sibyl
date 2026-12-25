@@ -126,6 +126,8 @@ FROM node:22 AS web-builder
 WORKDIR /src
 # Bring the whole plugins tree (sub-plugins write into ../sibyl/public/plugins).
 COPY plugins ./plugins
+COPY packages ./packages
+COPY execution/hades/renv.lock ./execution/hades/renv.lock
 
 # results-viewer needs the R artifacts present BEFORE its `npm run build`, so
 # vite's copy-public-assets step folds shinylive-export/ + r-packages/ into the
@@ -144,6 +146,9 @@ RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
 RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
     printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > /root/.npmrc \
  && cd plugins/network && npm ci && npm run build && rm -f /root/.npmrc
+RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
+    printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > /root/.npmrc \
+ && cd plugins/studies && npm ci && npm run build:sibyl && rm -f /root/.npmrc
 RUN --mount=type=secret,id=ghtoken,env=NODE_AUTH_TOKEN \
     printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > /root/.npmrc \
  && cd plugins/results-viewer && npm ci && npm run build && rm -f /root/.npmrc
@@ -235,3 +240,8 @@ COPY plugins/metadata-api/migrations    /usr/src/plugins/metadata-api/migrations
 # --chmod sets the exec bit at copy time (the final stage runs as USER node,
 # which can't chmod a root-owned file via a separate RUN).
 COPY --chmod=755 docker/write-network-config.sh /usr/local/bin/write-network-config.sh
+
+COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
+COPY plugins/execution-api/functions /usr/src/plugins/execution-api/functions
+COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
+COPY packages/study-package/src /usr/src/packages/study-package/src

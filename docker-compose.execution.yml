@@ -1,0 +1,72 @@
+# Add with -f docker-compose.execution.yml after building sibyl-runner:local.
+volumes:
+  prefect-state:
+  discovery-state:
+
+x-runtime: &runtime
+  PREFECT_API_URL: http://prefect:4200/api
+  SIBYL_SITE_ID: ${SIBYL_SITE_ID:-local}
+  SIBYL_ENVIRONMENT_SHA256: 4fc13fbb1b6fd22d0ec60e14990d5c44b989e0933f77b850ca5eb31dc9abbed1
+  SIBYL_RESULTS_DIR: /data/sibyl/results
+
+services:
+  trex-server:
+    environment:
+      <<: *runtime
+      SIBYL_EXECUTION_MODE: prefect
+      SIBYL_DISCOVERY_ENABLED: ${SIBYL_DISCOVERY_ENABLED:-false}
+      SIBYL_DISCOVERY_ADMINS: ${SIBYL_DISCOVERY_ADMINS:-}
+  prefect:
+    image: prefecthq/prefect:3.6.10-python3.12
+    environment:
+      PREFECT_HOME: /state
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    command: prefect server start --host 0.0.0.0 --no-ui
+    volumes:
+      - prefect-state:/state
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:4200/api/health',timeout=4)"]
+      interval: 10s
+      timeout: 6s
+      retries: 15
+  study-worker:
+    build:
+      context: .
+      dockerfile: execution/managed/Dockerfile
+      target: study
+    init: true
+    restart: unless-stopped
+    environment: *runtime
+    env_file: ./execution-site/study.env
+    depends_on:
+      prefect: { condition: service_healthy }
+      storage-init: { condition: service_completed_successfully }
+    volumes:
+      - ./execution-site/site:/site:ro
+      - execution-results:/data/sibyl/results
+  discovery-init:
+    profiles: [discovery]
+    image: busybox:1.37
+    command: chown 10001:1000 /state
+    volumes:
+      - discovery-state:/state
+  discovery-worker:
+    profiles: [discovery]
+    build:
+      context: .
+      dockerfile: execution/managed/Dockerfile
+      target: discovery
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *runtime
+      SIBYL_DISCOVERY_ENABLED: ${SIBYL_DISCOVERY_ENABLED:-false}
+      SIBYL_DISCOVERY_LEDGER: /state/tasks.sqlite
+    env_file: ./execution-site/discovery.env
+    depends_on:
+      prefect: { condition: service_healthy }
+      discovery-init: { condition: service_completed_successfully }
+    volumes:
+      - ./execution-site/discovery-site:/site:ro
+      - discovery-state:/state

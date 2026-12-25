@@ -63,3 +63,6 @@ __pycache__/
 .pixi/
 .prefect/
 *.pyc
+
+!execution/build/
+execution-site/
