@@ -1,5 +1,5 @@
 import { defineStore, createPinia } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { GraphqlClient, defaultGraphqlEndpoint } from '../api/graphqlClient';
 import { deserializeSpec } from '../services/SpecDeserializer';
 import { serializeSpec } from '../services/SpecSerializer';
@@ -25,7 +25,7 @@ const LIST_DEFINITIONS = `query {
 
 const GET_DEFINITION = `query($id: UUID!) {
   allNotebookAnalysisDefinitions(condition: { rowId: $id }) {
-    nodes { rowId name description spec }
+    nodes { rowId name description spec updatedAt }
   }
 }`;
 
@@ -49,6 +49,7 @@ interface ServerDefinition {
   name: string;
   description: string;
   spec: AnalysisSpecification;
+  updatedAt?: string | null;
 }
 
 interface ServerSummaryNode {
@@ -82,7 +83,10 @@ export type PluginMode = 'list' | 'editor';
 export const useStudiesStore = defineStore('strategus-studies', () => {
   const mode = ref<PluginMode>('list');
   const currentRowId = ref<string | null>(null);
-  let savedFingerprint: string | null = null;
+  // Fingerprint of the last saved/loaded content; null until first save/open.
+  const savedFingerprint = ref<string | null>(null);
+  // ISO time of the last save or of the server's updatedAt when opened.
+  const lastSavedAt = ref<string | null>(null);
 
   function buildPayload(): { name: string; description: string; spec: AnalysisSpecification } {
     const strategus = useStrategusStore() as unknown as StrategusLike;
@@ -96,6 +100,15 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   function fingerprint(payload: ReturnType<typeof buildPayload>): string {
     return JSON.stringify(payload);
   }
+
+  // True when the editor is open and its content differs from what was last
+  // saved or loaded. A never-saved study (no fingerprint) is always dirty.
+  // buildPayload only reads editor state, so this tracks edits reactively.
+  const isDirty = computed(() => {
+    if (mode.value !== 'editor') return false;
+    if (savedFingerprint.value === null) return true;
+    return fingerprint(buildPayload()) !== savedFingerprint.value;
+  });
 
   let migrated = false;
 
@@ -170,19 +183,22 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     if (typeof def.description === 'string') strategus.description = def.description;
 
     currentRowId.value = rowId;
-    savedFingerprint = fingerprint(buildPayload());
+    savedFingerprint.value = fingerprint(buildPayload());
+    lastSavedAt.value = def.updatedAt ?? null;
     mode.value = 'editor';
   }
 
   function openNew(): void {
     currentRowId.value = null;
-    savedFingerprint = null;
+    savedFingerprint.value = null;
+    lastSavedAt.value = null;
     mode.value = 'editor';
   }
 
   function closeEditor(): void {
     currentRowId.value = null;
-    savedFingerprint = null;
+    savedFingerprint.value = null;
+    lastSavedAt.value = null;
     mode.value = 'list';
   }
 
@@ -198,6 +214,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     if (!name) throw new Error('Study name is required');
 
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
+    const savedAt = new Date().toISOString();
     if (!currentRowId.value) {
       const data = await gql.request<{
         createNotebookAnalysisDefinition: { notebookAnalysisDefinition: { rowId: string } };
@@ -206,25 +223,13 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     } else {
       await gql.request(UPDATE_DEFINITION, {
         id: currentRowId.value,
-        patch: { name, description, spec, updatedAt: new Date().toISOString() },
+        patch: { name, description, spec, updatedAt: savedAt },
       });
     }
     // Only after the mutation succeeds: a failed save stays dirty.
-    savedFingerprint = fingerprint(payload);
+    savedFingerprint.value = fingerprint(payload);
+    lastSavedAt.value = savedAt;
     return currentRowId.value;
-  }
-
-  /**
-   * Save unless the open study is persisted and unchanged since it was opened
-   * or last saved. Skipping keeps its updatedAt (and list position) intact.
-   * Returns whether a save happened.
-   */
-  async function saveIfChanged(): Promise<boolean> {
-    if (currentRowId.value && savedFingerprint !== null && fingerprint(buildPayload()) === savedFingerprint) {
-      return false;
-    }
-    await saveCurrent();
-    return true;
   }
 
   /** Soft-delete the open study on the server (patch `deletedAt`), then return to the list. */
@@ -242,12 +247,13 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   return {
     mode,
     currentRowId,
+    isDirty,
+    lastSavedAt,
     listStudies,
     openStudy,
     openNew,
     closeEditor,
     saveCurrent,
-    saveIfChanged,
     deleteCurrent,
   };
 });
