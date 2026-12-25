@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineComponent, h, ref as vref, computed as vcomputed } from 'vue'
 import { cn as cx } from '@/lib/utils'
+import { AtlasButton } from '@ohdsi/atlas-ui'
 
 const MAX = 500 * 1024
 const PREVIEW = 10 * 1024
@@ -19,12 +20,12 @@ export const TruncatableText = defineComponent({
         h('pre', { class: cx('whitespace-pre-wrap font-mono text-xs leading-relaxed', props.class) }, display.value),
         truncated.value
           ? h(
-              'button',
+              AtlasButton,
               {
-                class: 'mt-1 text-sm text-muted-foreground underline',
+                variant: 'link', size: 'sm',
                 onClick: () => (expanded.value = !expanded.value),
               },
-              expanded.value
+              () => expanded.value
                 ? 'Show less'
                 : `Show more (${(props.text.length / 1024).toFixed(1)} KB)`
             )

@@ -8,7 +8,7 @@ describe('NotebookToolbar', () => {
       props: { kernelStatus: 'idle', isExecuting: false, canUndo: false, canRedo: false },
     })
     expect(screen.getByText('Add Cell')).toBeInTheDocument()
-    expect(screen.getByText('Run All')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run All' })).toBeInTheDocument()
   })
 
   it('shows Stop while executing', () => {
@@ -32,8 +32,8 @@ it('routes history, execution and kernel changes to the notebook', async () => {
   expect(screen.getByText('R').parentElement?.querySelector('.bg-destructive')).toBeTruthy()
   await fireEvent.click(screen.getByTitle(/^Undo/))
   await fireEvent.click(screen.getByTitle(/^Redo/))
-  await fireEvent.click(screen.getByText('Run All'))
-  await fireEvent.keyDown(screen.getByText('Pyodide'), { key: 'Enter' })
+  await fireEvent.click(screen.getByRole('button', { name: 'Run All' }))
+  await fireEvent.click(screen.getByRole('button', { name: 'Pyodide' }))
   await fireEvent.click(await screen.findByText('WebR'))
   expect(emitted().kernelChange).toEqual([['r']])
   await rerender({ isExecuting: true, kernelStatus: 'busy' })
@@ -43,12 +43,15 @@ it('routes history, execution and kernel changes to the notebook', async () => {
   }
 })
 
-it.each(['Python', 'R', 'Markdown'])('adds a %s cell from the menu', async name => {
+it.each([
+  { name: 'Python', event: 'addCodeCell', args: ['python'] },
+  { name: 'R', event: 'addCodeCell', args: ['r'] },
+  { name: 'Markdown', event: 'addMarkdownCell', args: [] },
+])('adds a $name cell from the menu', async ({ name, event, args }) => {
   const { emitted } = render(NotebookToolbar, { props: { ...controls, kernelStatus: 'idle' } })
-  await fireEvent.keyDown(screen.getByText('Add Cell'), { key: 'Enter' })
+  await fireEvent.click(screen.getByRole('button', { name: 'Add Cell' }))
   await fireEvent.click(await screen.findByText(name + ' Cell'))
-  if (name === 'Markdown') expect(emitted().addMarkdownCell).toHaveLength(1)
-  else expect(emitted().addCodeCell).toEqual([[name.toLowerCase()]])
+  expect(emitted()[event]).toEqual([args])
 })
 
 it('explains unavailable kernels and disables Run All until ready', async () => {
@@ -56,8 +59,33 @@ it('explains unavailable kernels and disables Run All until ready', async () => 
   expect(screen.getByTitle(/first cell/)).toHaveTextContent('Not connected')
   await rerender({ kernelStatus: 'error' })
   expect(screen.getByTitle(/try again/)).toHaveTextContent('Failed to start')
-  expect(screen.getByText('Run All')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Run All' })).toBeDisabled()
   await rerender({ kernelStatus: 'idle' })
   expect(screen.getByText('Ready')).toBeInTheDocument()
-  expect(screen.getByText('Run All')).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Run All' })).toBeEnabled()
+})
+
+it('keeps unavailable history actions disabled and restores them independently', async () => {
+  const { rerender } = render(NotebookToolbar, {
+    props: { ...controls, kernelStatus: 'idle', canUndo: false, canRedo: false },
+  })
+  const undo = screen.getByRole('button', { name: /^Undo/ })
+  const redo = screen.getByRole('button', { name: /^Redo/ })
+  expect(undo).toBeDisabled()
+  expect(redo).toBeDisabled()
+  await rerender({ canUndo: true })
+  expect(undo).toBeEnabled()
+  expect(redo).toBeDisabled()
+})
+
+it('prevents kernel switching during execution and exposes the language choices when idle', async () => {
+  const { rerender } = render(NotebookToolbar, {
+    props: { ...controls, kernelStatus: 'busy', activeKernelId: 'r' },
+  })
+  const trigger = screen.getByRole('button', { name: 'WebR' })
+  expect(trigger).toBeDisabled()
+  await rerender({ kernelStatus: 'idle' })
+  await fireEvent.click(trigger)
+  expect(await screen.findByRole('menuitem', { name: /Pyodide/ })).toHaveTextContent('python')
+  expect(screen.getByRole('menuitem', { name: /WebR/ })).toHaveTextContent('r')
 })

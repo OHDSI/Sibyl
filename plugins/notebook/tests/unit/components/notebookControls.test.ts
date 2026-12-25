@@ -247,3 +247,27 @@ it('keeps unmodified conversion shortcuts idempotent and ignores modified letter
   expect(change).not.toHaveBeenCalled()
   expect(api.getNotebookData().cells).toEqual([markdown, code])
 })
+
+it.each(['Delete', 'a', 'm'])('keeps %s inside the open actions menu', async key => {
+  const code = createCodeCell('python', 'draft')
+  const { api, view } = setup([code])
+  api.focusCell(code.id)
+  const trigger = view.getComponent(Cell).get('[aria-label="Cell actions"]')
+  await trigger.trigger('click')
+  const item = await screen.findByRole('menuitem', { name: 'Duplicate' })
+  expect(trigger.attributes('aria-expanded')).toBe('true')
+  await fireEvent.keyDown(item, { key })
+  expect(api.getNotebookData().cells).toEqual([code])
+})
+
+it('replaces the expanded preview with fresh output when a cell runs again', async () => {
+  const code = createCodeCell('python', 'fresh result')
+  code.outputs = [{ type: 'stream', name: 'stdout', text: 'x'.repeat(512000) + 'end of output' }]
+  const { api, view } = setup([code])
+  await fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
+  expect(view.get('pre').text()).toMatch(/end of output$/)
+  await api.connectKernel({ type: 'pyodide' })
+  await api.runCell(code.id)
+  expect(view.get('pre').text()).toBe('fresh result')
+  expect(screen.queryByRole('button', { name: /Show less|Show more/ })).toBeNull()
+})

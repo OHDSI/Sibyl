@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { MoreHorizontal, Play, Trash2, ChevronUp, ChevronDown, Copy } from 'lucide-vue-next'
-import Button from '@/components/ui/Button.vue'
-import DropdownMenu from '@/components/ui/DropdownMenu.vue'
-import DropdownMenuTrigger from '@/components/ui/DropdownMenuTrigger.vue'
-import DropdownMenuContent from '@/components/ui/DropdownMenuContent.vue'
-import DropdownMenuItem from '@/components/ui/DropdownMenuItem.vue'
-import DropdownMenuSeparator from '@/components/ui/DropdownMenuSeparator.vue'
+import { AtlasButton, AtlasDivider, AtlasMenu, AtlasList, AtlasListItem } from '@ohdsi/atlas-ui'
 import CodeCell from './CodeCell.vue'
 import MarkdownCell from './MarkdownCell.vue'
 import CellOutput from './CellOutput.vue'
@@ -51,88 +46,91 @@ const emit = defineEmits<{
     <div
       v-if="!readOnly"
       :class="cn(
-        'absolute -top-2 right-2 z-30 flex items-center gap-1 rounded-md bg-background/95 px-2 py-1 shadow-sm ring-1 ring-border/50 opacity-0 transition-opacity',
-        !isSelected && 'group-hover:opacity-100',
+        'absolute -top-2 right-2 z-30 flex items-center gap-1 rounded-md bg-card px-2 py-1 shadow-sm ring-1 ring-border/50 opacity-0 transition-opacity',
+        !isSelected && 'group-hover:opacity-100 focus-within:opacity-100',
         isSelected && 'opacity-100',
       )"
     >
-      <DropdownMenu v-if="isCodeCell(cell)">
-        <DropdownMenuTrigger>
-          <Button
+      <AtlasMenu v-if="isCodeCell(cell)">
+        <template #activator="{ props: trigger }">
+          <AtlasButton v-bind="trigger"
             variant="ghost"
             size="sm"
-            class="h-6 px-2 text-[11px] font-medium text-primary select-none"
+            tone="primary"
             @click.stop
           >
             {{ cell.language === 'r' ? 'R' : 'Python' }}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem @click="emit('changeLanguage', 'python')">Python</DropdownMenuItem>
-          <DropdownMenuItem @click="emit('changeLanguage', 'r')">R</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </AtlasButton>
+        </template>
+        <AtlasList role="menu">
+          <AtlasListItem role="menuitem" @click="emit('changeLanguage', 'python')">Python</AtlasListItem>
+          <AtlasListItem role="menuitem" @click="emit('changeLanguage', 'r')">R</AtlasListItem>
+        </AtlasList>
+      </AtlasMenu>
       <span v-else class="px-2 text-[11px] font-medium text-primary select-none">Markdown</span>
 
-      <Button
+      <AtlasButton
         v-if="isCodeCell(cell)"
         variant="ghost"
-        size="icon"
-        class="h-6 w-6"
+        size="xs"
+        class="notebook-icon"
         :disabled="!kernelReady"
         title="Run cell (Shift+Enter)"
+        aria-label="Run cell (Shift+Enter)"
         @click.stop="emit('run')"
       >
         <Play class="h-4 w-4" />
-      </Button>
+      </AtlasButton>
 
-      <Button
+      <AtlasButton
         variant="ghost"
-        size="icon"
-        class="h-6 w-6"
+        size="xs"
+        class="notebook-icon"
         :disabled="!canMoveUp"
         title="Move up"
+        aria-label="Move up"
         @click.stop="emit('moveUp')"
       >
         <ChevronUp class="h-4 w-4" />
-      </Button>
+      </AtlasButton>
 
-      <Button
+      <AtlasButton
         variant="ghost"
-        size="icon"
-        class="h-6 w-6"
+        size="xs"
+        class="notebook-icon"
         :disabled="!canMoveDown"
         title="Move down"
+        aria-label="Move down"
         @click.stop="emit('moveDown')"
       >
         <ChevronDown class="h-4 w-4" />
-      </Button>
+      </AtlasButton>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger>
-          <Button variant="ghost" size="icon" class="h-6 w-6" aria-label="Cell actions" @click.stop>
+      <AtlasMenu location="bottom end">
+        <template #activator="{ props: trigger }">
+          <AtlasButton v-bind="trigger" variant="ghost" size="xs" class="notebook-icon" aria-label="Cell actions" @click.stop>
             <MoreHorizontal class="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+          </AtlasButton>
+        </template>
+        <AtlasList role="menu">
           <template v-if="isCodeCell(cell) && kernelReady">
-            <DropdownMenuItem @click="emit('run')">
-              <Play class="mr-2 h-4 w-4" />
+            <AtlasListItem role="menuitem" @click="emit('run')">
+              <Play class="mr-2 inline-block h-4 w-4" />
               Run cell
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
+            </AtlasListItem>
+            <AtlasDivider />
           </template>
-          <DropdownMenuItem @click="emit('duplicate')">
-            <Copy class="mr-2 h-4 w-4" />
+          <AtlasListItem role="menuitem" @click="emit('duplicate')">
+            <Copy class="mr-2 inline-block h-4 w-4" />
             Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem class="text-destructive focus:text-destructive" @click="emit('delete')">
-            <Trash2 class="mr-2 h-4 w-4" />
+          </AtlasListItem>
+          <AtlasDivider />
+          <AtlasListItem role="menuitem" class="text-error" @click="emit('delete')">
+            <Trash2 class="mr-2 inline-block h-4 w-4" />
             Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </AtlasListItem>
+        </AtlasList>
+      </AtlasMenu>
     </div>
 
     <div class="py-2">

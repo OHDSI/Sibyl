@@ -2,6 +2,7 @@
 <div id="root"></div>
 <script type="module">
   import { createApp } from 'vue'
+  import { notebookUi } from '/src/standalone.ts'
   import Notebook from '/src/components/notebook/Notebook.vue'
   import { PyodideKernel } from '/src/kernels/pyodide/PyodideKernel.ts'
   import { WebRKernel } from '/src/kernels/webr/WebRKernel.ts'
@@ -21,5 +22,5 @@
     },
     kernels: [kernel],
     defaultKernelConfig: isR ? { type: 'webr' } : { type: 'pyodide', indexUrl: location.origin + '/node_modules/pyodide/' },
-  }).mount('#root')
+  }).use(notebookUi).mount('#root')
 </script>

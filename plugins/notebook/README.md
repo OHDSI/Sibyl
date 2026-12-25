@@ -1,43 +1,49 @@
-# React Notebook
+# Vue Notebook
 
-A lightweight, reusable React notebook component supporting Python, R, and Markdown cells with pluggable kernel backends.
+A reusable Vue 3 notebook component supporting Python, R, and Markdown cells with pluggable kernel backends.
 
 ## Features
 
 - **Multi-language support**: Python (via Pyodide), R (via WebR), and Markdown cells
 - **Pluggable kernels**: In-browser execution with Pyodide/WebR or remote Jupyter servers
 - **Real-time output streaming**: See results as they're generated
-- **Drag-and-drop cell reordering**: Intuitive cell management with @dnd-kit
+- **Drag-and-drop cell reordering**: Intuitive cell management with Vue Draggable
 - **Jupyter notebook compatibility**: Import/export .ipynb files
 - **Undo/redo support**: Full history tracking for notebook operations
 - **Keyboard shortcuts**: Jupyter-style shortcuts for efficient editing
 - **Syntax highlighting**: CodeMirror 6 with Python and R support
 - **Performance optimized**: Content-visibility virtualization for large notebooks
 
-## Installation
+## Installation and hosting
 
-```bash
-npm install
+Set up read access to the OHDSI GitHub Packages registry for `@ohdsi/atlas-ui`
+and run `npm ci` in `plugins/notebook`. The standalone demo (`npm run dev`)
+and example install the Atlas theme through `src/standalone.ts`.
+
+The notebook component requires a Vuetify 3 provider. The Sibyl plugin already
+installs one, preferring the shell's defaults. When embedding the source, resolve
+`vue`, `vuetify` and `@ohdsi/atlas-ui` to one copy each. Keep the standalone
+entry and Tailwind preflight out of the host bundle. The plugin loads only the
+theme and utilities used for editor layout.
+
+```ts
+import { createApp } from 'vue'
+import { createVuetify } from 'vuetify'
+import { buildVuetifyOptions } from '@ohdsi/atlas-ui'
+import { Notebook, PyodideKernel, createEmptyNotebook } from '@trex/notebook'
+
+createApp(Notebook, {
+  initialData: createEmptyNotebook(),
+  kernels: [new PyodideKernel()],
+  defaultKernelConfig: { type: 'pyodide' },
+}).use(createVuetify(buildVuetifyOptions())).mount('#root')
 ```
 
-## Quick Start
-
-```tsx
-import { Notebook, PyodideKernel, createEmptyNotebook } from 'react-notebook'
-
-const kernel = new PyodideKernel()
-
-function App() {
-  return (
-    <Notebook
-      initialData={createEmptyNotebook()}
-      kernels={[kernel]}
-      defaultKernelConfig={{ type: 'pyodide' }}
-      onChange={(data) => console.log('Notebook changed:', data)}
-    />
-  )
-}
-```
+Atlas provides the toolbar, menus, language and kernel choices, cell actions,
+and output expansion. Inline Lucide icons work without a host font. CodeMirror
+handles source editing and keyboard interaction. Markdown, rich cell output
+and drag handles retain their notebook-specific rendering. The plugin uses a
+hidden native file input to open local `.ipynb` files from its Atlas Import button.
 
 ## Development
 
@@ -68,8 +74,8 @@ npm run build
 
 ```
 src/
-├── components/notebook/   # React components (Notebook, Cell, CodeCell, etc.)
-├── hooks/                 # React hooks (useNotebook, useKernel, useCellExecution)
+├── components/notebook/   # Vue components (Notebook, Cell, CodeCell, etc.)
+├── hooks/                 # Vue composables (useNotebook, useKernel, useCellExecution)
 ├── kernels/               # Kernel implementations (Pyodide, WebR, Jupyter)
 ├── types/                 # TypeScript type definitions
 └── utils/                 # Serialization utilities
@@ -86,7 +92,7 @@ tests/
 ### Pyodide (In-Browser Python)
 
 ```tsx
-import { PyodideKernel } from 'react-notebook'
+import { PyodideKernel } from '@trex/notebook'
 
 const kernel = new PyodideKernel()
 
@@ -100,7 +106,7 @@ await kernel.connect({
 ### WebR (In-Browser R)
 
 ```tsx
-import { WebRKernel } from 'react-notebook'
+import { WebRKernel } from '@trex/notebook'
 
 const kernel = new WebRKernel()
 
@@ -120,7 +126,7 @@ Cross-Origin-Embedder-Policy: require-corp
 ### Jupyter (Remote Server)
 
 ```tsx
-import { JupyterKernel } from 'react-notebook'
+import { JupyterKernel } from '@trex/notebook'
 
 const kernel = new JupyterKernel()
 
@@ -135,7 +141,7 @@ await kernel.connect({
 ## Import/Export
 
 ```tsx
-import { toIpynb, fromIpynb, serializeIpynb, parseIpynb } from 'react-notebook'
+import { toIpynb, fromIpynb, serializeIpynb, parseIpynb } from '@trex/notebook'
 
 // Export to .ipynb format
 const ipynb = toIpynb(notebookData)
@@ -177,30 +183,33 @@ const data = parseIpynb(jsonString)
 | `readOnly` | `boolean` | Disable editing (default: false) |
 | `virtualizationThreshold` | `number` | Cell count for virtualization (default: 50) |
 
-### NotebookHandle (ref)
+### Exposed notebook methods
 
 ```tsx
-const notebookRef = useRef<NotebookHandle>(null)
+import { useTemplateRef } from 'vue'
+import { Notebook } from '@trex/notebook'
+
+const notebookRef = useTemplateRef<InstanceType<typeof Notebook>>('notebook')
 
 // Available methods
-notebookRef.current?.getNotebookData()
-notebookRef.current?.setNotebookData(data)
-notebookRef.current?.addCell('code', position, 'python')
-notebookRef.current?.deleteCell(cellId)
-notebookRef.current?.moveCell(cellId, newPosition)
-notebookRef.current?.runCell(cellId)
-notebookRef.current?.runAllCells()
-notebookRef.current?.interruptExecution()
-notebookRef.current?.undo()
-notebookRef.current?.redo()
+notebookRef.value?.getNotebookData()
+notebookRef.value?.setNotebookData(data)
+notebookRef.value?.addCell('code', position, 'python')
+notebookRef.value?.deleteCell(cellId)
+notebookRef.value?.moveCell(cellId, newPosition)
+notebookRef.value?.runCell(cellId)
+notebookRef.value?.runAllCells()
+notebookRef.value?.interruptExecution()
+notebookRef.value?.undo()
+notebookRef.value?.redo()
 ```
 
 ## Tech Stack
 
-- React 18 + TypeScript
+- Vue 3 + TypeScript
 - Vite
-- CodeMirror 6 (via @uiw/react-codemirror)
-- @dnd-kit for drag-and-drop
-- Tailwind CSS + shadcn/ui
+- CodeMirror 6
+- Vue Draggable for drag-and-drop
+- Atlas UI, Vuetify and Tailwind CSS
 - Vitest + Playwright for testing
 

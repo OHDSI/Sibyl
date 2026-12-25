@@ -25,6 +25,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    server: { deps: { inline: ['vuetify', '@ohdsi/atlas-ui'] } },
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
