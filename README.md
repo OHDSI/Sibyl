@@ -5,6 +5,7 @@ package (its own `package.json`, build and tests) loaded by the trex backend via
 its `trex.ui.routes` registration.
 
 See the [Atlas UI guide](plugins/atlas) for component choices, screenshots and CI checks.
+See the [study execution and Cohort Discovery migration plan](docs/plans/sibyl-execution.md) for proposed work and release criteria.
 
 ## Plugins
 
