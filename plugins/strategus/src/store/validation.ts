@@ -4,8 +4,7 @@ import type { SidebarItem, SidebarModule, ValidationResult } from '../models/Val
 
 const disabled: ValidationResult = { status: 'neutral', message: 'Disabled' };
 
-export function useValidation() {
-  const store = useStrategusStore();
+export function useValidation(store = useStrategusStore()) {
 
   // ── Section validators ─────────────────────────────────────────────────────
 

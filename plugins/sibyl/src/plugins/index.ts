@@ -4,6 +4,7 @@ import { PluginLoader } from './core/PluginLoader'
 import { setupPluginIsolation } from './core/PluginIsolation'
 import { createHostMessageBus } from './messaging/HostMessageBus'
 import { AuthContext } from '@/models/PluginModels'
+import { configurePythia, PYTHIA_ID } from './pythia'
 import { logger } from '@/utils/logger'
 
 let pluginLoader: PluginLoader | null = null
@@ -20,6 +21,9 @@ export async function initializePluginFramework(authContext: AuthContext): Promi
     const manifest = await pluginConfigService.loadConfig()
     logger.info('PluginFramework', `Loaded ${manifest.plugins.length} plugin(s)`)
 
+    configurePythia(manifest)
+    pluginConfigService.onChange(configurePythia)
+
     if (manifest.plugins.length === 0) {
       logger.info('PluginFramework', 'No plugins configured, skipping plugin loading')
       initialized = true
@@ -31,6 +35,8 @@ export async function initializePluginFramework(authContext: AuthContext): Promi
     ;(window as unknown as { __pluginRegistry: PluginRegistry }).__pluginRegistry = pluginRegistry
 
     for (const registration of manifest.plugins) {
+      // Pythia is a permission-gated parcel, never a routed application.
+      if (registration.id === PYTHIA_ID) continue
       const messageBus = createHostMessageBus(registration.id)
       const instance = pluginRegistry.registerPlugin(registration, authContext, messageBus)
       await pluginLoader.loadPlugin(instance)

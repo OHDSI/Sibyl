@@ -6,15 +6,19 @@
     </v-main>
     <template v-if="!isLoginRoute">
       <SettingsPanel />
+      <PythiaHost v-if="pythiaConfig" />
     </template>
   </v-app>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
+import { pythiaConfig } from '@/plugins/pythia'
 import NavBar from '@/components/NavBar.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
+
+const PythiaHost = defineAsyncComponent(() => import('@/plugins/components/PythiaHost.vue'))
 
 // The login screen is a focused, full-page card (like Atlas3's login modal) —
 // hide the app nav there.

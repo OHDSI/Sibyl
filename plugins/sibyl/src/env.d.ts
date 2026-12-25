@@ -12,6 +12,8 @@ interface Window {
   __pluginLoader?: { retryPlugin: (id: string) => void }
   __pluginRegistry?: unknown
   __sibylWebApiUrl?: string
+  __sibylPythiaEnabled?: boolean
+  __pythiaClientTools?: { studySession?: string }
   __networkPluginConfig?: { proxyUrl?: string }
 }
 
