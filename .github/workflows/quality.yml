@@ -78,6 +78,10 @@ jobs:
         if: always()
         run: for file in tests/StrategusSpecBuilder-*.test.R; do Rscript "$file"; done
 
+      - name: Compare both builders with the R reference
+        if: always()
+        run: node --test tests/check-native-builders.mjs
+
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 25
