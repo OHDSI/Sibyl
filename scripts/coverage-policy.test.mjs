@@ -5,10 +5,10 @@ import { addedLines, countChanged, violations } from './coverage-policy.mjs';
 test('a single metric below the floor fails even when the others are perfect', () => {
   const totals = Object.fromEntries(['lines', 'statements', 'branches', 'functions']
     .map(key => [key, { covered: 100, total: 100 }]));
-  totals.lines.covered = 80;
+  totals.lines.covered = 99;
   assert.deepEqual(violations('central/api', totals), []);
   totals.lines.covered--;
-  assert.deepEqual(violations('central/api', totals), ['central/api lines (79/100) below 80%']);
+  assert.deepEqual(violations('central/api', totals), ['central/api lines (98/100) below 99%']);
   totals.lines = { covered: 0, total: 0 };
   assert.equal(violations('central/api', totals).length, 1);
 });

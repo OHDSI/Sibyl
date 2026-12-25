@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 // Percentages in the same order as coverage-summary.mjs, rounded down.
 const metrics = ['lines', 'statements', 'branches', 'functions'];
 const floors = {
-  'central/api': [80, 80, 77, 88],
+  'central/api': [99, 99, 92, 98],
   'central/shared': [95, 95, 50, 25],
   'central/web': [91, 91, 91, 70],
   'plugins/network': [93, 93, 78, 86],
