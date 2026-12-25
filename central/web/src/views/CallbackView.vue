@@ -1,11 +1,12 @@
 <template>
   <div class="text-center mt-16">
-    <v-progress-circular v-if="!error" indeterminate />
-    <v-alert v-else type="error" variant="tonal">{{ error }}</v-alert>
+    <AtlasProgressCircular v-if="!error" indeterminate />
+    <AtlasAlert v-else severity="danger" variant="tonal">{{ error }}</AtlasAlert>
   </div>
 </template>
 
 <script setup lang="ts">
+import { AtlasAlert, AtlasProgressCircular } from '@ohdsi/atlas-ui';
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { handleCallback } from '../auth/session';

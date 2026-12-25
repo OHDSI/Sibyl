@@ -1,26 +1,22 @@
 <template>
-  <v-dialog v-model="open" max-width="560">
-    <template #activator="{ props }">
-      <v-btn v-bind="props" prepend-icon="mdi-plus">New study</v-btn>
+  <AtlasButton icon="mdi-plus" @click="open = true">New study</AtlasButton>
+  <AtlasDialog v-model="open" title="New study" :persistent="busy" :show-close="!busy">
+    <AtlasTextField v-model="name" label="Name" />
+    <AtlasTextField v-model="version" label="Version" />
+    <AtlasTextField v-model="description" label="Description" multiline variant="outlined" :rows="2" />
+    <!-- Atlas UI has no file picker. Keep native File objects for the signed PUT requests. -->
+    <v-file-input v-model="strategus" label="strategus.json" accept=".json" variant="outlined" density="compact"
+      prepend-icon="" prepend-inner-icon="mdi-paperclip" />
+    <v-file-input v-model="renvLock" label="renv.lock" variant="outlined" density="compact"
+      prepend-icon="" prepend-inner-icon="mdi-paperclip" />
+    <template #actions>
+      <AtlasButton :loading="busy" :disabled="!canSubmit" @click="submit">Create draft</AtlasButton>
     </template>
-    <v-card class="pa-4">
-      <v-card-title>New study</v-card-title>
-      <v-card-text>
-        <v-text-field v-model="name" label="Name" />
-        <v-text-field v-model="version" label="Version" />
-        <v-textarea v-model="description" label="Description" rows="2" />
-        <v-file-input v-model="strategus" label="strategus.json" accept=".json" />
-        <v-file-input v-model="renvLock" label="renv.lock" />
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn :loading="busy" :disabled="!canSubmit" @click="submit">Create draft</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  </AtlasDialog>
 </template>
 
 <script setup lang="ts">
+import { AtlasButton, AtlasDialog, AtlasTextField } from '@ohdsi/atlas-ui';
 import { ref, computed } from 'vue';
 import { useStudiesStore } from '../stores/studies';
 

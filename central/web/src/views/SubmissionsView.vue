@@ -1,30 +1,50 @@
 <template>
   <div>
     <h1 class="text-h5 mb-4">Submissions</h1>
-    <v-text-field v-model="studyId" label="Study ID" append-inner-icon="mdi-magnify" @keyup.enter="load" />
-    <v-table v-if="store.items.length">
-      <thead>
-        <tr><th>Site</th><th>Version</th><th>Status</th><th>Files</th><th /></tr>
-      </thead>
-      <tbody>
-        <tr v-for="s in store.items" :key="submissionId(s)">
-          <td>{{ s.siteId }}</td>
-          <td>{{ s.version }}</td>
-          <td><v-chip>{{ s.status }}</v-chip></td>
-          <td>{{ s.files.length }}</td>
-          <td class="text-right">
-            <v-btn size="small" variant="text" @click="download(s)">Download</v-btn>
-          </td>
-        </tr>
-      </tbody>
-    </v-table>
+    <AtlasTextField
+      v-model="studyId"
+      label="Study ID"
+      append-icon="mdi-magnify"
+      @click:append-inner="load"
+      @keyup.enter="load"
+    />
+    <AtlasCard v-if="store.items.length" padding="none" class="overflow-hidden">
+      <AtlasDataTable
+        caption="Submissions"
+        :headers="headers"
+        :items="store.items"
+        :item-value="submissionId"
+        :items-per-page="-1"
+        hide-default-footer
+        disable-sort
+      >
+        <template #item.status="{ item }">
+          <AtlasChip :tone="item.status === 'complete' ? 'success' : item.status === 'failed' ? 'danger' : 'warning'">
+            {{ item.status }}
+          </AtlasChip>
+        </template>
+        <template #item.files="{ item }">{{ item.files.length }}</template>
+        <template #item.actions="{ item }">
+          <AtlasButton size="sm" variant="ghost" @click="download(item)">Download</AtlasButton>
+        </template>
+      </AtlasDataTable>
+    </AtlasCard>
   </div>
 </template>
 
 <script setup lang="ts">
+import { AtlasButton, AtlasCard, AtlasChip, AtlasDataTable, AtlasTextField } from '@ohdsi/atlas-ui';
 import { ref } from 'vue';
 import type { Submission } from '@central/shared';
 import { useSubmissionsStore, submissionId } from '../stores/submissions';
+
+const headers = [
+  { key: 'siteId', title: 'Site' },
+  { key: 'version', title: 'Version' },
+  { key: 'status', title: 'Status' },
+  { key: 'files', title: 'Files' },
+  { key: 'actions', title: 'Actions', align: 'end' as const },
+];
 
 const store = useSubmissionsStore();
 const studyId = ref('');

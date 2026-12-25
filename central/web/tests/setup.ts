@@ -34,3 +34,12 @@ if (typeof globalThis.localStorage === 'undefined') {
     });
   }
 }
+
+// Vuetify observes element size. jsdom does not implement layout.
+if (typeof ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

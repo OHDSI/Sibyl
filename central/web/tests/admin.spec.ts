@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
+import { AtlasTextField } from '@ohdsi/atlas-ui';
+import { VFileInput } from 'vuetify/components/VFileInput';
+import { vuetify } from '../src/plugins/vuetify';
 import NewStudy from '../src/components/NewStudyDialog.vue';
 import Register from '../src/components/RegisterSiteDialog.vue';
 import Studies from '../src/views/StudiesView.vue';
@@ -14,30 +17,25 @@ enableAutoUnmount(afterEach);
 beforeEach(() => { setActivePinia(createPinia()); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-// Keep the views and Pinia stores real. Render dialog content inline for jsdom.
-const field = { props: ['modelValue'], template: '<input />' };
-const upload = { ...field };
-const slot = { template: '<div><slot /></div>' };
-const options = { global: { stubs: {
-  VTextField: field, VTextarea: { ...field }, VFileInput: upload,
-  VBtn: { template: '<button><slot /></button>' },
-  VTable: { template: '<table><slot /></table>' },
-  VDialog: slot, VCard: slot, VCardTitle: slot, VCardText: slot, VCardActions: slot,
-  VSpacer: true, VChip: slot, VAlert: slot,
-} } };
+// Render dialog content inline, but exercise Atlas inputs, buttons and table slots.
+const options = { global: {
+  plugins: [vuetify],
+  stubs: { VDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' } },
+} };
 
 it('requires both uploads and creates exactly one draft with the selected files', async () => {
   const create = vi.spyOn(useStudiesStore(), 'createWithUploads').mockResolvedValue(undefined as never);
   const view = mount(NewStudy, options);
-  const button = view.get('button');
+  await view.get('button').trigger('click');
+  const button = view.findAll('button').find(b => b.text() === 'Create draft')!;
   const spec = new File(['{}'], 'strategus.json');
   const lock = new File(['{}'], 'renv.lock');
-  const fields = view.findAllComponents(field);
+  const fields = view.findAllComponents(AtlasTextField);
   fields[0].vm.$emit('update:modelValue', 'Incidence');
-  view.findAllComponents(upload)[0].vm.$emit('update:modelValue', [spec]);
+  view.findAllComponents(VFileInput)[0].vm.$emit('update:modelValue', [spec]);
   await flushPromises();
   expect(button.attributes('disabled')).toBeDefined();
-  view.findAllComponents(upload)[1].vm.$emit('update:modelValue', lock);
+  view.findAllComponents(VFileInput)[1].vm.$emit('update:modelValue', lock);
   await flushPromises();
   await button.trigger('click');
   expect(create.mock.calls).toEqual([[{ name: 'Incidence', description: '', version: '1.0.0' }, spec, lock]]);
@@ -70,10 +68,10 @@ it('requires confirmation before removing a site', async () => {
   expect(approve).toHaveBeenCalledWith('s');
   await click('Enable');
   expect(status).toHaveBeenCalledWith('s', 'active');
-  await view.get('[icon="mdi-delete"]').trigger('click');
+  await view.get('[aria-label="Delete Clinic"]').trigger('click');
   await click('Cancel');
   expect(remove).not.toHaveBeenCalled();
-  await view.get('[icon="mdi-delete"]').trigger('click');
+  await view.get('[aria-label="Delete Clinic"]').trigger('click');
   await click('Delete');
   expect(remove.mock.calls).toEqual([['s']]);
 });
@@ -82,11 +80,14 @@ it('clears issued credentials after the operator closes registration', async () 
   const store = useSitesStore();
   vi.spyOn(store, 'register').mockResolvedValue({ clientSecret: 'once', cognitoClientId: 'demo' } as Awaited<ReturnType<typeof store.register>>);
   const view = mount(Register, options);
-  await view.get('button').trigger('click');
+  const click = (name: string) => view.findAll('button').find(b => b.text() === name)!.trigger('click');
+  await click('Register site');
+  await click('Create');
   await flushPromises();
-  const values = () => view.findAllComponents(field).map(f => f.props('modelValue'));
+  const values = () => view.findAllComponents(AtlasTextField).map(f => f.props('modelValue'));
   expect(values()).toContain('once');
-  await view.get('button').trigger('click');
+  await click('Done');
+  await click('Register site');
   expect(values()).toEqual(['', '']);
 });
 
@@ -99,10 +100,10 @@ it('ignores empty queries and downloads each file of the selected submission', a
   const view = mount(Submissions, options);
   await view.get('input').trigger('keyup.enter');
   expect(load).not.toHaveBeenCalled();
-  view.getComponent(field).vm.$emit('update:modelValue', 'a');
+  view.getComponent(AtlasTextField).vm.$emit('update:modelValue', 'a');
   await view.get('input').trigger('keyup.enter');
   expect(load.mock.calls).toEqual([['a']]);
-  await view.get('button').trigger('click');
+  await view.get('tbody button').trigger('click');
   await flushPromises();
   expect(urls).toHaveBeenCalledWith('a__s__3');
   expect(open).toHaveBeenCalledWith('/db', '_blank');
