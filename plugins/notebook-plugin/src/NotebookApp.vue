@@ -16,6 +16,7 @@
             :id="activeId"
             @back="goToList"
             @saved="onSaved"
+            @active-change="onActiveChange"
           />
         </div>
       </div>
@@ -69,6 +70,35 @@ function readHashQuery(): URLSearchParams {
   const hash = window.location.hash || "";
   const i = hash.indexOf("?");
   return i >= 0 ? new URLSearchParams(hash.slice(i + 1)) : new URLSearchParams();
+}
+
+// Keeps the deep link in step with the notebook on screen, so a reload or a
+// copied URL opens that notebook rather than the one the page was entered with.
+// The entry is replaced in place: switching notebooks is not a navigation, and
+// Back should still leave the notebook page. The host's only navigation
+// message ("navigation:request") always pushes, hence history directly.
+function writeHashQuery(query: string): void {
+  const hash = window.location.hash || "";
+  // No hash route means a host this deep link does not work under anyway.
+  if (!hash.startsWith("#/")) return;
+  const i = hash.indexOf("?");
+  const next = `${i >= 0 ? hash.slice(0, i) : hash}?${query}`;
+  if (next === hash) return;
+  // vue-router keeps its position in history.state and writes `current` back
+  // to this entry's URL on its next push, so it has to follow the new URL.
+  const state: unknown = window.history.state;
+  const nextState =
+    state && typeof state === "object" && typeof (state as { current?: unknown }).current === "string"
+      ? { ...state, current: next.slice(1) }
+      : state;
+  window.history.replaceState(nextState, "", next);
+}
+
+function onActiveChange(id: string | null): void {
+  activeId.value = id;
+  // After a delete nothing is open; ?new=1 is the only other state this page
+  // has, and it stops a reload from asking for the deleted notebook.
+  writeHashQuery(id ? `open=${encodeURIComponent(id)}` : "new=1");
 }
 
 // Deep-link: the Studies "Local" tab navigates here with ?open=<rowId> or

@@ -136,3 +136,63 @@ describe('useValidation', () => {
     expect(validation.canExport.value).toBe(false);
   });
 });
+
+describe('export eligibility after editing a valid study', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    const store = useStrategusStore();
+    store.studyName = 'Incidence';
+    store.enabledModules.CohortMethod = false;
+    store.enabledModules.SCCS = false;
+    store.cohorts = [
+      { cohortId: 1, cohortName: 'Target', role: 'Target', subjectCount: null, cohortDefinition: '' },
+      { cohortId: 2, cohortName: 'Outcome', role: 'Outcome', subjectCount: null, cohortDefinition: '' },
+    ];
+    store.outcomes = [{ cohortId: 2, cleanWindow: 0 }];
+    store.timeAtRisk[0].label = 'Follow-up';
+    expect(useValidation().canExport.value).toBe(true);
+  });
+
+  it('accepts zero clean days and prioritizes negative windows over a missing name', () => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    store.outcomes[0].cleanWindow = -1;
+    expect(validation.canExport.value).toBe(false);
+    store.studyName = '   ';
+    expect(validation.statusFor('study').status).toBe('error');
+    store.outcomes[0].cleanWindow = 0;
+    expect(validation.statusFor('study').status).toBe('warning');
+    expect(validation.canExport.value).toBe(false);
+    store.studyName = 'Restored';
+    expect(validation.canExport.value).toBe(true);
+  });
+
+  it('requires at least one labelled time-at-risk window', () => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    store.timeAtRisk[0].label = '  ';
+    expect(validation.moduleStatus('cohortIncidence').status).toBe('warning');
+    expect(validation.canExport.value).toBe(false);
+    store.timeAtRisk.push({ ...store.timeAtRisk[0], label: 'Second window' });
+    expect(validation.canExport.value).toBe(true);
+  });
+
+  it.each(['CohortMethod', 'SCCS'] as const)('requires a comparison when enabling %s', (name) => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    store.toggleModule(name);
+    expect(validation.statusFor('comparisons').status).toBe('warning');
+    expect(validation.canExport.value).toBe(false);
+    store.toggleModule(name);
+    expect(validation.canExport.value).toBe(true);
+  });
+
+  it('blocks export when an enabled module is incomplete even with valid design sections', () => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    store.cohorts = store.cohorts.filter(c => c.role !== 'Outcome');
+    expect(validation.statusFor('study').status).toBe('valid');
+    expect(validation.statusFor('modules').status).toBe('warning');
+    expect(validation.canExport.value).toBe(false);
+  });
+});

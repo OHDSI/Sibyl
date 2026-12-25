@@ -439,6 +439,7 @@ describe("NotebookEditorView", () => {
         content: { cells: [{ id: "edited" }], metadata: {} },
       });
       expect(storeApi.get).toHaveBeenLastCalledWith("n3");
+      expect(w.emitted("active-change")).toEqual([["n3"]]);
     });
   });
 
@@ -448,5 +449,91 @@ describe("NotebookEditorView", () => {
     await flushPromises();
     expect(w.text()).not.toContain("Read-only");
     expect(byLabel(w, "Save")).toBeTruthy();
+  });
+
+  // The parent keeps the page URL's ?open= in step with these (issue 3805).
+  describe("active-change", () => {
+    it("does not emit for the notebook it was mounted with", async () => {
+      const w = view("n1");
+      await flushPromises();
+      expect(w.emitted("active-change")).toBeFalsy();
+    });
+
+    it("emits the picked notebook's id", async () => {
+      const w = view("n1");
+      await flushPromises();
+      await w.find("select").setValue("n2");
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([["n2"]]);
+    });
+
+    it("does not emit when a dirty switch is cancelled", async () => {
+      const w = view("n1");
+      await flushPromises();
+      edit(w);
+      await flushPromises();
+      await w.find("select").setValue("n2");
+      await flushPromises();
+      await w.findAll('[role="dialog"] .actions button')[0].trigger("click");
+      await flushPromises();
+      expect(w.emitted("active-change")).toBeFalsy();
+    });
+
+    it("emits after a dirty switch is confirmed", async () => {
+      const w = view("n1");
+      await flushPromises();
+      edit(w);
+      await flushPromises();
+      await w.find("select").setValue("n2");
+      await flushPromises();
+      await w.findAll('[role="dialog"] .actions button')[1].trigger("click");
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([["n2"]]);
+    });
+
+    it("emits the new notebook's id after New", async () => {
+      const w = view("n1");
+      await flushPromises();
+      await byLabel(w, "New").trigger("click");
+      await w.find('[role="dialog"] input').setValue("Fresh");
+      await w.findAll('[role="dialog"] .actions button')[1].trigger("click");
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([["n3"]]);
+    });
+
+    it("emits the new notebook's id when created from the ?new=1 deep link", async () => {
+      const w = view(null);
+      await flushPromises();
+      await w.find('[role="dialog"] input').setValue("Fresh");
+      await w.findAll('[role="dialog"] .actions button')[1].trigger("click");
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([["n3"]]);
+    });
+
+    it("emits the imported notebook's id", async () => {
+      const w = view("n1");
+      await flushPromises();
+      await selectFile(w, "note.ipynb", JSON.stringify({ cells: [], metadata: {} }));
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([["n3"]]);
+    });
+
+    it("emits null after the active notebook is deleted", async () => {
+      const w = view("n1");
+      await flushPromises();
+      await byLabel(w, "Delete").trigger("click");
+      await w.findAll('[role="dialog"] .actions button')[1].trigger("click");
+      await flushPromises();
+      expect(w.emitted("active-change")).toEqual([[null]]);
+    });
+
+    it("does not emit on save or on a sync reload", async () => {
+      const w = view("n1");
+      await flushPromises();
+      await byLabel(w, "Save").trigger("click");
+      w.findComponent({ name: "SyncFromRemoteButton" }).vm.$emit("synced");
+      await flushPromises();
+      expect(w.emitted("active-change")).toBeFalsy();
+    });
   });
 });

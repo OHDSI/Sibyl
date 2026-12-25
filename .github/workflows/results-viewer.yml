@@ -32,6 +32,9 @@ jobs:
           # @ohdsi/atlas-ui is served from GitHub Packages, which requires auth
           # even for reads; without a token npm install 401s.
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Unit test
+        working-directory: plugins/results-viewer
+        run: npm test
       - name: Build (JS bundle only)
         working-directory: plugins/results-viewer
         run: npm run build

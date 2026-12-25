@@ -12,6 +12,7 @@
     "@ohdsi:registry": "https://npm.pkg.github.com"
   },
   "scripts": {
+    "test:coverage": "node ../../scripts/test-coverage.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:sibyl": "STRATEGUS_OUT_DIR=../sibyl/public/plugins/strategus-plugin vite build",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.4",
+    "@vitest/coverage-v8": "3.2.4",
     "jsdom": "^26.0.0",
     "single-spa-vue": "^3.0.0",
     "typescript": "^5.9.0",

@@ -1,0 +1,71 @@
+name: Coverage
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
+  pull_request:
+    paths:
+      - 'scripts/*coverage*.mjs'
+      - '.github/workflows/coverage.yml'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [central/api, central/shared, central/web, plugins/network, plugins/notebook, plugins/notebook-plugin, plugins/results-viewer, plugins/sibyl, plugins/strategus, plugins/studies]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
+      - name: Install local dependencies
+        if: matrix.package == 'plugins/notebook-plugin'
+        run: npm ci --prefix plugins/notebook
+      - name: Install shared schemas
+        if: matrix.package == 'central/api' || matrix.package == 'central/web'
+        run: npm ci --prefix central/shared
+      - name: Install
+        working-directory: ${{ matrix.package }}
+        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Unit tests with coverage
+        working-directory: ${{ matrix.package }}
+        run: npm run test:coverage
+      - name: Preserve the package path in the report
+        if: always()
+        run: |
+          mkdir -p "reports/${{ matrix.package }}"
+          cp -r "${{ matrix.package }}/coverage" "reports/${{ matrix.package }}/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ strategy.job-index }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 14
+
+  summary:
+    if: always()
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/coverage-summary.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: reports
+      - run: node scripts/coverage-summary.mjs reports >> "$GITHUB_STEP_SUMMARY"
