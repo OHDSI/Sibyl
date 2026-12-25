@@ -94,3 +94,14 @@ it('protects direct links and hides the admin menu again after logout', async ()
   expect(router.currentRoute.value.path).toBe('/login');
   expect(view.text()).not.toContain('Submissions');
 });
+
+it('shows a safe sign-in error for an exchange rejected without an Error object', async () => {
+  pendingLogin();
+  request.mockRejectedValueOnce('untrusted provider details');
+  await router.push('/callback' + callback);
+  const view = mount(Callback, { global });
+  await flushPromises();
+  expect(view.text()).toBe('sign-in failed');
+  expect(getToken()).toBeNull();
+  expect(router.currentRoute.value.path).toBe('/callback');
+});
