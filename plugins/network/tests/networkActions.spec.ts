@@ -41,6 +41,11 @@ function serve(...responses: Response[]) {
 }
 
 async function showStudies() {
+  // Load the catalog explicitly so this action test is independent of whether
+  // the host or the execution panel owns the initial fetch.
+  const store = useNetworkStore();
+  await store.loadStudies();
+  vi.spyOn(store, 'loadStudies').mockResolvedValue();
   render(StudiesToExecuteView, { global: { plugins: [createVuetify()] } });
   await flushPromises();
   expect(screen.getByText('Beta')).toBeTruthy();
