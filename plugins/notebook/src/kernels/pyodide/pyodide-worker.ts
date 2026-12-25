@@ -135,7 +135,7 @@ const MODULE_TO_PACKAGE: Record<string, string> = {
   msal: 'msal',
 }
 
-async function execute(id: string, code: string) {
+async function execute(id: string, code?: string) {
   if (!pyodide || !isInitialized) {
     sendMessage({
       type: 'error',
@@ -146,6 +146,13 @@ async function execute(id: string, code: string) {
         traceback: [],
       },
     })
+    return
+  }
+
+  // Run All includes blank code cells. The kernel waits for a terminal
+  // message with this request ID before it advances to the next cell.
+  if (!code) {
+    sendMessage({ type: 'status', id, data: { state: 'idle' } })
     return
   }
 
@@ -281,9 +288,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       await initialize(indexUrl, preloadPackages, envVars)
       break
     case 'execute':
-      if (code) {
-        await execute(id, code)
-      }
+      await execute(id, code)
       break
     case 'interrupt':
       // Currently handled by terminating the worker; SharedArrayBuffer could enable graceful interrupt
