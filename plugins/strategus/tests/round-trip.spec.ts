@@ -9,20 +9,13 @@
  * normalises certain fields (e.g. adds CohortGeneratorModule, rebuilds
  * subset definitions from comparisons). The goal is structural fidelity.
  *
- * Documented gaps / known deviations are noted inline with `it.skip`.
- *
- * Fixtures downloaded from github.com/ohdsi-studies:
- *   - tutorial-strategus-study.json  (TutorialStrategusStudy)
- *   - glp1-dili.json                 (Glp1Dili)
- *   - anti-vegf-kidney.json          (AntiVegfKidneyFailure)
- *   - semaglutide-naion-es.json      (SemaglutideNaion — ES-only spec)
- *
- * For a field-level deep-diff against 14 fixtures see `round-trip-deep.spec.ts`.
+ * All 14 study fixtures are checked in. The field-level comparisons live in
+ * round-trip-deep.spec.ts.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useStrategusStore } from '../src/store/useStrategusStore';
 import { deserializeSpec } from '../src/services/SpecDeserializer';
@@ -31,15 +24,12 @@ import type { AnalysisSpecification } from '../src/models/AnalysisSpec';
 
 const FIXTURES_DIR = join(__dirname, 'fixtures');
 
-function loadFixture(name: string): AnalysisSpecification | null {
-  const path = join(FIXTURES_DIR, name);
-  if (!existsSync(path)) return null;
-  const text = readFileSync(path, 'utf8');
-  if (text.trim() === '404: Not Found') return null;
-  const parsed = JSON.parse(text) as Record<string, unknown>;
-  // Minimal validation: must have moduleSpecifications
-  if (!Array.isArray(parsed.moduleSpecifications)) return null;
-  return parsed as unknown as AnalysisSpecification;
+function loadFixture(name: string): AnalysisSpecification {
+  const parsed = JSON.parse(readFileSync(join(FIXTURES_DIR, name), 'utf8'));
+  if (!Array.isArray(parsed.moduleSpecifications) || !Array.isArray(parsed.sharedResources)) {
+    throw new Error('Invalid study fixture ' + name);
+  }
+  return parsed;
 }
 
 function extractCohorts(spec: AnalysisSpecification): Array<{ cohortId: number }> {
@@ -68,35 +58,23 @@ function getModuleSet(spec: AnalysisSpecification): Set<string> {
 // Fixture catalogue
 // ---------------------------------------------------------------------------
 
-interface FixtureDescriptor {
-  file: string;
-  /** Description of why a module appears in orig but not reserialised, or vice-versa */
-  knownModuleGaps?: string;
-  /** If true, the spec has no CohortDefinitionSharedResources (e.g. ES-only specs) */
-  noCohortSR?: boolean;
-}
-
-const FIXTURES: FixtureDescriptor[] = [
-  {
-    file: 'tutorial-strategus-study.json',
-    // PLP appears in original; after round-trip it is preserved because
-    // PatientLevelPredictionModule is recognised and roundtripped.
-  },
-  {
-    file: 'glp1-dili.json',
-    // CD and SCCS not present in this study (only Characterization, CohortIncidence, CohortMethod)
-  },
-  {
-    file: 'anti-vegf-kidney.json',
-    // PLP settings are in legacy flat-array format (settings is an array, not {modelDesignList:[...]}),
-    // so the plugin cannot reconstruct the PLP design from this spec.
-    // The module is still recognised and preserved in the module set.
-  },
-  {
-    file: 'semaglutide-naion-es.json',
-    // ES-only spec with no sharedResources CohortDefinitionSharedResources.
-    noCohortSR: true,
-  },
+// Use an explicit catalogue so a missing fixture fails the suite instead of
+// quietly reducing the set of studies tested.
+const FIXTURES = [
+  'anti-vegf-kidney.json',
+  'breast-cancer-screen.json',
+  'dr-screening.json',
+  'endo-pcos.json',
+  'glp1-dili.json',
+  'howoften.json',
+  'mtx-sample.json',
+  'semaglutide-naion-cd.json',
+  'semaglutide-naion-es.json',
+  'strategus-template-es.json',
+  'strategus-template-full.json',
+  'testing-nc-legend.json',
+  'tutorial-demo-2024.json',
+  'tutorial-strategus-study.json',
 ];
 
 // ---------------------------------------------------------------------------
@@ -106,19 +84,12 @@ const FIXTURES: FixtureDescriptor[] = [
 describe('Real OHDSI spec round-trip', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  for (const descriptor of FIXTURES) {
-    const spec = loadFixture(descriptor.file);
+  for (const file of FIXTURES) {
+    const spec = loadFixture(file);
+    const synthesisOnly = spec.moduleSpecifications.length === 1 &&
+      spec.moduleSpecifications[0].module === 'EvidenceSynthesisModule';
 
-    // If the fixture file is missing (e.g. network unavailable during setup),
-    // skip all tests for this fixture rather than crashing the suite.
-    if (!spec) {
-      describe.skip(`${descriptor.file} (fixture not available)`, () => {
-        it('placeholder', () => {});
-      });
-      continue;
-    }
-
-    describe(descriptor.file, () => {
+    describe(file, () => {
       it('deserializes without throwing', () => {
         const store = useStrategusStore();
         expect(() => deserializeSpec(spec, store)).not.toThrow();
@@ -140,9 +111,15 @@ describe('Real OHDSI spec round-trip', () => {
         expect(newModules).toEqual(origModules);
       });
 
-      if (descriptor.noCohortSR) {
-        it.skip('preserves the cohort definitions (spec has no CohortDefinitionSharedResources)', () => {
-          // Skipped: this ES-only spec carries no cohort definitions.
+      if (synthesisOnly) {
+        it('exports an empty cohort resource for an evidence synthesis study', () => {
+          const store = useStrategusStore();
+          expect(spec.sharedResources).toEqual([]);
+          deserializeSpec(spec, store);
+          expect(serializeSpec(store).sharedResources).toEqual([{
+            attr_class: ['CohortDefinitionSharedResources', 'SharedResources'],
+            cohortDefinitions: [],
+          }]);
         });
       } else {
         it('preserves the cohort definitions', () => {
@@ -182,15 +159,14 @@ describe('Real OHDSI spec round-trip', () => {
         expect(reserialized.moduleSpecifications[0]?.module).toBe('CohortGeneratorModule');
       });
 
-      it('stores load cohorts into the store', () => {
-        if (descriptor.noCohortSR) return; // no cohorts to check
+      it('loads the original cohort count into the store', () => {
         const store = useStrategusStore();
         deserializeSpec(spec, store);
         const origCohortCount = extractCohorts(spec).length;
         expect(store.cohorts.length).toBe(origCohortCount);
       });
 
-      it('stores load negative controls into the store', () => {
+      it('loads the original negative control count into the store', () => {
         const store = useStrategusStore();
         deserializeSpec(spec, store);
         const origNcs = extractNcs(spec);
@@ -204,26 +180,19 @@ describe('Real OHDSI spec round-trip', () => {
 // Documented gaps
 // ---------------------------------------------------------------------------
 //
-// 1. anti-vegf-kidney.json — PLP settings in legacy flat-array format:
-//    The spec stores PatientLevelPredictionModule.settings as a bare JSON array
-//    (each element is a modelDesign object). The plugin expects
-//    settings = { modelDesignList: [...] }. The deserializer silently skips
-//    the PLP settings in this case, resulting in default PLP settings after
-//    import. The module itself IS preserved in the module set.
-//
-// 2. Subset definitions with definitionId < 1000:
+// 1. Subset definitions with definitionId < 1000:
 //    Real study specs generated by Strategus R package use definitionId 1..N
 //    for TCI-generated subset defs. The plugin skips those on import (only
 //    reconstructs user-defined subsets with id >= 1000) and rebuilds them
 //    from comparisons during export. This means subset def content may differ
 //    from the original but the cohort set and structure are preserved.
 //
-// 3. semaglutide-naion-es.json — ES-only spec:
+// 2. semaglutide-naion-es.json — ES-only spec:
 //    This spec has no sharedResources (no cohorts, no NCs). After round-trip,
 //    the serializer adds an empty CohortDefinitionSharedResources. This is
 //    structurally valid for Strategus even if the original had none.
 //
-// 4. CohortDiagnosticsModule attr_class order:
+// 3. CohortDiagnosticsModule attr_class order:
 //    Some real specs have attr_class as ['CohortDiagnosticsModuleSpecifications',
 //    'ModuleSpecifications'] (reversed vs our output). The deserializer only
 //    uses modSpec.module (not attr_class) for dispatch, so this is harmless.
