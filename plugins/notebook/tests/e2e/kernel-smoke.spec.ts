@@ -1,9 +1,59 @@
-import { test, expect } from '@playwright/test'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
 
-test('runs a Python cell with the installed Pyodide runtime', async ({ page }) => {
-  await page.goto('/tests/e2e/kernel.html')
-  const run = page.getByTitle('Run cell (Shift+Enter)')
-  await expect(run).toBeEnabled({ timeout: 45000 })
-  await run.click()
-  await expect(page.getByText('42', { exact: true })).toBeVisible({ timeout: 10000 })
+// WebR normally reads the worker, WebAssembly and R filesystem from its CDN.
+// Use the matching runtime shipped in the lockfile and keep package installs offline.
+test.beforeEach(async ({ context }) => {
+  await context.route(/^https:/, async route => {
+    const url = new URL(route.request().url())
+    if (url.hostname !== 'webr.r-wasm.org') return route.abort()
+    const asset = url.pathname.replace(/^\/v[\d.]+\//, '')
+    await route.fulfill({
+      path: join('node_modules/webr/dist', asset),
+      headers: { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' },
+    })
+  })
 })
+
+for (const example of [
+  {
+    language: 'python',
+    runtime: 'Pyodide',
+    setup: 'import sys\ntotal = 6 * 7\nprint(total)\nprint("review", file=sys.stderr)',
+    fail: 'raise ValueError("invalid cohort")',
+  },
+  {
+    language: 'r',
+    runtime: 'WebR',
+    setup: 'total <- 6 * 7\ncat(total, "\\n")\nmessage("review")',
+    fail: 'stop("invalid cohort")',
+  },
+]) {
+  test(`${example.runtime} displays streams and recovers from a failed cell without losing state`, async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.goto('/tests/e2e/kernel.html?language=' + example.language)
+    const run = page.getByTitle('Run cell (Shift+Enter)')
+    await expect(run).toBeEnabled({ timeout: 90_000 })
+
+    async function execute(source: string, count: number) {
+      const editor = page.locator('.cm-content')
+      await editor.click()
+      await editor.press('ControlOrMeta+a')
+      await page.keyboard.insertText(source)
+      await run.click()
+      await expect(page.getByText('[' + count + ']', { exact: true })).toBeVisible({ timeout: 20_000 })
+    }
+
+    await execute(example.setup, 1)
+    await expect(page.locator('pre').filter({ hasText: /^42\s*$/ })).toBeVisible()
+    await expect(page.locator('pre.text-destructive')).toHaveText('review')
+
+    await execute(example.fail, 2)
+    await expect(page.locator('.text-destructive').filter({ hasText: 'invalid cohort' }).first()).toBeVisible()
+    await expect(page.locator('pre.text-destructive')).toHaveCount(0)
+
+    await execute('total + 1', 3)
+    await expect(page.locator('pre')).toHaveText(['43'])
+    await expect(page.getByRole('button', { name: 'Run All' })).toBeEnabled()
+  })
+}
