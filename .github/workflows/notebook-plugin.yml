@@ -28,6 +28,8 @@ jobs:
         working-directory: plugins/notebook
         run: npm run typecheck
       - name: Unit test
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: plugins/notebook
         run: npm test
       - name: Integration test
@@ -59,7 +61,7 @@ jobs:
       - name: Typecheck
         working-directory: plugins/notebook-plugin
         run: npm run typecheck
-      - name: Unit test
+      - name: Unit test including the real WebR bootstrap excluded from coverage
         working-directory: plugins/notebook-plugin
         run: npm test
       - name: Build
