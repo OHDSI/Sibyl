@@ -111,7 +111,7 @@
   s
 }
 
-.rD2E_GET <- function(url, headers = list()) {
+.rD2E_GET <- function(url, headers = list(), optional = FALSE) {
   js_url <- .rD2E_js_escape(url)
 
   # Build setRequestHeader calls
@@ -142,6 +142,7 @@
   status <- webr::eval_js("globalThis._rD2E_s")
   body <- webr::eval_js("globalThis._rD2E_b")
 
+  if (optional && status == 404) return(list(mode = "legacy"))
   if (status != 200) {
     stop(paste0("HTTP GET failed with status ", status, ": ", body))
   }
@@ -344,11 +345,40 @@ create_cohort_definition <- function(name, description, cohort_definition) {
   return(result$content)
 }
 
+export_study_json <- function(analysisSpecification) {
+  .rD2E_to_json(analysisSpecification)
+}
+
 run_strategus_flow <- function(analysisSpecification,
                                executionSettings = NULL,
-                               options = list()) {
+                               options = list(), idempotency_key = NULL) {
   host <- Sys.getenv("TREX__ENDPOINT_URL")
   auth_token <- Sys.getenv("TREX__AUTHORIZATION_TOKEN")
+  path <- Sys.getenv("SIBYL_EXECUTION_PATH")
+  if (nzchar(path)) {
+    headers <- list("Content-Type" = "application/json")
+    if (nzchar(auth_token)) headers$Authorization <- paste0("Bearer ", auth_token)
+    # Refresh capabilities on every submission, including long-lived WebR sessions.
+    mode <- tryCatch(.rD2E_GET(paste0(host, path, "/capabilities"), headers,
+                               optional = TRUE)$mode,
+                     error = function(e) stop("Cannot check execution support. Sign in again or use export_study_json()."))
+    if (identical(mode, "prefect")) {
+      if (!is.null(executionSettings) || isTRUE(options$uploadResults) ||
+          isTRUE(options$runTable1) || !is.null(options$analysisResultsName))
+        stop("Managed runs use local site settings. Export the study for custom execution.")
+      if (is.null(options$datasetId) || !nzchar(options$datasetId))
+        stop("Select a dataset using create_options(source_token_study_code = ...)")
+      if (is.null(idempotency_key)) idempotency_key <- webr::eval_js("crypto.randomUUID()")
+      body <- .rD2E_to_json(list(spec = analysisSpecification,
+                                 datasetId = options$datasetId,
+                                 idempotencyKey = idempotency_key))
+      result <- .rD2E_POST(paste0(host, path, "/notebook"), headers, body)
+      if (!result$status %in% c(200, 201, 202))
+        stop("Managed execution unavailable. Check site access or use export_study_json().")
+      return(result$content)
+    }
+    if (!identical(mode, "legacy")) stop("Execution disabled. Use export_study_json().")
+  }
   url <- paste0(host,
                 "/jobplugins/prefect/jupyter-kernel/flow-run/strategus")
   json_graph <- list()
