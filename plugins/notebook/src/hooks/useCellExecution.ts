@@ -65,7 +65,8 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
   const isExecuting = ref(false)
   const executingCellId = ref<CellId | null>(null)
   const executionQueue = ref<CellId[]>([])
-  let interrupted = false
+  // Each batch keeps its cancellation state even after a later Run All starts.
+  let active: { kernel: KernelPlugin; cancel: () => void } | null = null
 
   function convertOutput(output: KernelOutput, execCount: number): CellOutput | null {
     switch (output.type) {
@@ -92,7 +93,7 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
     }
   }
 
-  async function executeCell(cellId: CellId, code: string, language: 'python' | 'r') {
+  async function executeCell(cellId: CellId, code: string, language: 'python' | 'r', batch = { stopped: false }) {
     const targetKernel = getKernelForLanguage?.(language) ?? getKernel?.() ?? kernel
     if (!targetKernel) {
       onNoKernel?.(cellId)
@@ -105,7 +106,15 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
     const executionCount = ++globalExecutionCount
     isExecuting.value = true
     executingCellId.value = cellId
-    interrupted = false
+    let cancel!: () => void
+    const cancellation = new Promise<never>((_, reject) => {
+      cancel = () => {
+        batch.stopped = true
+        reject(new KernelInterruptError())
+      }
+    })
+    const current = { kernel: targetKernel, cancel }
+    active = current
 
     onCellOutputsClear?.(cellId)
     onCellExecutionStateChange?.(cellId, 'running')
@@ -119,7 +128,7 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
         executionTimeout > 0
           ? new Promise<never>((_, reject) => {
               timeoutId = setTimeout(() => {
-                interrupted = true
+                batch.stopped = true
                 targetKernel.interrupt().catch(() => {})
                 reject(new ExecutionTimeoutError(executionTimeout))
               }, executionTimeout)
@@ -128,7 +137,7 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
 
       const executePromise = (async () => {
         for await (const output of targetKernel.execute(code, language)) {
-          if (interrupted) break
+          if (batch.stopped) break
           const cellOutput = convertOutput(output, executionCount)
           if (cellOutput) {
             onCellOutputAppend?.(cellId, cellOutput)
@@ -137,11 +146,9 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
         }
       })()
 
-      if (timeoutPromise) {
-        await Promise.race([executePromise, timeoutPromise])
-      } else {
-        await executePromise
-      }
+      const pending = [executePromise, cancellation]
+      if (timeoutPromise) pending.push(timeoutPromise)
+      await Promise.race(pending)
 
       onCellExecutionCountSet?.(cellId, executionCount)
       onCellExecutionStateChange?.(cellId, success ? 'success' : 'error')
@@ -168,8 +175,11 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
       }
     } finally {
       if (timeoutId) clearTimeout(timeoutId)
-      isExecuting.value = false
-      executingCellId.value = null
+      if (active === current) {
+        active = null
+        isExecuting.value = false
+        executingCellId.value = null
+      }
       onCellExecutionEnd?.(cellId, success)
     }
   }
@@ -177,25 +187,24 @@ export function useCellExecution(options: UseCellExecutionOptions): UseCellExecu
   async function executeCells(
     cells: Array<{ id: CellId; code: string; language: 'python' | 'r' }>
   ) {
+    const batch = { stopped: false }
     executionQueue.value = cells.map((c) => c.id)
-    for (const cell of cells) {
-      if (interrupted) break
-      executionQueue.value = executionQueue.value.filter((id) => id !== cell.id)
-      await executeCell(cell.id, cell.code, cell.language)
+    try {
+      for (const cell of cells) {
+        if (batch.stopped) break
+        executionQueue.value = executionQueue.value.filter((id) => id !== cell.id)
+        await executeCell(cell.id, cell.code, cell.language, batch)
+      }
+    } finally {
+      executionQueue.value = []
     }
-    executionQueue.value = []
   }
 
   async function interruptExecution() {
-    interrupted = true
     executionQueue.value = []
-    const activeKernel = getKernel?.() ?? kernel
-    if (activeKernel) await activeKernel.interrupt()
-    if (executingCellId.value) {
-      onCellExecutionStateChange?.(executingCellId.value, 'idle')
-    }
-    isExecuting.value = false
-    executingCellId.value = null
+    const target = active?.kernel ?? getKernel?.() ?? kernel
+    active?.cancel()
+    if (target) await target.interrupt()
   }
 
   return { isExecuting, executingCellId, executionQueue, executeCell, executeCells, interruptExecution }
