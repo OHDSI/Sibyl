@@ -36,6 +36,8 @@ async function mountEmbeddedPlugin(): Promise<HostParcel | null> {
   }
   const targetUrl = hostCtx.uiFilesUrl.replace('studies-plugin', props.pluginId);
   const lifecycles = await window.System.import(targetUrl + 'index.system.js');
+  // A late import may resolve after the host has already removed this tab.
+  if (!mountEl.value) return null;
 
   const parcel = hostCtx.mountParcel(lifecycles, {
     domElement: mountEl.value,

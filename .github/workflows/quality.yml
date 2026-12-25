@@ -33,7 +33,10 @@ jobs:
           scope: '@ohdsi'
       - run: npm ci --prefix ../shared
         if: matrix.package == 'central/web'
-      - run: npm ci --prefix ../strategus
+      - name: Install study browser dependencies
+        run: |
+          npm ci --prefix ../strategus
+          npm ci --prefix ../studies
         if: matrix.package == 'plugins/sibyl'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

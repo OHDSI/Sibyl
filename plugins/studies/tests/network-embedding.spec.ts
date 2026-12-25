@@ -100,4 +100,54 @@ describe('Studies embedded network sections', () => {
     expect(wrapper.get('nav .is-active').text()).toBe('Overview');
     wrapper.unmount();
   });
+
+  it('skips a stale import when the network is disabled and re-enabled', async () => {
+    enableNetwork(true);
+    const { wrapper, navigate, load, lifecycles, host, unmount } = setup();
+    let finish!: (value: unknown) => void;
+    load.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await navigate('Network');
+    expect(load).toHaveBeenCalledOnce();
+    expect(host.mountParcel).not.toHaveBeenCalled();
+
+    enableNetwork(false);
+    await flushPromises();
+    enableNetwork(true);
+    await flushPromises();
+    await navigate('Network');
+    expect(host.mountParcel).toHaveBeenCalledOnce();
+    expect(host.mountParcel.mock.calls[0][1].section).toBe('main');
+    finish(lifecycles);
+    await flushPromises();
+    expect(host.mountParcel).toHaveBeenCalledOnce();
+    expect(wrapper.get('nav .is-active').text()).toBe('Network');
+    expect(unmount).not.toHaveBeenCalled();
+    wrapper.unmount();
+    await flushPromises();
+    expect(unmount).toHaveBeenCalledOnce();
+  });
+
+  it('can remount after a rejected parcel mount and only unmounts a successful parcel', async () => {
+    enableNetwork(true);
+    const { wrapper, navigate, host, unmount } = setup();
+    const failedUnmount = vi.fn();
+    host.mountParcel.mockImplementationOnce(() => ({
+      mountPromise: Promise.reject(new Error('Network startup failed')), unmount: failedUnmount,
+    }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await navigate('Network');
+    expect(wrapper.text()).toContain('Network startup failed');
+    enableNetwork(false);
+    await flushPromises();
+    expect(wrapper.get('nav .is-active').text()).toBe('Overview');
+    enableNetwork(true);
+    await flushPromises();
+    await navigate('Network');
+    expect(host.mountParcel).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('Network startup failed');
+    wrapper.unmount();
+    await flushPromises();
+    expect(failedUnmount).not.toHaveBeenCalled();
+    expect(unmount).toHaveBeenCalledOnce();
+  });
 });
