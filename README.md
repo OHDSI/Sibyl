@@ -29,6 +29,32 @@ Each plugin is built independently:
     npm install
     npm run build         # sub-plugins write into ../sibyl/public/plugins/<id>/
 
+## Unit test coverage
+
+Run these commands in any Node package under `central/` or `plugins/` with a
+`package-lock.json`. Use Node 22 as in CI. Plugins using `@ohdsi/atlas-ui`
+require GitHub Packages read access via `NODE_AUTH_TOKEN`. Install dependencies
+in `central/shared` before the API or web app, and in `plugins/notebook` before
+`plugins/notebook-plugin`.
+
+    npm ci
+    npm run test:coverage
+
+Open `coverage/index.html` for line details. The same directory contains
+`coverage-summary.json`, `lcov.info` and `junit.xml`. Coverage includes
+unimported runtime files under `src/`. Browser, integration, Deno, native R
+and Python suites are separate. In `plugins/notebook-plugin`, `npm test`
+still runs the real WebR bootstrap integration suite. Unit coverage omits
+that suite because it downloads R packages and starts a live runtime.
+
+The [Coverage workflow](.github/workflows/coverage.yml) runs nightly, on
+manual dispatch and on pull requests that change the reporting infrastructure.
+It retains reports for 14 days. After measuring all ten packages on the same
+revision, run `node scripts/coverage-summary.mjs` at the checkout root to
+combine covered and total counts per metric. Missing packages fail the
+summary instead of lowering the denominator. These reports establish a
+baseline before percentage thresholds are introduced.
+
 ## Run sibyl on trex (custom image)
 
 The root `docker-compose.yml` builds a custom image from [`Dockerfile`](Dockerfile):

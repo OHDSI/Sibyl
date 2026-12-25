@@ -23,12 +23,12 @@
     }
   },
   "scripts": {
+    "test:coverage": "node ../../scripts/test-coverage.mjs tests/unit",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "lint": "eslint .",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest tests/unit",
-    "test:coverage": "vitest run tests/unit --coverage",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
     "test:r": "Rscript tests/StrategusSpecBuilder-class-order.test.R && Rscript tests/StrategusSpecBuilder-cohortmethod-classes.test.R && Rscript tests/StrategusSpecBuilder-cohortmethod-args.test.R && Rscript tests/StrategusSpecBuilder-covariate-settings.test.R && Rscript tests/StrategusSpecBuilder-plp.test.R",
@@ -67,6 +67,7 @@
     "@types/dompurify": "^3.0.5",
     "@types/node": "^24.10.4",
     "@vitejs/plugin-vue": "^6.0.7",
+    "@vitest/coverage-v8": "4.0.16",
     "@vue/test-utils": "^2.4.10",
     "eslint": "^9.39.1",
     "eslint-plugin-vue": "^9.33.0",
