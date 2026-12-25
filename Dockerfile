@@ -234,15 +234,15 @@ COPY plugins/metadata-api/package.json /usr/src/plugins/metadata-api/package.jso
 COPY plugins/metadata-api/functions    /usr/src/plugins/metadata-api/functions
 COPY plugins/metadata-api/migrations    /usr/src/plugins/metadata-api/migrations
 
+COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
+COPY plugins/execution-api/functions /usr/src/plugins/execution-api/functions
+COPY plugins/execution-api/src /usr/src/plugins/execution-api/src
+COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
+COPY packages/study-package/src /usr/src/packages/study-package/src
+
 # Regenerates dist/config/network-config.js from NETWORK_* env vars at startup
 # (invoked from the trex service entrypoint in docker-compose.yml) so the
 # network sub-plugin's Cognito/API config is set at runtime, no rebuild needed.
 # --chmod sets the exec bit at copy time (the final stage runs as USER node,
 # which can't chmod a root-owned file via a separate RUN).
 COPY --chmod=755 docker/write-network-config.sh /usr/local/bin/write-network-config.sh
-
-COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
-COPY plugins/execution-api/functions /usr/src/plugins/execution-api/functions
-COPY plugins/execution-api/src /usr/src/plugins/execution-api/src
-COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
-COPY packages/study-package/src /usr/src/packages/study-package/src
