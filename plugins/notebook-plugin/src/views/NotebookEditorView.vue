@@ -1,9 +1,8 @@
 <template>
   <div ref="rootEl" class="notebook-editor studies-section-body">
-    <button class="notebook-editor__back" @click="requestBack">
-      <AtlasIcon icon="mdi-arrow-left" size="16" />
-      <span>Studies</span>
-    </button>
+    <AtlasButton variant="ghost" size="sm" tone="primary" icon="mdi-arrow-left" class="notebook-editor__back mb-3" @click="requestBack">
+      Studies
+    </AtlasButton>
 
     <NotebookHeader
       :key="pickerKey"
@@ -116,7 +115,7 @@ import {
   parseIpynb,
 } from '@trex/notebook'
 import type { NotebookData } from '@trex/notebook'
-import { AtlasAlert, AtlasIcon, AtlasSnackbar } from '@ohdsi/atlas-ui'
+import { AtlasAlert, AtlasButton, AtlasSnackbar } from '@ohdsi/atlas-ui'
 import NotebookHeader from '../components/NotebookHeader.vue'
 import NotebookEmptyState from '../components/NotebookEmptyState.vue'
 import CreateNotebookDialog from '../components/CreateNotebookDialog.vue'
@@ -510,23 +509,6 @@ onUnmounted(() => {
   height: 100%;
   overflow-y: auto;
   background: rgb(var(--v-theme-background));
-}
-.notebook-editor__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: rgb(var(--v-theme-primary));
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-.notebook-editor__back:hover {
-  text-decoration: underline;
 }
 /* White card the notebook (and the empty state) sit in beneath the header,
    matching React's `.notebook-manager__card`. Horizontal margin is left to

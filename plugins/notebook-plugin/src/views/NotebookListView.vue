@@ -6,7 +6,7 @@
       subtitle="Create and manage analytical notebooks for your cohort studies"
     >
       <template #actions>
-        <AtlasButton variant="primary" prepend-icon="mdi-plus" @click="emit('new')">New notebook</AtlasButton>
+        <AtlasButton variant="primary" icon="mdi-plus" @click="emit('new')">New notebook</AtlasButton>
       </template>
     </SectionHero>
 
@@ -19,7 +19,7 @@
       item-value="rowId"
     >
       <template #item.name="{ item }">
-        <a class="text-primary" style="cursor: pointer" @click="emit('open', item.rowId)">{{ item.name }}</a>
+        <AtlasButton variant="link" tone="primary" @click="emit('open', item.rowId)">{{ item.name }}</AtlasButton>
       </template>
       <template #item.updatedAt="{ item }">{{ formatDate(item.updatedAt) }}</template>
       <template #item.actions="{ item }">

@@ -3,6 +3,8 @@
     <div class="notebook-header__title">
       <AtlasSelect
         class="notebook-header__picker"
+        label="Notebook"
+        hide-details
         :model-value="props.activeId"
         :items="pickerItems"
         item-title="title"
@@ -45,11 +47,6 @@
 </template>
 
 <script setup lang="ts">
-// Port of the React NotebookHeader: the notebook picker and rename affordance
-// on the left, every notebook action on the right. The picker is deliberately
-// kept — it is central to the React look and lets a user switch notebooks
-// without returning to the Studies overview, which remains the entry point.
-//
 // A notebook the user does not own is read-only (the server enforces this with
 // row-level security). Its Save becomes "Save as copy", and rename and delete
 // are unavailable.
@@ -86,7 +83,7 @@ const pickerItems = computed(() =>
 <style scoped>
 .notebook-header {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -95,12 +92,16 @@ const pickerItems = computed(() =>
   border-bottom: 1px solid rgb(var(--v-theme-outline-variant, 221, 227, 237));
 }
 .notebook-header__title {
+  flex: 1 1 270px;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 .notebook-header__picker {
-  min-width: 240px;
+  flex: 1 1 240px;
+  min-width: 160px;
+  max-width: 320px;
 }
 .notebook-header__actions {
   display: flex;
@@ -108,53 +109,5 @@ const pickerItems = computed(() =>
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-/* Neutralise Vuetify's default uppercase v-btn styling so these read like
-   React's `.notebook-header__btn` — outlined, Title Case, normal weight. */
-.notebook-header__actions :deep(.v-btn) {
-  text-transform: none;
-  font-weight: 500;
-  font-size: 0.875rem;
-  border-radius: 6px;
-}
-.notebook-header__actions :deep(.v-btn--disabled) {
-  opacity: 0.4;
-}
-
-/* Borderless, underlined trigger sized to the notebook name, matching
-   React's NotebookSelect — no floating label, no outlined box. */
-.notebook-header__picker {
-  min-width: 0;
-  max-width: 320px;
-  flex: 0 0 auto;
-}
-.notebook-header__picker :deep(.v-field) {
-  --v-field-padding-start: 2px;
-  --v-field-padding-end: 20px;
-  background: transparent;
-  box-shadow: none;
-}
-.notebook-header__picker :deep(.v-field__outline) {
-  display: none;
-}
-.notebook-header__picker :deep(.v-field__overlay) {
-  background: transparent;
-}
-.notebook-header__picker :deep(.v-input__details) {
-  display: none;
-}
-.notebook-header__picker :deep(.v-field__field) {
-  border-bottom: 2px solid rgb(var(--v-theme-primary));
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-.notebook-header__picker :deep(.v-field-label) {
-  display: none;
-}
-.notebook-header__picker :deep(.v-select__selection-text) {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: rgb(var(--v-theme-primary));
 }
 </style>

@@ -179,3 +179,4 @@ export const AtlasProgressCircular = defineComponent({
 });
 
 export const AtlasDataTable = defineComponent({ name: "AtlasDataTable", render: () => null });
+export const buildVuetifyOptions = () => ({ defaults: {} });

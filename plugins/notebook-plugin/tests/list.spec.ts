@@ -29,8 +29,9 @@ function list() {
 it('allows opening and duplicating shared notebooks but hides destructive actions', async () => {
   const { view, duplicate } = list();
   const shared = view.findAll('section').at(-1)!;
-  expect(shared.findAll('button')).toHaveLength(1);
-  await shared.get('a').trigger('click');
+  expect(shared.find('[aria-label="Rename"]').exists()).toBe(false);
+  expect(shared.find('[aria-label="Delete"]').exists()).toBe(false);
+  await shared.findAll('button').find(button => button.text() === 'shared')!.trigger('click');
   expect(view.emitted('open')).toEqual([['shared']]);
   await shared.get('[aria-label="Duplicate"]').trigger('click');
   expect(duplicate).toHaveBeenCalledWith('shared');
