@@ -9,10 +9,12 @@ but carries none of Atlas3's OHDSI domain UI.
     npm install
     npm run dev        # http://localhost:5174
 
-Ships empty: no plugins are registered. To host a plugin, drop its built bundle
-into `public/plugins/<id>/` and add an entry to `public/config/plugins.json`
-(menu routes must start with `/plugins/<id>/`). The Strategus plugin will be
-moved in this way later.
+The default plugin manifest is in `public/config/plugins.json`. To host another
+plugin, put its bundle in `public/plugins/<id>/` and add a manifest entry.
+Menu routes must start with `/plugins/<id>/`.
+
+The [optional Pythia study assistant](docs/pythia.md) requires explicit host
+configuration and a compatible agent. It is disabled in the default manifest.
 
 > Note: sibyl runs on port **5174** so it can run alongside Atlas3 (which uses 5173).
 
