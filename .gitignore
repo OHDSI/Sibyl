@@ -55,3 +55,11 @@ docs/specs/
 .stryker-tmp/
 plugins/strategus/reports/mutation/
 atlas-snapshots/
+
+# Local worker test environments
+node_modules
+__pycache__/
+.pytest_cache/
+.pixi/
+.prefect/
+*.pyc

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "studyId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specificationSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "datasetId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "environment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "sharedResources": {
+          "type": "array"
+        },
+        "moduleSpecifications": {
+          "type": "array",
+          "minItems": 1
+        }
+      },
+      "required": [
+        "sharedResources",
+        "moduleSpecifications"
+      ]
+    }
+  },
+  "required": [
+    "studyId",
+    "revision",
+    "specificationSha256",
+    "datasetId",
+    "environment",
+    "idempotencyKey",
+    "spec"
+  ]
+}
