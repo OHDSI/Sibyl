@@ -3,6 +3,7 @@
 Run with Bunny's Python 3.13. Only the loopback Relay and deployment are stubs.
 """
 
+import base64
 import json
 import os
 import subprocess
@@ -87,7 +88,15 @@ with (
         LOW_NUMBER_SUPPRESSION_THRESHOLD="10",
         ROUNDING_TARGET="10",
     )
-    for _ in range(2):
+    for index in range(3):
+        if index == 2:
+            task = {
+                "code": "DEMOGRAPHICS",
+                "analysis": "DISTRIBUTION",
+                "collection": "site",
+                "uuid": "distribution",
+                "owner": "owner",
+            }
         subprocess.run(
             [sys.executable, "-m", "cohort_discovery_plugin.bunny_runner"],
             env=env,
@@ -95,4 +104,8 @@ with (
             check=True,
             timeout=60,
         )
-    assert len(posts) == 1 and posts[0]["queryResult"]["count"] == 100
+    assert len(posts) == 2 and posts[0]["queryResult"]["count"] == 100
+    distribution = posts[1]["queryResult"]["files"][0]
+    assert distribution["file_name"] == "demographics.distribution"
+    data = base64.b64decode(distribution["file_data"])
+    assert b"Male|50" in data and b"Female|50" in data

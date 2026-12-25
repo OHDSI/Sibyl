@@ -1,13 +1,15 @@
 // Explicit integration test. Run only against a disposable synthetic dataset.
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
-import { connection } from './database.ts';
-import { executionApi } from '../functions/api.ts';
-import { ledger } from '../functions/ledger.ts';
-import { prefect } from '../functions/prefect.ts';
-import { validateArchive } from '../functions/results.ts';
+import { connection, setup, teardown } from './database.ts';
+before(setup);
+after(teardown);
+import { executionApi } from '../src/api.ts';
+import { ledger } from '../src/ledger.ts';
+import { prefect } from '../src/prefect.ts';
+import { validateArchive } from '../src/results.ts';
 import { readStudy, studyRevision } from '../../../packages/study-package/src/index.ts';
 
 test('real Prefect executes one synthetic study and returns a bound, verified archive', { timeout: 240000 }, async () => {

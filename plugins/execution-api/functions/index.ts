@@ -1,7 +1,7 @@
-import { configuration, executionApi } from './api.ts';
-import { ledger, type Connection } from './ledger.ts';
-import { prefect } from './prefect.ts';
-import { validateArchive } from './results.ts';
+import { configuration, executionApi } from '../src/api.ts';
+import { ledger, type Connection } from '../src/ledger.ts';
+import { prefect } from '../src/prefect.ts';
+import { validateArchive } from '../src/results.ts';
 
 declare const Trex: {
   databaseManager(): {

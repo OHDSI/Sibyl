@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { prefect } from '../functions/prefect.ts';
+import { test } from 'vitest';
+import { prefect } from '../src/prefect.ts';
 
 function harness(...responses: unknown[]) {
   const calls = [];

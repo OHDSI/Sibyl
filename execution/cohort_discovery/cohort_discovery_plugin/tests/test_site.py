@@ -102,3 +102,15 @@ def test_relay_receipts(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="reconciliation"):
         run()
     assert client.post.call_count == 2
+
+
+def test_distribution_rejects_small_nested_count():
+    tsv = b"CODE\tCOUNT\tALTERNATIVES\nSEX\t100\t^A|1^B|99^"
+    item = {
+        "file_name": "demographics.distribution",
+        "file_data": b64encode(tsv).decode(),
+    }
+    with pytest.raises(ValueError, match="site policy"):
+        policy.validate_result(
+            {"status": "ok", "queryResult": {"files": [item]}}, 10, 10
+        )

@@ -4,7 +4,7 @@ The Trex function is mounted at `/plugins/execution-api/execution`. Require a tr
 
 ## Configuration
 
-Apply `migrations/V1__run_ledger.sql` to the PostgreSQL database attached as `_config`. Keep the `execution` schema private. The service needs the PostgreSQL extension's `postgres_query` on the Trex memory connection. Include `packages/study-package/src` at its repository-relative location. Share `SIBYL_RESULTS_DIR` with the worker, defaulting to `/data/sibyl/results`. The directory must be private and writable by the service.
+Apply `migrations/V1__run_ledger.sql` to the PostgreSQL database attached as `_config`. Keep the `execution` schema private. The service needs the PostgreSQL extension's `postgres_query` on the Trex memory connection. Include `plugins/execution-api/src` and `packages/study-package/src` at its repository-relative location. Share `SIBYL_RESULTS_DIR` with the worker, defaulting to `/data/sibyl/results`. The directory must be private and writable by the service.
 
 `SIBYL_EXECUTION_MODE` defaults to `designer`. Managed submissions require `prefect`, an internal `PREFECT_API_URL` ending in `/api`, and a ready `sibyl-study/execute` deployment. Set `SIBYL_ENVIRONMENT_SHA256` to the lowercase SHA-256 of the worker's exact renv.lock bytes to run Network studies. Use `legacy` for an existing HADES host.
 

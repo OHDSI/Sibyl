@@ -5,3 +5,5 @@ CREATE TABLE measurement (person_id bigint, measurement_concept_id integer, meas
 CREATE TABLE drug_exposure (person_id bigint, drug_concept_id integer, drug_exposure_start_date date);
 CREATE TABLE concept (concept_id integer PRIMARY KEY, domain_id varchar(20));
 INSERT INTO concept VALUES (8507,'Gender'),(8532,'Gender');
+ALTER TABLE concept ADD COLUMN concept_name varchar(20);
+UPDATE concept SET concept_name = CASE WHEN concept_id = 8507 THEN 'Male' ELSE 'Female' END;

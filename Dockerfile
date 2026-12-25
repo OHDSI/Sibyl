@@ -243,5 +243,6 @@ COPY --chmod=755 docker/write-network-config.sh /usr/local/bin/write-network-con
 
 COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
 COPY plugins/execution-api/functions /usr/src/plugins/execution-api/functions
+COPY plugins/execution-api/src /usr/src/plugins/execution-api/src
 COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
 COPY packages/study-package/src /usr/src/packages/study-package/src

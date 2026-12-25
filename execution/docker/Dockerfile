@@ -3,6 +3,7 @@ FROM ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies@sha256:b27864beccd1a8d6a07cec
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # R and Python wrappers contain absolute paths for this conda environment.
+ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 ENV CONDA_PREFIX=/var/lib/d2e-flows/hades-flow/baked/.pixi/envs/default
 COPY --from=runtime --chmod=755 ${CONDA_PREFIX}/ ${CONDA_PREFIX}/
 ENV PATH="${CONDA_PREFIX}/bin:${PATH}" \

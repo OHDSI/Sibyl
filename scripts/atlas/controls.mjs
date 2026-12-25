@@ -5,6 +5,9 @@ import { parse, NodeTypes } from '@vue/compiler-dom'
 const exceptions = {
   'central/web/src/App.vue': ['v-app', 'v-app-bar', 'v-app-bar-title', 'v-main'],
   'central/web/src/components/NewStudyDialog.vue': ['v-file-input'],
+  // Atlas buttons launch hidden native pickers for portable study and result ZIPs.
+  'plugins/network/src/views/ExecutionView.vue': ['input:file'],
+  'plugins/studies/src/views/LocalTab.vue': ['input:file'],
   'plugins/network/src/views/SubmitResultsView.vue': ['v-file-input'],
   'plugins/notebook-plugin/src/NotebookApp.vue': ['v-app', 'v-main'],
   'plugins/notebook-plugin/src/views/NotebookEditorView.vue': ['input:file'],

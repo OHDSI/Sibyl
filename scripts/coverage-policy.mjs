@@ -9,6 +9,7 @@ export const floors = {
   'central/api': [99, 99, 92, 98],
   'central/shared': [95, 95, 50, 25],
   'central/web': [91, 91, 91, 70],
+  'plugins/execution-api': [95, 95, 85, 95],
   'plugins/network': [93, 93, 78, 86],
   'plugins/notebook': [96, 95, 91, 94],
   'plugins/notebook-plugin': [97, 97, 89, 84],

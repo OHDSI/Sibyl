@@ -56,6 +56,17 @@ def validate_result(result, threshold, rounding):
             if len(row) != len(header):
                 raise ValueError("Malformed distribution")
             check(int(row[index]))
+            if "ALTERNATIVES" in header:
+                if header.count("ALTERNATIVES") != 1:
+                    raise ValueError("Ambiguous distribution")
+                for alternative in (
+                    row[header.index("ALTERNATIVES")].strip("^").split("^")
+                ):
+                    if alternative:
+                        label, count = alternative.split("|")
+                        if not label:
+                            raise ValueError("Invalid distribution alternative")
+                        check(int(count))
 
 
 def poll_once(client, task_api, execute, db, settings, modifiers):

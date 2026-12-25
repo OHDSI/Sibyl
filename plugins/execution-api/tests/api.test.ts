@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { configuration, digest, executionApi } from '../functions/api.ts';
-import { ledger } from '../functions/ledger.ts';
-import { validateArchive } from '../functions/results.ts';
+import { test, beforeAll, afterAll } from 'vitest';
+import { configuration, digest, executionApi } from '../src/api.ts';
+import { ledger } from '../src/ledger.ts';
+import { validateArchive } from '../src/results.ts';
 import { writeZip } from '../../../packages/study-package/src/zip.ts';
 import { studyRevision } from '../../../packages/study-package/src/index.ts';
 
-import { connection } from './database.ts';
+import { connection, setup as migrate, teardown } from './database.ts';
+beforeAll(migrate, 30000);
+afterAll(teardown);
 const spec = { name: "O'Brien" };
 const ref = await studyRevision('trial', spec);
 const environment = await digest('installed');
