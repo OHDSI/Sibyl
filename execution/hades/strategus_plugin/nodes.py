@@ -1137,11 +1137,20 @@ class CohortSurvivalModuleNode(Node):
                 cohortDefNodes = get_input_nodes_by_class_type_from_results(input, CohortDefinitionSharedResource)
                 targetCohortIds = [node.cohortId for node in cohortDefNodes if node.cohortType == CohortNodeType.TARGET]
                 outcomeCohortIds = [node.cohortId for node in cohortDefNodes if node.cohortType == CohortNodeType.OUTCOME]
+                # The pinned D2E fork uses the shared cohort table. Older
+                # versions accepted table names as separate parameters.
+                formal_names = set(ro.r["names"](ro.r["formals"](rCreateCohortSurvivalModuleSpecifications)))
+                tables = {}
+                for key in ("targetCohortTable", "outcomeCohortTable"):
+                    value = getattr(self, key)
+                    if key in formal_names:
+                        tables[key] = convert_py_to_R(value)
+                    elif value != "cohort":
+                        raise ValueError(f"Installed Strategus cannot represent {key}")
                 rCohortSurvivalModuleSpec = rCreateCohortSurvivalModuleSpecifications(
+                    **tables,
                     targetCohortId = convert_py_to_R(targetCohortIds[0]),
-                    targetCohortTable = convert_py_to_R(self.targetCohortTable),
                     outcomeCohortId = convert_py_to_R(outcomeCohortIds[0]),
-                    outcomeCohortTable = convert_py_to_R(self.outcomeCohortTable),
                     strata = convert_py_to_R([s.strip() for s in self.strata.split(",")]) if self.strata else convert_py_to_R(None),
                     eventGap = convert_py_to_R(self.eventGap),
                     followUpDays = convert_py_to_R(self.followupDays),
@@ -1309,9 +1318,8 @@ def execute_r_strategus(analysisSpec: str, executionSettings, dbSettings):
 def execute(rSpec, rExecutionSettings, rConnectionDetails):
     with ro.default_converter.context():
         ro.r(set_trex_env_var(USE_TREX_CONNECTION))
-        _patch = "/app/flows/hades/strategus_plugin/patch_treatment_patterns.R"
-        if os.path.exists(_patch):
-            ro.r(f'source("{_patch}")')
+        _patch = Path(__file__).with_name("patch_treatment_patterns.R")
+        ro.r["source"](str(_patch))
         # rJava is loaded (DatabaseConnector Imports it, and its .onLoad starts the
         # JVM) but never attached, so bare .jcall/.jnew do not resolve here -- the
         # pixi env's R_PROFILE_USER (rprofile_java.R) only sets java.parameters,
