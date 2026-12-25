@@ -1,0 +1,44 @@
+name: Notebook mutation pilot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 5 * * *'
+  pull_request:
+    paths:
+      - '.github/workflows/notebook-mutation.yml'
+      - 'plugins/notebook/stryker.conf.mjs'
+      - 'plugins/notebook/vitest.mutation.mts'
+      - 'plugins/notebook/src/hooks/useCellExecution.ts'
+      - 'plugins/notebook/src/utils/serialization.ts'
+      - 'plugins/notebook/tests/unit/hooks/useCellExecution.test.ts'
+      - 'plugins/notebook/tests/unit/utils/serialization.test.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  notebook-mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: plugins/notebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: plugins/notebook/package-lock.json
+      - run: npm ci
+      - name: Run mutation tests without a score threshold
+        run: npm run test:mutation
+      - name: Check both mutation targets and report outcomes
+        run: node tests/report-mutation.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notebook-mutation
+          path: plugins/notebook/reports/mutation/
+          if-no-files-found: error
+          retention-days: 14

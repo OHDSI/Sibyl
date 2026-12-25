@@ -222,3 +222,64 @@ it.each([
   expect(api.isExecuting.value).toBe(false)
   expect(api.executingCellId.value).toBeNull()
 })
+
+it('notifies the host which cell needs a kernel without starting execution', async () => {
+  const onNoKernel = vi.fn()
+  const start = vi.fn()
+  const api = useCellExecution({ kernel: null, onNoKernel, onCellExecutionStart: start })
+  expect(api.isExecuting.value).toBe(false)
+  expect(api.executionQueue.value).toEqual([])
+  await expect(api.executeCell('pending', '42', 'r')).rejects.toMatchObject({
+    name: 'NoKernelError', message: 'No kernel connected. Please select a kernel to run code.',
+  })
+  expect(onNoKernel).toHaveBeenCalledWith('pending')
+  expect(start).not.toHaveBeenCalled()
+  await api.interruptExecution()
+  expect(api.executionQueue.value).toEqual([])
+})
+
+it('reports timeout in seconds, cancels the worker and clears the running state', async () => {
+  vi.useFakeTimers()
+  const finish = Promise.withResolvers<void>()
+  try {
+    const kernel = streamKernel('')
+    kernel.execute = async function* () { await finish.promise }
+    kernel.interrupt = vi.fn(async () => {})
+    const output = vi.fn()
+    const state = vi.fn()
+    const api = useCellExecution({
+      kernel, executionTimeout: 2000, onCellOutputAppend: output, onCellExecutionStateChange: state,
+    })
+    const run = api.executeCell('slow', 'long_task()', 'python')
+    expect(api.isExecuting.value).toBe(true)
+    expect(api.executingCellId.value).toBe('slow')
+    await vi.advanceTimersByTimeAsync(2000)
+    await run
+    expect(kernel.interrupt).toHaveBeenCalledOnce()
+    expect(output).toHaveBeenCalledWith('slow', {
+      type: 'error', ename: 'ExecutionTimeoutError', evalue: 'Execution timed out after 2 seconds',
+      traceback: ['Execution was automatically cancelled due to timeout.'],
+    })
+    expect(state.mock.calls).toEqual([['slow', 'running'], ['slow', 'error']])
+    expect(api.executingCellId.value).toBeNull()
+    expect(api.isExecuting.value).toBe(false)
+  } finally {
+    finish.resolve()
+    vi.useRealTimers()
+  }
+})
+
+it('accepts a busy kernel and releases its timeout even without output callbacks', async () => {
+  vi.useFakeTimers()
+  try {
+    const kernel = { ...streamKernel('hello'), status: 'busy' as const, interrupt: vi.fn(async () => {}) }
+    const end = vi.fn()
+    const api = useCellExecution({ kernel, onCellExecutionEnd: end, executionTimeout: 500 })
+    await api.executeCell('queued', 'print("hello")', 'python')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(kernel.interrupt).not.toHaveBeenCalled()
+    expect(end).toHaveBeenCalledWith('queued', true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
