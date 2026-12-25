@@ -36,8 +36,20 @@ describe('parseManualCohort', () => {
     if (!r.ok) expect(r.error).toMatch(/name/i);
   });
 
-  it('errors when the JSON is not an object', () => {
-    expect(parseManualCohort('[1,2,3]', '', 1).ok).toBe(false);
-    expect(parseManualCohort('"a string"', '', 1).ok).toBe(false);
+  it.each(['[1,2,3]', '"a string"', 'null', 'false', '42'])(
+    'rejects a non-object definition even with a name override (%s)', json => {
+      expect(parseManualCohort(json, 'Named cohort', 1)).toEqual({
+        ok: false, error: 'Cohort JSON must be an object.',
+      });
+    },
+  );
+
+  it.each([
+    ['{"name":" From JSON ","id":"42"}', '  ', 'From JSON'],
+    ['{"name":"Ignored","id":1e999}', ' Override ', 'Override'],
+  ])('trims names and falls back for non-numeric or non-finite IDs (%s)', (json, override, cohortName) => {
+    expect(parseManualCohort(json, override, 9)).toEqual({
+      ok: true, cohort: { cohortId: 9, cohortName, subjectCount: null, cohortDefinition: json },
+    });
   });
 });

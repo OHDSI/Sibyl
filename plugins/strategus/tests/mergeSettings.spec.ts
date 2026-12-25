@@ -36,3 +36,8 @@ describe('retaining imported options during serialization', () => {
     expect(ids).toEqual([7]);
   });
 });
+
+it('keeps explicitly cleared arrays empty when the imported field was not an array', () => {
+  expect(overlayArrayByIndex(null, [], { keepRawTail: true })).toEqual([]);
+  expect(overlayScalarArrayKeepTail(42, [])).toEqual([]);
+});

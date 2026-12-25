@@ -583,6 +583,68 @@ describe('SpecSerializer', () => {
     expect(fitArgs.profileBounds).toBeDefined();
   });
 
+  it('omits subset resources until comparisons are defined', () => {
+    const store = useStrategusStore();
+    store.comparisons = [];
+    const resource = serializeSpec(store).sharedResources[0];
+    expect(resource).not.toHaveProperty('subsetDefs');
+    expect(resource).not.toHaveProperty('cohortSubsets');
+  });
+
+  it('distinguishes unrestricted cohorts from upper-only age limits and custom gender lists', () => {
+    const store = useStrategusStore();
+    const base = {
+      targetId: 1, comparatorId: 2, indicationId: null, genderConceptIds: [],
+      minAge: null, maxAge: null, excludedCovariateConceptIds: [],
+    };
+    store.comparisons = [base, { ...base, maxAge: 17 }, { ...base, genderConceptIds: [8507, 8551] }];
+    const resource = serializeSpec(store).sharedResources[0] as { subsetDefs: string[] };
+    const limit = { subsetType: 'LimitSubsetOperator' };
+    expect(resource.subsetDefs.map(json => JSON.parse(json))).toMatchObject([
+      { name: 'Subset 1', subsetOperators: [limit] },
+      { name: 'Subset 2', subsetOperators: [limit, { ageMin: null, ageMax: 17 }] },
+      { name: 'Subset 3', subsetOperators: [limit, { gender: [8507, 8551] }] },
+    ]);
+  });
+
+  it('reuses subset IDs across equivalent restrictions and separates distinct age bounds', () => {
+    const store = useStrategusStore();
+    const base = {
+      targetId: 10, comparatorId: 20, indicationId: null, genderConceptIds: [8532, 8507],
+      minAge: 18, maxAge: 65, excludedCovariateConceptIds: [],
+    };
+    store.comparisons = [
+      base,
+      { ...base, comparatorId: 30, genderConceptIds: [8507, 8532] },
+      { ...base, minAge: 21 },
+      { ...base, maxAge: 70 },
+      { ...base, indicationId: 40 },
+      { ...base, genderConceptIds: [8532] },
+    ];
+    const resource = serializeSpec(store).sharedResources[0] as { subsetDefs: string[] };
+    const limit = { subsetType: 'LimitSubsetOperator', priorTime: 365, followUpTime: 1, limitTo: 'firstEver' };
+    const age = { subsetType: 'DemographicSubsetOperator', ageMin: 18, ageMax: 65 };
+    expect(resource.subsetDefs.map(json => JSON.parse(json))).toMatchObject([
+      { definitionId: 1, subsetOperators: [limit, age] },
+      { definitionId: 2, subsetOperators: [limit, { ...age, ageMin: 21 }] },
+      { definitionId: 3, subsetOperators: [limit, { ...age, ageMax: 70 }] },
+      { definitionId: 4, subsetOperators: [limit, { subsetType: 'CohortSubsetOperator', cohortIds: [40] }, age] },
+      { definitionId: 5, subsetOperators: [limit, { subsetType: 'DemographicSubsetOperator', gender: [8532] }, age] },
+    ]);
+    expect(resource).toMatchObject({
+      cohortSubsets: [
+        { cohortId: 10001, subsetId: 1, targetCohortId: 10 },
+        { cohortId: 20001, subsetId: 1, targetCohortId: 20 },
+        { cohortId: 30001, subsetId: 1, targetCohortId: 30 },
+        ...[2, 3, 4, 5].flatMap(subsetId => [
+          { cohortId: 10000 + subsetId, subsetId, targetCohortId: 10 },
+          { cohortId: 20000 + subsetId, subsetId, targetCohortId: 20 },
+        ]),
+      ],
+    });
+    expect(store.comparisons[0].genderConceptIds).toEqual([8532, 8507]);
+  });
+
   // 20. generates cohort subsets from TCI restrictions
   it('generates cohort subsets from TCI restrictions', () => {
     const store = useStrategusStore();

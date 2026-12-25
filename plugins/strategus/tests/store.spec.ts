@@ -8,6 +8,41 @@ describe('useValidation', () => {
     setActivePinia(createPinia());
   });
 
+  it('reports missing outcomes and updates the count as outcomes are added', () => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    store.outcomes = [];
+    expect(validation.statusFor('outcomes')).toEqual({ status: 'warning', message: 'Add at least 1 outcome' });
+    store.outcomes.push({ cohortId: 2, cleanWindow: 0 }, { cohortId: 3, cleanWindow: 365 });
+    expect(validation.statusFor('outcomes')).toEqual({ status: 'valid', message: '2 outcome(s) defined' });
+  });
+
+  it('tracks incidence eligibility as cohort roles and named windows change', () => {
+    const store = useStrategusStore();
+    const validation = useValidation();
+    const incidence = () => validation.moduleStatus('cohortIncidence');
+    store.enabledModules.CohortIncidence = false;
+    expect(incidence()).toEqual({ status: 'neutral', message: 'Disabled' });
+    store.enabledModules.CohortIncidence = true;
+    store.timeAtRisk[0].label = '   ';
+    store.cohorts = [];
+    expect(incidence().message).toMatch(/Target cohort.*Outcome cohort.*time-at-risk window/);
+    store.cohorts.push({ cohortId: 1, cohortName: 'A', role: 'Target', subjectCount: null, cohortDefinition: '{}' });
+    expect(incidence().message).not.toContain('Target cohort');
+    expect(incidence().message).toContain('Outcome cohort');
+    store.cohorts.push({ ...store.cohorts[0], role: 'Outcome', cohortId: 2, cohortName: 'B' });
+    expect(incidence()).toEqual({
+      status: 'warning', message: 'To enable: define a time-at-risk window (Study Design → Time-at-Risk).',
+    });
+    store.timeAtRisk[0].label = 'Follow-up';
+    expect(validation.statusFor('tar')).toEqual({ status: 'valid', message: '1 time-at-risk window defined' });
+    expect(incidence()).toEqual({ status: 'valid', message: 'Design auto-built from cohorts and TAR.' });
+    store.cohorts.shift();
+    expect(incidence()).toEqual({
+      status: 'warning', message: 'To enable: add a Target cohort (Study Design → Cohorts).',
+    });
+  });
+
   // 1. warns when study name is empty
   it('warns when study name is empty', () => {
     const store = useStrategusStore();
