@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { exportStudy, readStudy, readResults, studyRevision } from './src/index.ts'
 import { writeZip, readZip } from './src/zip.ts'
 
@@ -103,4 +103,15 @@ test('exports resolved concepts and rejects references without definitions', asy
   await assert.rejects(exportStudy('study', 'Name', design, lock), /concept set/)
   const moduleSpecifications = [{module:'CohortDiagnosticsModule',settings:{cohortIds:[2]}}]
   await assert.rejects(exportStudy('study', 'Name', {...spec,moduleSpecifications}, lock), /Unresolved cohort 2/)
+})
+
+test('round trips OHDSI references including string-valued negative control IDs and evidence synthesis', async () => {
+  const fixtures = new URL('../../plugins/strategus/tests/fixtures/', import.meta.url)
+  const names = (await readdir(fixtures)).filter(name => name.endsWith('.json'))
+  assert.ok(names.includes('anti-vegf-kidney.json'))
+  for (const name of names) {
+    const design = JSON.parse(await readFile(new URL(name, fixtures), 'utf8'))
+    const archive = await exportStudy('study',name,design,lock)
+    assert.deepEqual((await readStudy(archive.blob)).spec,design,name)
+  }
 })

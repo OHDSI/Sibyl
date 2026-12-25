@@ -67,7 +67,9 @@ function checkSpec(spec: unknown) {
   const dependencies = new Map<string, Uint8Array>()
   const cohorts = spec.sharedResources.flatMap(r => r.cohortDefinitions ?? [])
   const seen = new Set<number>()
-  requireField(cohorts.length, 'Resolve cohorts before export')
+  // Evidence synthesis uses previous estimates without materializing cohorts.
+  requireField(cohorts.length || moduleNames.every(name => name === 'EvidenceSynthesisModule'),
+    'Resolve cohorts before export')
   function safe(key: string, value: unknown) {
     requireField(!/^(?:password|secret|token|accessToken|connectionString|connectionDetails|authorization|apiKey|__proto__|prototype|constructor)$/i.test(key),
       'Remove connection details or credentials before export')
@@ -94,12 +96,12 @@ function checkSpec(spec: unknown) {
       requireField(seen.has(subset.targetCohortId), 'Unresolved subset cohort ' + subset.targetCohortId)
       seen.add(subset.cohortId)
     }
-    for (const nc of resource.negativeControlOutcomes?.negativeControlOutcomeCohortSet ?? []) seen.add(nc.cohortId)
+    for (const nc of resource.negativeControlOutcomes?.negativeControlOutcomeCohortSet ?? []) seen.add(Number(nc.cohortId))
   }
   JSON.stringify(spec.moduleSpecifications, (key, value) => {
     if (/^(?:target|outcome|comparator|cohort|exposure)(?:Cohort)?Ids?$/i.test(key)) {
       for (const id of Array.isArray(value) ? value : [value]) {
-        if (typeof id === 'number' && id > 0) requireField(seen.has(id), 'Unresolved cohort ' + id)
+        if (Number(id) > 0) requireField(seen.has(Number(id)), 'Unresolved cohort ' + id)
       }
     }
     return value
