@@ -11,6 +11,7 @@ on:
       - 'central/**'
       - 'scripts/plugin-host.ts'
       - 'scripts/*coverage*.mjs'
+      - 'scripts/coverage-tools/**'
       - '.github/workflows/coverage.yml'
 
 permissions:
@@ -73,7 +74,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --prefix scripts/coverage-tools --ignore-scripts
       - run: node --test scripts/coverage*.test.mjs
+      - name: Reject conditional assertions in changed unit suites
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/coverage-tools/lint.mjs "$BASE"
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-*

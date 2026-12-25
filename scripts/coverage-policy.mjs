@@ -5,16 +5,16 @@ import { pathToFileURL } from 'node:url';
 
 // Percentages in the same order as coverage-summary.mjs, rounded down.
 const metrics = ['lines', 'statements', 'branches', 'functions'];
-const floors = {
+export const floors = {
   'central/api': [99, 99, 92, 98],
   'central/shared': [95, 95, 50, 25],
   'central/web': [91, 91, 91, 70],
   'plugins/network': [93, 93, 78, 86],
-  'plugins/notebook': [87, 86, 75, 82],
-  'plugins/notebook-plugin': [94, 94, 87, 82],
+  'plugins/notebook': [96, 95, 91, 94],
+  'plugins/notebook-plugin': [97, 97, 89, 84],
   'plugins/results-viewer': [10, 10, 82, 56],
   'plugins/sibyl': [85, 85, 83, 81],
-  'plugins/strategus': [96, 96, 87, 83],
+  'plugins/strategus': [97, 97, 92, 84],
   'plugins/studies': [91, 91, 81, 80],
 };
 
@@ -59,13 +59,17 @@ export function countChanged(pkg, lcov, changed, counts) {
   }
 }
 
+export function changedLines(base) {
+  // Actions checks out the synthetic merge commit. Compare it with its base.
+  return addedLines(execFileSync('git',
+    ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--unified=0', base, 'HEAD', '--', 'central', 'plugins'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+}
+
 function main(root = '.', base) {
   const failures = [];
   const counts = { lines: { total: 0, covered: 0 }, branches: { total: 0, covered: 0 } };
-  // Actions checks out the synthetic merge commit. Compare it with its base.
-  const changed = base && addedLines(execFileSync('git',
-    ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--unified=0', base, 'HEAD', '--', 'central', 'plugins'],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const changed = base && changedLines(base);
   for (const pkg of Object.keys(floors)) {
     const dir = join(root, pkg, 'coverage');
     const { total } = JSON.parse(readFileSync(join(dir, 'coverage-summary.json'), 'utf8'));
