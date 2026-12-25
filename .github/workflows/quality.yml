@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -45,7 +45,7 @@ jobs:
         run: |
           args=()
           if [[ "${{ matrix.package }}" == plugins/notebook ]]; then
-            args=(editor-smoke --project=chromium)
+            args=(editor-smoke kernel-smoke --project=chromium)
           fi
           npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --reporter=list
       - name: Create, save and reopen a study
