@@ -1,0 +1,104 @@
+name: Browser, builder and mutation tests
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 4 * * *'
+  pull_request:
+    paths:
+      - 'central/**'
+      - 'plugins/**'
+      - '.github/workflows/quality.yml'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [plugins/sibyl, plugins/notebook, plugins/network, central/web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
+      - run: npm ci --prefix ../shared
+        if: matrix.package == 'central/web'
+      - run: npm ci --prefix ../strategus
+        if: matrix.package == 'plugins/sibyl'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npx playwright install --with-deps chromium
+      - name: Chromium smoke tests
+        run: |
+          args=()
+          if [[ "${{ matrix.package }}" == plugins/notebook ]]; then
+            args=(editor-smoke --project=chromium)
+          fi
+          npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --reporter=list
+      - name: Create, save and reopen a study
+        if: matrix.package == 'plugins/sibyl'
+        run: npx playwright test -c playwright.study.config.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: chromium-traces-${{ strategy.job-index }}
+          path: ${{ matrix.package }}/test-results/
+          retention-days: 7
+
+  builders:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/notebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - run: Rscript -e 'install.packages(c("checkmate", "jsonlite"))'
+      - name: Native Python builders
+        run: for file in tests/strategus_spec_builder_*.test.py; do python3 "$file"; done
+      - name: Native R builders
+        if: always()
+        run: for file in tests/StrategusSpecBuilder-*.test.R; do Rscript "$file"; done
+
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: plugins/strategus
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run test:mutation
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strategus-mutation
+          path: plugins/strategus/reports/mutation/
+          retention-days: 14

@@ -20,3 +20,34 @@ describe('Notebook', () => {
     expect(screen.queryByText('Add your first cell')).toBeNull()
   })
 })
+
+it('edits, moves and restores cells through the public editor API and keyboard shortcuts', async () => {
+  const { mount } = await import('@vue/test-utils')
+  const editor = mount(Notebook, { props: { initialData: data } })
+  const api = editor.vm
+  try {
+    const first = api.addCell('code', 0, 'r')
+    const second = api.addCell('markdown', 1)
+    api.updateCellSource(first, 'summary(x)')
+    api.focusCell(first)
+    const key = (key: string, ctrlKey = false) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }))
+    key('ArrowDown')
+    key('Delete')
+    expect(api.getCellData(second)).toBeUndefined()
+    expect(api.canUndo()).toBe(true)
+    key('z', true)
+    expect(api.getCellData(second)?.type).toBe('markdown')
+    key('y', true)
+    expect(api.getCellData(second)).toBeUndefined()
+    api.undo()
+    api.moveCell(second, 0)
+    expect(api.getNotebookData().cells.map(cell => cell.id)).toEqual([second, first])
+    expect(api.getCellData(first)?.source).toBe('summary(x)')
+    api.focusCell(first)
+    key('a')
+    expect(api.getNotebookData().cells[1]).toMatchObject({ type: 'code', language: 'r' })
+  } finally {
+    editor.unmount()
+  }
+})

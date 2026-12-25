@@ -17,15 +17,7 @@ export class PyodideKernel implements KernelPlugin {
   private statusCallbacks: Set<(status: KernelStatus) => void> = new Set()
   private worker: Worker | null = null
   private messageId = 0
-  private pendingExecutions: Map<
-    string,
-    {
-      resolve: () => void
-      reject: (error: Error) => void
-      outputs: KernelOutput[]
-      outputCallback?: (output: KernelOutput) => void
-    }
-  > = new Map()
+  private pendingExecutions = new Map<string, { outputs: KernelOutput[]; interrupted: boolean }>()
   private config: PyodideKernelConfig | null = null
 
   get status(): KernelStatus {
@@ -47,11 +39,7 @@ export class PyodideKernel implements KernelPlugin {
       return
     }
 
-    // Clean up existing worker before creating a new one
-    if (this.worker) {
-      this.worker.terminate()
-      this.worker = null
-    }
+    if (this.worker) await this.disconnect()
 
     this.config = config
     this.setStatus('connecting')
@@ -107,6 +95,8 @@ export class PyodideKernel implements KernelPlugin {
       this.worker.terminate()
       this.worker = null
     }
+    // A generator can be suspended between yields when its worker is stopped.
+    for (const execution of this.pendingExecutions.values()) execution.interrupted = true
     this.pendingExecutions.clear()
     this.setStatus('disconnected')
   }
@@ -122,72 +112,36 @@ export class PyodideKernel implements KernelPlugin {
 
     const id = `exec-${++this.messageId}`
     const outputs: KernelOutput[] = []
-    let resolveExecution: () => void
-    let rejectExecution: (error: Error) => void
-
-    const executionPromise = new Promise<void>((resolve, reject) => {
-      resolveExecution = resolve
-      rejectExecution = reject
-    })
-
-    this.pendingExecutions.set(id, {
-      resolve: resolveExecution!,
-      reject: rejectExecution!,
-      outputs,
-      outputCallback: (output) => {
-        outputs.push(output)
-      },
-    })
+    const execution = { outputs, interrupted: false }
+    this.pendingExecutions.set(id, execution)
 
     const request: WorkerRequest = {
       type: 'execute',
       id,
       code,
     }
-    this.worker.postMessage(request)
-
-    let lastOutputIndex = 0
-    const checkInterval = 50
-
     try {
+      this.worker.postMessage(request)
+      let index = 0
       while (true) {
-        while (lastOutputIndex < outputs.length) {
-          yield outputs[lastOutputIndex++]
+        if (execution.interrupted) throw new KernelInterruptError()
+        if (index < outputs.length) {
+          yield outputs[index++]
+        } else if (!this.pendingExecutions.has(id)) {
+          return
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 50))
         }
-
-        if (!this.pendingExecutions.has(id)) {
-          while (lastOutputIndex < outputs.length) {
-            yield outputs[lastOutputIndex++]
-          }
-          break
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, checkInterval))
       }
-
-      await executionPromise
-    } catch (error) {
-      if (error instanceof KernelInterruptError) {
-        throw error
-      }
-      throw error
+    } finally {
+      this.pendingExecutions.delete(id)
     }
   }
 
   async interrupt(): Promise<void> {
     if (!this.worker) return
-
-    // Terminate and recreate worker since there's no graceful interrupt
-    this.worker.terminate()
-
-    for (const [, execution] of this.pendingExecutions) {
-      execution.reject(new KernelInterruptError())
-    }
-    this.pendingExecutions.clear()
-
-    if (this.config) {
-      await this.connect(this.config)
-    }
+    await this.disconnect()
+    if (this.config) await this.connect(this.config)
   }
 
   onStatusChange(callback: (status: KernelStatus) => void): () => void {
@@ -214,7 +168,7 @@ export class PyodideKernel implements KernelPlugin {
             name: 'stdout',
             text: String(msg.data),
           }
-          execution.outputCallback?.(output)
+          execution.outputs.push(output)
         }
         break
       }
@@ -226,7 +180,7 @@ export class PyodideKernel implements KernelPlugin {
             name: 'stderr',
             text: String(msg.data),
           }
-          execution.outputCallback?.(output)
+          execution.outputs.push(output)
         }
         break
       }
@@ -238,7 +192,7 @@ export class PyodideKernel implements KernelPlugin {
             executionCount: 0, // Will be set by caller
             data: msg.data as Record<string, unknown>,
           }
-          execution.outputCallback?.(output)
+          execution.outputs.push(output)
         }
         break
       }
@@ -249,7 +203,7 @@ export class PyodideKernel implements KernelPlugin {
             type: 'display_data',
             data: msg.data as Record<string, unknown>,
           }
-          execution.outputCallback?.(output)
+          execution.outputs.push(output)
         }
         break
       }
@@ -263,10 +217,9 @@ export class PyodideKernel implements KernelPlugin {
             evalue: errorData.evalue,
             traceback: errorData.traceback,
           }
-          execution.outputCallback?.(output)
+          execution.outputs.push(output)
 
           this.pendingExecutions.delete(msg.id)
-          execution.resolve()
         }
         break
       }
@@ -280,7 +233,6 @@ export class PyodideKernel implements KernelPlugin {
       const statusData = msg.data as { state: KernelStatus }
       if (statusData.state === 'idle') {
         this.pendingExecutions.delete(msg.id)
-        execution.resolve()
       }
     }
   }

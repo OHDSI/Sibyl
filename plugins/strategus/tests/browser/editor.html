@@ -1,0 +1,12 @@
+<!doctype html>
+<div id="editor"></div>
+<script type="module">
+  import { createApp } from 'vue'
+  import { createPinia } from 'pinia'
+  import { createVuetify } from 'vuetify'
+  import 'vuetify/styles'
+  import StrategusApp from '/src/StrategusApp.vue'
+
+  createApp(StrategusApp, { authContext: null, messageBus: null })
+    .use(createPinia()).use(createVuetify()).mount('#editor')
+</script>

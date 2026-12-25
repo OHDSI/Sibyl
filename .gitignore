@@ -50,3 +50,7 @@ central/template.deploy.yaml
 samconfig.toml
 plugins/*/deno.lock
 docs/specs/
+
+# Stryker mutation testing
+.stryker-tmp/
+plugins/strategus/reports/mutation/
