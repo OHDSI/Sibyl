@@ -37,6 +37,8 @@ test.beforeEach(async ({ page }) => {
 
 test('opens each study from the list and returns with browser Back', async ({ page }) => {
   await page.goto(list)
+  await expect(page.getByText(studies[0].name, { exact: true })).toBeVisible()
+  await page.screenshot({ path: 'atlas-snapshots/studies.png', animations: 'disabled' })
   for (const study of studies) {
     await page.getByText(study.name, { exact: true }).click()
     await expect(page.locator('.sidebar-nav__study-name')).toHaveText(study.name)

@@ -4,6 +4,7 @@
       variant="ghost"
       size="sm"
       class="text-none"
+      :aria-expanded="open"
       @click="open = !open"
     >
       <AtlasIcon

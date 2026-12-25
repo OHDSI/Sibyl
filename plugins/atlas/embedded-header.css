@@ -1,0 +1,13 @@
+/* These sections already sit inside the Studies or Notebook card. Keep the
+   AtlasPageShell hero and actions without rendering a second card surface. */
+.sibyl-section-heading.page-wrapper,
+.sibyl-section-heading > .page-card {
+  display: contents;
+}
+.sibyl-section-heading .page-header,
+.sibyl-section-heading .page-header__actions {
+  flex-wrap: wrap;
+}
+.sibyl-section-heading .page-header__text {
+  flex-basis: 260px;
+}

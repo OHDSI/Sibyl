@@ -1,51 +1,38 @@
 #!/usr/bin/env node
-// Fails if banned raw Vuetify components appear in an ENFORCED plugin's templates.
-// Rolled out per-plugin: add a plugin id to ENFORCED once it is fully migrated.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+// Run from repository root after npm ci --prefix scripts/atlas.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { inspect, dependencies } from './atlas/controls.mjs'
 
-const ENFORCED = ['sibyl','network','results-viewer','notebook-plugin','strategus'] // e.g. 'sibyl','network','results-viewer','notebook-plugin','strategus'
+const read = path => readFileSync(path, 'utf8')
+const json = path => JSON.parse(read(path))
+const version = json('plugins/sibyl/package-lock.json').packages['node_modules/@ohdsi/atlas-ui'].version
+const packages = ['central/web', ...readdirSync('plugins').map(name => 'plugins/' + name)]
+const failures = []
 
-const BANNED = [
-  'v-text-field','v-btn','v-checkbox','v-select','v-icon','v-card','v-col','v-divider',
-  'v-alert','v-table','v-chip','v-row','v-tooltip','v-spacer','v-tab','v-tabs','v-switch',
-  'v-snackbar','v-progress-circular','v-list','v-list-item','v-data-table','v-textarea',
-]
-// Allowed: structural / no Atlas equivalent, plus card/list sub-slots.
-const ALLOWED = new Set([
-  'v-app','v-application','v-main','v-form','v-window','v-window-item','v-expand-transition',
-  'v-file-input','v-card-title','v-card-text','v-card-subtitle','v-card-actions',
-  'v-list-item-title','v-list-item-subtitle',
-])
-const TAG = /<\/?(v-[a-z0-9-]+)/g
-
-function walk(dir, out = []) {
-  if (!existsSync(dir)) return out
-  for (const e of readdirSync(dir)) {
-    if (e === 'node_modules' || e === 'dist') continue
-    const p = join(dir, e)
-    const s = statSync(p)
-    if (s.isDirectory()) walk(p, out)
-    else if (p.endsWith('.vue')) out.push(p)
-  }
-  return out
-}
-
-let violations = 0
-for (const plugin of ENFORCED) {
-  const root = `plugins/${plugin}/src`
-  for (const file of walk(root)) {
-    const text = readFileSync(file, 'utf8')
-    const seen = new Set()
-    for (const m of text.matchAll(TAG)) {
-      const tag = m[1]
-      if (BANNED.includes(tag) && !ALLOWED.has(tag) && !seen.has(tag)) {
-        seen.add(tag)
-        console.error(`${file}: banned <${tag}> — use the Atlas equivalent`)
-        violations++
-      }
+console.log('## Atlas component adoption\n')
+console.log('Shared @ohdsi/atlas-ui version ' + version + '\n')
+console.log('| Package | Atlas tags | Allowed exceptions | Violations | Color literals |')
+console.log('| --- | ---: | ---: | ---: | ---: |')
+for (const pkg of packages) {
+  const files = []
+  for (const root of [pkg + '/src', pkg + '/example/src']) {
+    if (!existsSync(root)) continue
+    for (const file of readdirSync(root, { recursive: true })) {
+      if (file.endsWith('.vue')) files.push(root + '/' + file)
     }
   }
+  if (!files.length) continue
+  const results = files.map(file => inspect(file, read(file)))
+  const issues = dependencies(pkg, json(pkg + '/package.json'), json(pkg + '/package-lock.json'), version)
+  issues.push(...results.flatMap(r => r.violations))
+  failures.push(...issues)
+  const atlas = results.reduce((n, r) => n + r.atlas, 0)
+  const allowed = results.flatMap(r => r.exceptions).length
+  const colors = results.reduce((n, r) => n + r.colors, 0)
+  console.log('| ' + [pkg, atlas, allowed, issues.length, colors].join(' | ') + ' |')
 }
-if (violations) { console.error(`\n${violations} banned Vuetify usage(s) found.`); process.exit(1) }
-console.log(`No banned Vuetify components in enforced plugins: [${ENFORCED.join(', ') || 'none yet'}]`)
+console.log('\nCounts are static Vue template occurrences. Color literals in styles are advisory.')
+if (failures.length) {
+  for (const issue of failures) console.log('- ' + issue)
+  process.exitCode = 1
+}

@@ -1,23 +1,23 @@
 <template>
   <div class="studies-section-body">
-    <SectionHero eyebrow="OHDSI · Studies" title="Overview" subtitle="Studies and notebooks running against this site's local data">
+    <AtlasPageShell class="sibyl-section-heading" hero compact eyebrow="OHDSI · Studies" title="Overview" subtitle="Studies and notebooks running against this site's local data">
     <template #actions>
       <AtlasButton
         variant="ghost"
-        prepend-icon="mdi-notebook-plus-outline"
+        icon="mdi-notebook-plus-outline"
         @click="navigate('/plugins/notebook-plugin/?new=1')"
       >
         New Notebook
       </AtlasButton>
       <AtlasButton
         variant="primary"
-        prepend-icon="mdi-flask-plus-outline"
+        icon="mdi-flask-plus-outline"
         @click="navigate('/plugins/strategus-plugin/?new=1')"
       >
         New Study
       </AtlasButton>
     </template>
-    </SectionHero>
+    </AtlasPageShell>
 
     <AtlasAlert v-if="error" severity="danger" class="mb-4">{{ error }}</AtlasAlert>
 
@@ -28,7 +28,14 @@
       item-value="id"
     >
       <template #item.name="{ item }">
-        <a class="text-primary" style="cursor: pointer" @click="open(item)">{{ item.name }}</a>
+        <AtlasButton
+          variant="ghost"
+          tone="primary"
+          class="study-name text-none"
+          @click="open(item)"
+        >
+          {{ item.name }}
+        </AtlasButton>
       </template>
       <template #item.updatedAt="{ item }">{{ formatDate(item.updatedAt) }}</template>
       <template #no-data>No local studies or notebooks yet</template>
@@ -38,8 +45,8 @@
 
 <script setup lang="ts">
 import { ref, inject, onMounted } from 'vue';
-import { AtlasDataTable, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
-import SectionHero from '../components/SectionHero.vue';
+import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton } from '@ohdsi/atlas-ui';
+import '../../../atlas/embedded-header.css';
 import { listLocalItems, type LocalItem } from '../data/local';
 import type { StudiesHostCtx } from '../main';
 

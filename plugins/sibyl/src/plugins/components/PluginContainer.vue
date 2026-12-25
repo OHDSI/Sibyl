@@ -6,15 +6,16 @@
       :class="{ 'plugin-mount-point--hidden': hasError || isLoading }"
     />
     <div v-if="hasError" class="plugin-overlay">
-      <div class="plugin-state">
-        <p class="plugin-state__title">Failed to load “{{ pluginId }}”</p>
-        <p v-if="error" class="plugin-state__msg">{{ error.message }}</p>
-        <button class="plugin-state__btn" @click="handleRetry">Retry</button>
-      </div>
+      <AtlasAlert severity="danger" variant="tonal" role="alert">
+        <p class="font-weight-bold">Failed to load “{{ pluginId }}”</p>
+        <p v-if="error">{{ error.message }}</p>
+        <AtlasButton class="mt-4" @click="handleRetry">Retry</AtlasButton>
+      </AtlasAlert>
     </div>
     <div v-else-if="isLoading" class="plugin-overlay">
-      <div class="plugin-state">
-        <p class="plugin-state__title">Loading “{{ pluginId }}”…</p>
+      <div role="status">
+        <p>Loading “{{ pluginId }}”…</p>
+        <AtlasProgressLinear indeterminate aria-hidden="true" />
       </div>
     </div>
   </div>
@@ -22,6 +23,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onErrorCaptured } from 'vue'
+import { AtlasAlert, AtlasButton, AtlasProgressLinear } from '@ohdsi/atlas-ui'
 import { useRoute } from 'vue-router'
 import { pluginRegistry } from '@/plugins/index'
 import { logger } from '@/utils/logger'
@@ -106,13 +108,6 @@ function handleRetry() {
 .plugin-mount-point--hidden { visibility: hidden; position: absolute; top: 0; left: 0; }
 .plugin-overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  min-height: 400px; background: #fff; z-index: 10;
-}
-.plugin-state { text-align: center; }
-.plugin-state__title { font-weight: 600; }
-.plugin-state__msg { color: #b00020; margin-top: 0.5rem; }
-.plugin-state__btn {
-  margin-top: 1rem; padding: 0.5rem 1rem; border: none; border-radius: 6px;
-  background: #1f425a; color: #fff; cursor: pointer;
+  min-height: 400px; background: rgb(var(--v-theme-surface)); z-index: 10;
 }
 </style>

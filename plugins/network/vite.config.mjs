@@ -11,8 +11,9 @@ const OUT_DIR = process.env.NETWORK_OUT_DIR
   ? join(__dirname, process.env.NETWORK_OUT_DIR)
   : join(__dirname, '../sibyl/public/plugins/network-plugin');
 
-export default defineConfig({
-  plugins: [vue(), vuetify({ autoImport: true, styles: 'none' })],
+// The embedded build inherits host styles. Standalone Vite pages need their own.
+export default defineConfig(({ command }) => ({
+  plugins: [vue(), vuetify({ autoImport: true, styles: command === 'build' ? 'none' : true })],
   build: {
     cssCodeSplit: false,
     lib: {
@@ -30,4 +31,4 @@ export default defineConfig({
   define: {
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
   },
-});
+}));

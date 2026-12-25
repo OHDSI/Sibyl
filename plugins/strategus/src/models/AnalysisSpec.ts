@@ -40,6 +40,19 @@ export interface NegativeControlEntry {
   cohortId: number;
   cohortName: string;
   outcomeConceptId: number;
+  // Optional concept metadata round-tripped from real OHDSI specs.
+  // The UI doesn't surface these but real specs always carry them, so we
+  // preserve them as opaque passthrough to keep export byte-stable.
+  standardConcept?: string;
+  standardConceptCaption?: string;
+  invalidReason?: string;
+  invalidReasonCaption?: string;
+  conceptCode?: string;
+  domainId?: string;
+  vocabularyId?: string;
+  conceptClassId?: string;
+  validStartDate?: string;
+  validEndDate?: string;
 }
 
 export interface ModuleSpecification {

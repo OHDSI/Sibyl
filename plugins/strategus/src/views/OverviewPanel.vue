@@ -16,7 +16,7 @@
     <div class="text-overline text-medium-emphasis">
       Strategus Analysis
     </div>
-    <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+    <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
     <div class="d-flex align-start justify-space-between mb-1">
       <div>
         <h1 class="text-h4 font-weight-light text-primary mb-1">
@@ -74,7 +74,6 @@
       >
         <OverviewCard
           :icon="card.icon"
-          :icon-bg="card.iconBg"
           :icon-color="card.iconColor"
           :title="card.title"
           :description="card.description"
@@ -99,7 +98,6 @@
         >
           <OverviewCard
             :icon="mod.icon"
-            :icon-bg="mod.iconBg"
             :icon-color="mod.iconColor"
             :title="mod.title"
             :description="mod.description"
@@ -183,7 +181,6 @@ const designCards = computed(() => [
     panel: 'study' as SidebarItem,
     anchor: 'sec-setup',
     icon: 'mdi-information-outline',
-    iconBg: 'rgba(25, 118, 210, 0.1)',
     iconColor: 'primary',
     title: 'Setup',
     description: setupDescription.value,
@@ -193,7 +190,6 @@ const designCards = computed(() => [
     panel: 'study' as SidebarItem,
     anchor: 'sec-cohorts',
     icon: 'mdi-account-group',
-    iconBg: 'rgba(46, 125, 50, 0.1)',
     iconColor: 'success',
     title: 'Cohorts',
     description: cohortDescription.value,
@@ -203,8 +199,7 @@ const designCards = computed(() => [
     panel: 'study' as SidebarItem,
     anchor: 'sec-comparisons',
     icon: 'mdi-compare-horizontal',
-    iconBg: 'rgba(156, 39, 176, 0.1)',
-    iconColor: '#9c27b0',
+    iconColor: 'accent',
     title: 'Comparisons',
     description: comparisonDescription.value,
     status: validation.statusFor('comparisons'),
@@ -213,7 +208,6 @@ const designCards = computed(() => [
     panel: 'study' as SidebarItem,
     anchor: 'sec-outcomes',
     icon: 'mdi-target',
-    iconBg: 'rgba(211, 47, 47, 0.1)',
     iconColor: 'error',
     title: 'Outcomes',
     description: outcomeDescription.value,
@@ -223,7 +217,6 @@ const designCards = computed(() => [
     panel: 'study' as SidebarItem,
     anchor: 'sec-tar',
     icon: 'mdi-clock-outline',
-    iconBg: 'rgba(245, 124, 0, 0.1)',
     iconColor: 'warning',
     title: 'Time-at-Risk',
     description: tarDescription.value,
@@ -262,23 +255,21 @@ const outcomeDescription = computed(() => {
 });
 
 const tarDescription = computed(() => {
-  const tar = store.timeAtRisk;
-  if (!tar || !tar.label) return 'Not configured';
-  return tar.label;
+  return store.timeAtRisk.map(window => window.label).filter(Boolean).join(', ') || 'Not configured';
 });
 
 // ── Module definitions ────────────────────────────────────────────────────────
 
 const allModuleDefinitions = [
-  { panel: 'cohortDiagnostics', anchor: 'sec-cohortDiagnostics', icon: 'mdi-stethoscope', title: 'Cohort Diagnostics', moduleName: 'CohortDiagnostics', iconBg: 'rgba(2, 136, 209, 0.1)', iconColor: '#0288d1' },
-  { panel: 'characterization', anchor: 'sec-characterization', icon: 'mdi-chart-bar', title: 'Characterization', moduleName: 'Characterization', iconBg: 'rgba(56, 142, 60, 0.1)', iconColor: '#388e3c' },
-  { panel: 'cohortIncidence', anchor: 'sec-cohortIncidence', icon: 'mdi-chart-timeline-variant', title: 'Cohort Incidence', moduleName: 'CohortIncidence', iconBg: 'rgba(123, 31, 162, 0.1)', iconColor: '#7b1fa2' },
-  { panel: 'cohortMethod', anchor: 'sec-cohortMethod', icon: 'mdi-scale-balance', title: 'Cohort Method', moduleName: 'CohortMethod', iconBg: 'rgba(198, 40, 40, 0.1)', iconColor: '#c62828' },
-  { panel: 'sccs', anchor: 'sec-sccs', icon: 'mdi-swap-horizontal', title: 'SCCS', moduleName: 'SCCS', iconBg: 'rgba(230, 81, 0, 0.1)', iconColor: '#e65100' },
-  { panel: 'plp', anchor: 'sec-plp', icon: 'mdi-brain', title: 'Prediction', moduleName: 'PLP', iconBg: 'rgba(0, 96, 100, 0.1)', iconColor: '#006064' },
-  { panel: 'plpValidation', anchor: 'sec-plpValidation', icon: 'mdi-check-decagram-outline', title: 'PLP Validation', moduleName: 'PLPValidation', iconBg: 'rgba(27, 94, 32, 0.1)', iconColor: '#1b5e20' },
-  { panel: 'treatmentPatterns', anchor: 'sec-treatmentPatterns', icon: 'mdi-swap-vertical', title: 'Treatment Patterns', moduleName: 'TreatmentPatterns', iconBg: 'rgba(74, 20, 140, 0.1)', iconColor: '#4a148c' },
-  { panel: 'evidenceSynthesis', anchor: 'sec-evidenceSynthesis', icon: 'mdi-chart-scatter-plot', title: 'Evidence Synthesis', moduleName: 'EvidenceSynthesis', iconBg: 'rgba(13, 71, 161, 0.1)', iconColor: '#0d47a1' },
+  { panel: 'cohortDiagnostics', anchor: 'sec-cohortDiagnostics', icon: 'mdi-stethoscope', title: 'Cohort Diagnostics', moduleName: 'CohortDiagnostics', iconColor: 'info' },
+  { panel: 'characterization', anchor: 'sec-characterization', icon: 'mdi-chart-bar', title: 'Characterization', moduleName: 'Characterization', iconColor: 'success' },
+  { panel: 'cohortIncidence', anchor: 'sec-cohortIncidence', icon: 'mdi-chart-timeline-variant', title: 'Cohort Incidence', moduleName: 'CohortIncidence', iconColor: 'primary' },
+  { panel: 'cohortMethod', anchor: 'sec-cohortMethod', icon: 'mdi-scale-balance', title: 'Cohort Method', moduleName: 'CohortMethod', iconColor: 'error' },
+  { panel: 'sccs', anchor: 'sec-sccs', icon: 'mdi-swap-horizontal', title: 'SCCS', moduleName: 'SCCS', iconColor: 'orange' },
+  { panel: 'plp', anchor: 'sec-plp', icon: 'mdi-brain', title: 'Prediction', moduleName: 'PLP', iconColor: 'accent' },
+  { panel: 'plpValidation', anchor: 'sec-plpValidation', icon: 'mdi-check-decagram-outline', title: 'PLP Validation', moduleName: 'PLPValidation', iconColor: 'success' },
+  { panel: 'treatmentPatterns', anchor: 'sec-treatmentPatterns', icon: 'mdi-swap-vertical', title: 'Treatment Patterns', moduleName: 'TreatmentPatterns', iconColor: 'primary' },
+  { panel: 'evidenceSynthesis', anchor: 'sec-evidenceSynthesis', icon: 'mdi-chart-scatter-plot', title: 'Evidence Synthesis', moduleName: 'EvidenceSynthesis', iconColor: 'info' },
 ] as const;
 
 const enabledModules = computed(() =>

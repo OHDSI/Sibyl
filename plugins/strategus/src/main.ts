@@ -1,6 +1,7 @@
 import { h, createApp } from 'vue';
 import { setAuthTokenSource } from './api/authToken';
 import { createPinia } from 'pinia';
+import { buildVuetifyOptions } from '@ohdsi/atlas-ui';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi';
 import singleSpaVue from 'single-spa-vue';
@@ -65,20 +66,10 @@ export interface PluginProps {
 // The host exposes its actual `buildVuetifyOptions()` output on window so the
 // plugin's components inherit the same density, rounding, and variant defaults
 // without hand-mirroring (which would silently drift if the host's theme changed).
-function getSharedDefaults(): Record<string, Record<string, unknown>> {
-  const config = (typeof window !== 'undefined')
-    ? (window as unknown as { __atlasUiConfig?: { defaults?: Record<string, Record<string, unknown>> } }).__atlasUiConfig
-    : undefined;
-  if (config?.defaults) return config.defaults;
-  // Minimal fallback for plugin loaded outside Atlas3 host
-  return {
-    VBtn: { variant: 'flat', color: 'primary', rounded: 'lg' },
-    VCard: { variant: 'flat', rounded: 'lg' },
-    VTextField: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VSelect: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VChip: { variant: 'tonal', rounded: 'md', density: 'compact' },
-    VAlert: { variant: 'tonal', rounded: 'md' },
-  };
+function getSharedDefaults() {
+  const config = typeof window === 'undefined' ? undefined
+    : (window as Window & { __atlasUiConfig?: ReturnType<typeof buildVuetifyOptions> }).__atlasUiConfig;
+  return config?.defaults ?? buildVuetifyOptions().defaults;
 }
 
 const vuetify = createVuetify({

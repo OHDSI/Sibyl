@@ -29,6 +29,13 @@ describe('StudiesSidebar network gating', () => {
     expect(text).not.toContain('Configuration');
   });
 
+  it('marks only the selected section as the current page', async () => {
+    const sidebar = mountSidebar();
+    expect(sidebar.get('button[aria-current="page"]').text()).toBe('Overview');
+    await sidebar.findAll('button').find(button => button.text() === 'Results')!.trigger('click');
+    expect(sidebar.findAll('button[aria-current="page"]').map(button => button.text())).toEqual(['Results']);
+  });
+
   it('shows them when the host enables networkEnabled', () => {
     window.__studiesPluginConfig = { networkEnabled: true };
     readHostConfig();

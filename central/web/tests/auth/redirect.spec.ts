@@ -1,3 +1,4 @@
+import { vuetify } from '../../src/plugins/vuetify';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { router } from '../../src/router';
@@ -15,7 +16,7 @@ vi.mock('../../src/auth/pkce', () => ({
 enableAutoUnmount(afterEach);
 const request = vi.fn();
 const slot = { template: '<div><slot /></div>' };
-const global = { plugins: [router], stubs: {
+const global = { plugins: [router, vuetify], stubs: {
   VApp: slot, VAppBar: slot, VAppBarTitle: slot, VMain: slot, VContainer: slot,
   VBtn: { template: '<button><slot /></button>' }, RouterView: true, VRow: slot, VCol: slot,
   VCard: slot, VProgressCircular: true, VAlert: slot,

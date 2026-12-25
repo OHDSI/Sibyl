@@ -33,24 +33,20 @@
       <AtlasButton type="submit" :disabled="!envName || !lockPath || store.provisioning" data-test="provision">Provision</AtlasButton>
     </v-form>
 
-    <v-dialog v-model="dialogOpen" max-width="420">
-      <AtlasCard>
-        <v-card-title>Delete environment</v-card-title>
-        <v-card-text>Delete the R environment <strong>{{ confirm }}</strong>? This removes its installed packages and cannot be undone.</v-card-text>
-        <v-card-actions>
-          <AtlasSpacer />
-          <AtlasButton variant="ghost" @click="confirm = null">Cancel</AtlasButton>
-          <AtlasButton variant="danger" data-test="env-delete-confirm" @click="onDelete">Delete</AtlasButton>
-        </v-card-actions>
-      </AtlasCard>
-    </v-dialog>
+    <AtlasDialog v-model="dialogOpen" eyebrow="Settings" title="Delete environment" :max-width="420">
+      Delete the R environment <strong>{{ confirm }}</strong>? This removes its installed packages and cannot be undone.
+      <template #actions>
+        <AtlasButton variant="ghost" @click="confirm = null">Cancel</AtlasButton>
+        <AtlasButton variant="danger" data-test="env-delete-confirm" @click="onDelete">Delete</AtlasButton>
+      </template>
+    </AtlasDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useEnvsStore } from '@/stores/envs'
-import { AtlasAlert, AtlasDataTable, AtlasIconButton, AtlasTextField, AtlasButton, AtlasCard, AtlasSpacer } from '@ohdsi/atlas-ui'
+import { AtlasAlert, AtlasDataTable, AtlasIconButton, AtlasTextField, AtlasButton, AtlasDialog } from '@ohdsi/atlas-ui'
 
 const envHeaders = [
   { key: 'envName', title: 'Environment' },

@@ -20,6 +20,7 @@ on:
     paths:
       - "src/**"
       - "plugins/**"
+      - "central/web/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
@@ -31,6 +32,7 @@ on:
     paths:
       - "src/**"
       - "plugins/**"
+      - "central/web/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
@@ -50,8 +52,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Check no banned raw Vuetify components
-        run: node scripts/check-no-raw-vuetify.mjs
+      - run: npm ci --prefix scripts/atlas --ignore-scripts
+      - run: node --test scripts/atlas/*.test.mjs
+      - name: Check Atlas controls and publish adoption summary
+        shell: bash
+        run: node scripts/check-no-raw-vuetify.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
   # NOTE: the old root `build` job (npm ci + typecheck/lint/test + build + publish
   # of the root @trex/notebook package) was removed. This repo is now a plugins

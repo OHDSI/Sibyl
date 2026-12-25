@@ -1,45 +1,45 @@
 <template>
-  <v-dialog v-model="open" max-width="520">
-    <template #activator="{ props }">
-      <v-btn v-bind="props" prepend-icon="mdi-plus">Register site</v-btn>
+  <AtlasButton icon="mdi-plus" @click="open = true">Register site</AtlasButton>
+  <AtlasDialog
+    v-model="open"
+    title="Register site"
+    max-width="520"
+    :persistent="busy"
+    :show-close="!busy"
+    @close="close"
+  >
+    <template v-if="!secret">
+      <AtlasTextField v-model="name" label="Name" />
+      <AtlasTextField v-model="contact" label="Contact email" type="email" />
     </template>
-    <v-card class="pa-4">
-      <v-card-title>Register site</v-card-title>
-      <v-card-text>
-        <template v-if="!secret">
-          <v-text-field v-model="name" label="Name" />
-          <v-text-field v-model="contact" label="Contact email" />
-        </template>
-        <template v-else>
-          <v-alert type="warning" variant="tonal" class="mb-3">
-            Copy the client secret now — it will not be shown again.
-          </v-alert>
-          <v-text-field
-            :model-value="clientId"
-            label="Client ID"
-            readonly
-            :append-inner-icon="copied === 'id' ? 'mdi-check' : 'mdi-content-copy'"
-            @click:append-inner="copy('id', clientId)"
-          />
-          <v-text-field
-            :model-value="secret"
-            label="Client secret"
-            readonly
-            :append-inner-icon="copied === 'secret' ? 'mdi-check' : 'mdi-content-copy'"
-            @click:append-inner="copy('secret', secret)"
-          />
-        </template>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn v-if="!secret" :loading="busy" @click="submit">Create</v-btn>
-        <v-btn v-else variant="text" @click="close">Done</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <template v-else>
+      <AtlasAlert severity="warning" class="mb-4">
+        Copy the client secret now — it will not be shown again.
+      </AtlasAlert>
+      <AtlasTextField
+        :model-value="clientId"
+        label="Client ID"
+        readonly
+        :append-icon="copied === 'id' ? 'mdi-check' : 'mdi-content-copy'"
+        @click:append-inner="copy('id', clientId)"
+      />
+      <AtlasTextField
+        :model-value="secret"
+        label="Client secret"
+        readonly
+        :append-icon="copied === 'secret' ? 'mdi-check' : 'mdi-content-copy'"
+        @click:append-inner="copy('secret', secret)"
+      />
+    </template>
+    <template #actions>
+      <AtlasButton v-if="!secret" :loading="busy" @click="submit">Create</AtlasButton>
+      <AtlasButton v-else @click="close">Done</AtlasButton>
+    </template>
+  </AtlasDialog>
 </template>
 
 <script setup lang="ts">
+import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@ohdsi/atlas-ui';
 import { ref } from 'vue';
 import { useSitesStore } from '../stores/sites';
 

@@ -20,7 +20,12 @@ jobs:
           node-version: "20"
           registry-url: "https://npm.pkg.github.com"
           scope: "@ohdsi"
-      - run: npm ci
+      - name: Install notebook and its host
+        run: |
+          npm ci --prefix ../notebook
+          npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run build:pkg
       - name: Version stamp (prerelease)
         run: npm version --no-git-tag-version "0.1.0-$(date -u +%Y%m%d%H%M%S).g${GITHUB_SHA::7}"

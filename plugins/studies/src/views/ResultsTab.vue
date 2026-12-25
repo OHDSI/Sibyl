@@ -1,23 +1,24 @@
 <template>
   <div class="studies-section-body">
-    <SectionHero eyebrow="OHDSI · Results" title="Results" subtitle="Study results — download one to explore it in the viewer">
+    <AtlasPageShell class="sibyl-section-heading" hero compact eyebrow="OHDSI · Results" title="Results" subtitle="Study results — download one to explore it in the viewer">
     <template #actions>
       <input
         ref="fileInput"
         type="file"
+        aria-label="Import result file"
         accept=".zip,.db,.db.gz"
         style="display: none"
         @change="onFile"
       />
       <AtlasButton
         variant="primary"
-        prepend-icon="mdi-upload-outline"
+        icon="mdi-upload-outline"
         @click="fileInput?.click()"
       >
         Import result
       </AtlasButton>
     </template>
-    </SectionHero>
+    </AtlasPageShell>
 
     <AtlasAlert v-if="error" severity="danger" class="mb-4">{{ error }}</AtlasAlert>
 
@@ -28,12 +29,15 @@
       item-value="id"
     >
       <template #item.name="{ item }">
-        <a
+        <AtlasButton
           v-if="item.downloaded"
-          class="text-primary"
-          style="cursor: pointer"
+          variant="ghost"
+          tone="primary"
+          class="study-name text-none"
           @click="open(item)"
-        >{{ displayName(item.name) }}</a>
+        >
+          {{ displayName(item.name) }}
+        </AtlasButton>
         <span v-else>{{ displayName(item.name) }}</span>
       </template>
       <template #item.size="{ item }">{{ formatSize(item.size) }}</template>
@@ -62,8 +66,8 @@
 
 <script setup lang="ts">
 import { ref, inject, onMounted, type Ref } from 'vue';
-import { AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
-import SectionHero from '../components/SectionHero.vue';
+import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
+import '../../../atlas/embedded-header.css';
 import { listResults, addResult, deleteResult, saveDownloadedResult, formatSize, type ResultMeta } from '../data/results';
 import { listBackendResults, downloadBackendResult } from '../api/resultsApi';
 

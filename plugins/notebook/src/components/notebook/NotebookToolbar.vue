@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Plus, Code, FileText, Play, Square, Undo2, Redo2, ChevronDown } from 'lucide-vue-next'
-import Button from '@/components/ui/Button.vue'
-import DropdownMenu from '@/components/ui/DropdownMenu.vue'
-import DropdownMenuTrigger from '@/components/ui/DropdownMenuTrigger.vue'
-import DropdownMenuContent from '@/components/ui/DropdownMenuContent.vue'
-import DropdownMenuItem from '@/components/ui/DropdownMenuItem.vue'
-import Separator from '@/components/ui/Separator.vue'
+import { AtlasButton, AtlasDivider, AtlasMenu, AtlasList, AtlasListItem } from '@ohdsi/atlas-ui'
 import { cn } from '@/lib/utils'
 import type { KernelStatus } from '@/kernels/types'
 import type { CellLanguage } from '@/types/notebook'
@@ -72,111 +67,111 @@ function dotClass(st: KernelStatus): string {
 </script>
 
 <template>
-  <div :class="cn('flex items-center gap-0.5 rounded-lg border bg-background p-0.5', props.class)">
-    <DropdownMenu>
-      <DropdownMenuTrigger>
-        <Button variant="ghost" size="sm" class="h-6 gap-1 px-2 text-[11px]">
+  <div :class="cn('flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1', props.class)">
+    <AtlasMenu>
+      <template #activator="{ props: trigger }">
+        <AtlasButton v-bind="trigger" variant="ghost" size="sm">
           <Plus class="h-3 w-3" />
           Add Cell
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem @click="emit('addCodeCell', 'python')">
-          <Code class="mr-2 h-4 w-4" />
+        </AtlasButton>
+      </template>
+      <AtlasList role="menu">
+        <AtlasListItem role="menuitem" @click="emit('addCodeCell', 'python')">
+          <Code class="mr-2 inline-block h-4 w-4" />
           Python Cell
-        </DropdownMenuItem>
-        <DropdownMenuItem @click="emit('addCodeCell', 'r')">
-          <Code class="mr-2 h-4 w-4" />
+        </AtlasListItem>
+        <AtlasListItem role="menuitem" @click="emit('addCodeCell', 'r')">
+          <Code class="mr-2 inline-block h-4 w-4" />
           R Cell
-        </DropdownMenuItem>
-        <DropdownMenuItem @click="emit('addMarkdownCell')">
-          <FileText class="mr-2 h-4 w-4" />
+        </AtlasListItem>
+        <AtlasListItem role="menuitem" @click="emit('addMarkdownCell')">
+          <FileText class="mr-2 inline-block h-4 w-4" />
           Markdown Cell
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </AtlasListItem>
+      </AtlasList>
+    </AtlasMenu>
 
-    <Separator orientation="vertical" class="mx-1 h-4" />
+    <AtlasDivider vertical class="mx-1" />
 
-    <Button
+    <AtlasButton
       v-if="isExecuting"
       variant="ghost"
       size="sm"
-      class="h-6 gap-1 px-2 text-[11px] text-destructive hover:text-destructive"
+      tone="danger"
       @click="emit('interruptExecution')"
     >
       <Square class="h-3 w-3" />
       Stop
-    </Button>
-    <Button
+    </AtlasButton>
+    <AtlasButton
       v-else
       variant="ghost"
       size="sm"
-      class="h-6 gap-1 px-2 text-[11px]"
       :disabled="kernelStatus !== 'idle'"
       @click="emit('runAllCells')"
     >
       <Play class="h-3 w-3" />
       Run All
-    </Button>
+    </AtlasButton>
 
-    <Separator orientation="vertical" class="mx-1 h-4" />
+    <AtlasDivider vertical class="mx-1" />
 
-    <Button
+    <AtlasButton
       variant="ghost"
-      size="icon"
-      class="h-6 w-6"
+      size="xs"
+      class="notebook-icon"
       :disabled="!canUndo"
       title="Undo (Ctrl+Z)"
+      aria-label="Undo (Ctrl+Z)"
       @click="emit('undo')"
     >
       <Undo2 class="h-3.5 w-3.5" />
-    </Button>
-    <Button
+    </AtlasButton>
+    <AtlasButton
       variant="ghost"
-      size="icon"
-      class="h-6 w-6"
+      size="xs"
+      class="notebook-icon"
       :disabled="!canRedo"
       title="Redo (Ctrl+Shift+Z)"
+      aria-label="Redo (Ctrl+Shift+Z)"
       @click="emit('redo')"
     >
       <Redo2 class="h-3.5 w-3.5" />
-    </Button>
+    </AtlasButton>
 
     <div class="ml-auto flex items-center gap-2 px-1 text-xs">
       <template v-if="showKernelSelector && availableKernels.length > 0">
-        <DropdownMenu>
-          <DropdownMenuTrigger>
-            <Button
+        <AtlasMenu location="bottom end">
+          <template #activator="{ props: trigger }">
+            <AtlasButton v-bind="trigger"
               variant="ghost"
               size="sm"
-              class="h-6 gap-1 px-2 text-[11px] text-muted-foreground"
               :disabled="kernelStatus === 'busy' || isExecuting"
             >
               {{ activeKernel?.name || 'Select Kernel' }}
               <ChevronDown class="h-3 w-3" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
+            </AtlasButton>
+          </template>
+          <AtlasList role="menu">
+            <AtlasListItem role="menuitem"
               v-for="kernel in availableKernels"
               :key="kernel.id"
-              :class="cn(kernel.id === activeKernelId && 'bg-accent')"
+              :active="kernel.id === activeKernelId"
               @click="emit('kernelChange', kernel.id)"
             >
               <div class="flex flex-col">
                 <span>{{ kernel.name }}</span>
                 <span class="text-xs text-muted-foreground">{{ kernel.languages.join(', ') }}</span>
               </div>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Separator orientation="vertical" class="h-5" />
+            </AtlasListItem>
+          </AtlasList>
+        </AtlasMenu>
+        <AtlasDivider vertical />
       </template>
 
       <template v-if="hasPerKernelStatuses">
         <template v-for="(k, i) in availableKernels" :key="k.id">
-          <Separator v-if="i > 0" orientation="vertical" class="h-4" />
+          <AtlasDivider v-if="i > 0" vertical />
           <div class="flex items-center gap-1.5">
             <div :class="dotClass(kernelStatuses?.get(k.id) ?? 'disconnected')" />
             <span class="text-[11px] whitespace-nowrap text-muted-foreground">

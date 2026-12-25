@@ -7,45 +7,20 @@
     @close="$emit('close')"
     @update:model-value="val => { if (!val) $emit('close') }"
   >
-    <p
-      v-if="error"
-      class="run-error"
-      data-test="error"
-    >
+    <AtlasAlert v-if="error" severity="danger" class="mb-3" data-test="error">
       {{ error }}
-    </p>
-    <label class="run-label">
-      CDM schema
-      <input
-        v-model="cdmSchema"
-        class="run-input"
-        data-test="cdm"
-      >
-    </label>
-    <label class="run-label">
-      R environment
-      <select
-        v-model="envName"
-        class="run-input"
-        data-test="env"
-      >
-        <option
-          v-for="e in envs"
-          :key="e.envName"
-          :value="e.envName"
-        >
-          {{ e.envName }}
-        </option>
-      </select>
-    </label>
-    <label class="run-label">
-      Run name (optional)
-      <input
-        v-model="name"
-        class="run-input"
-        data-test="name"
-      >
-    </label>
+    </AtlasAlert>
+    <AtlasTextField v-model="cdmSchema" label="CDM schema" required data-test="cdm" />
+    <AtlasSelect
+      v-model="envName"
+      label="R environment"
+      :items="envs"
+      item-title="envName"
+      item-value="envName"
+      required
+      data-test="env"
+    />
+    <AtlasTextField v-model="name" label="Run name (optional)" data-test="name" />
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -55,6 +30,7 @@
       </AtlasButton>
       <AtlasButton
         data-test="run"
+        :loading="busy"
         :disabled="!cdmSchema || !envName || busy"
         @click="submit"
       >
@@ -66,7 +42,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { AtlasDialog, AtlasButton } from '@ohdsi/atlas-ui';
+import { AtlasDialog, AtlasButton, AtlasAlert, AtlasTextField, AtlasSelect } from '@ohdsi/atlas-ui';
 import { HadesClient, defaultBase } from '../api/hadesClient';
 import type { HadesEnv } from '../api/types';
 
@@ -112,22 +88,3 @@ async function submit(): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.run-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.run-input {
-  padding: 6px 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-}
-.run-error {
-  color: #c62828;
-  margin-bottom: 8px;
-}
-</style>

@@ -1,14 +1,14 @@
 <template>
   <div class="studies-section-body">
-    <SectionHero
+    <AtlasPageShell class="sibyl-section-heading" hero compact
       eyebrow="OHDSI · Notebooks"
       title="Notebooks"
       subtitle="Create and manage analytical notebooks for your cohort studies"
     >
       <template #actions>
-        <AtlasButton variant="primary" prepend-icon="mdi-plus" @click="emit('new')">New notebook</AtlasButton>
+        <AtlasButton variant="primary" icon="mdi-plus" @click="emit('new')">New notebook</AtlasButton>
       </template>
-    </SectionHero>
+    </AtlasPageShell>
 
     <AtlasAlert v-if="store.error" severity="danger" class="mb-4">{{ store.error }}</AtlasAlert>
 
@@ -19,7 +19,7 @@
       item-value="rowId"
     >
       <template #item.name="{ item }">
-        <a class="text-primary" style="cursor: pointer" @click="emit('open', item.rowId)">{{ item.name }}</a>
+        <AtlasButton variant="link" tone="primary" @click="emit('open', item.rowId)">{{ item.name }}</AtlasButton>
       </template>
       <template #item.updatedAt="{ item }">{{ formatDate(item.updatedAt) }}</template>
       <template #item.actions="{ item }">
@@ -57,8 +57,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { AtlasDialog, AtlasButton, AtlasAlert, AtlasDataTable, AtlasIconButton, AtlasTextField } from "@ohdsi/atlas-ui";
-import SectionHero from "../components/SectionHero.vue";
+import { AtlasPageShell, AtlasDialog, AtlasButton, AtlasAlert, AtlasDataTable, AtlasIconButton, AtlasTextField } from "@ohdsi/atlas-ui";
+import '../../../atlas/embedded-header.css';
 import { useNotebooksStore } from "../store/useNotebooksStore";
 import type { NotebookSummary } from "../api/types";
 

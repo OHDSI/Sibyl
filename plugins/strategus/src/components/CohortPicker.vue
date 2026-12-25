@@ -24,49 +24,38 @@
       {{ selectError }}
     </AtlasAlert>
 
-    <table
+    <AtlasDataTable
       v-if="cohorts.length > 0"
-      class="cohort-table"
+      caption="Available cohorts"
+      :headers="headers"
+      :items="filteredCohorts"
+      item-value="cohortId"
+      :items-per-page="-1"
+      hide-default-footer
+      hover
+      no-data-text="No matching cohorts"
+      @click:row="onRowClick"
     >
-      <thead>
-        <tr>
-          <th style="width:60px">
-            ID
-          </th>
-          <th>Name</th>
-          <th
-            style="width:100px"
-            class="text-right"
-          >
-            Subjects
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="cohort in filteredCohorts"
-          :key="cohort.cohortId"
-          class="cohort-table__row"
-          @click="selectCohort(cohort)"
+      <template #item.cohortName="{ item }">
+        <AtlasButton
+          class="text-none"
+          variant="ghost"
+          tone="primary"
+          @click.stop="selectCohort(item)"
         >
-          <td class="text-medium-emphasis">
-            {{ cohort.cohortId }}
-          </td>
-          <td>{{ cohort.cohortName }}</td>
-          <td class="text-right text-medium-emphasis">
-            <AtlasProgressCircular
-              v-if="selectingId === cohort.cohortId"
-              indeterminate
-              color="primary"
-              size="16"
-            />
-            <template v-else>
-              {{ cohort.subjectCount?.toLocaleString() ?? '—' }}
-            </template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          {{ item.cohortName }}
+        </AtlasButton>
+      </template>
+      <template #item.subjectCount="{ item }">
+        <AtlasProgressCircular
+          v-if="selectingId === item.cohortId"
+          indeterminate
+          color="primary"
+          size="16"
+        />
+        <template v-else>{{ item.subjectCount?.toLocaleString() ?? '—' }}</template>
+      </template>
+    </AtlasDataTable>
 
     <div
       v-else-if="loading"
@@ -101,11 +90,12 @@
       >
         {{ manualError }}
       </AtlasAlert>
-      <label class="manual-json__label">Cohort definition JSON</label>
-      <textarea
+      <AtlasTextField
+        label="Cohort definition JSON"
+        multiline
         v-model="manualJson"
         class="manual-json"
-        rows="8"
+        :rows="8"
         spellcheck="false"
         placeholder='{ "id": 1, "name": "New users of drug X", "expression": { ... } }'
         data-test="manual-json"
@@ -139,7 +129,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { AtlasDialog, AtlasButton, AtlasTextField, AtlasProgressCircular, AtlasAlert } from '@ohdsi/atlas-ui';
+import { AtlasDataTable, AtlasDialog, AtlasButton, AtlasTextField, AtlasProgressCircular, AtlasAlert } from '@ohdsi/atlas-ui';
 import { parseManualCohort } from '../services/parseManualCohort';
 import { fetchCohortDefinitionList, fetchCohortDefinitionExpression } from '../api/webapiClient';
 
@@ -153,6 +143,16 @@ interface AtlasCohort {
 /** WebAPI list entries carry no expression; it is fetched lazily on select. */
 interface PickerCohort extends AtlasCohort {
   expressionPending?: boolean;
+}
+
+const headers = [
+  { title: 'ID', key: 'cohortId', width: 80, sortable: false },
+  { title: 'Name', key: 'cohortName', sortable: false },
+  { title: 'Subjects', key: 'subjectCount', align: 'end' as const, width: 100, sortable: false },
+];
+
+function onRowClick(_event: MouseEvent, { item }: { item: PickerCohort }) {
+  return selectCohort(item);
 }
 
 const props = defineProps<{
@@ -255,62 +255,8 @@ function selectManual() {
 </script>
 
 <style scoped>
-.cohort-table {
-  width: 100%;
-  border-collapse: collapse;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.cohort-table th,
-.cohort-table td {
-  padding: 8px 12px;
-  text-align: left;
-  font-size: 13px;
-}
-
-.cohort-table thead tr {
-  background: rgba(0, 0, 0, 0.04);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.cohort-table th {
-  font-weight: 600;
-  color: rgba(0, 0, 0, 0.7);
-}
-
-.cohort-table__row {
-  cursor: pointer;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.cohort-table__row:hover {
-  background: rgba(0, 0, 0, 0.04);
-}
-
-.text-right {
-  text-align: right;
-}
-
-.manual-json__label {
-  display: block;
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
-  margin-bottom: 4px;
-}
-.manual-json {
-  width: 100%;
+.manual-json :deep(textarea) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  line-height: 1.5;
-  padding: 8px 10px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
-  border-radius: 6px;
-  resize: vertical;
-  box-sizing: border-box;
-}
-.manual-json:focus {
-  outline: none;
-  border-color: rgb(var(--v-theme-primary));
 }
 </style>

@@ -18,7 +18,7 @@ import ModulesPanel from './ModulesPanel.vue';
 .design-panel__modules {
   margin-top: 16px;
   padding-top: 8px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   scroll-margin-top: 16px;
 }
 </style>

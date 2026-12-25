@@ -9,15 +9,9 @@
       </div>
 
       <div class="login-card__body">
-        <div
-          v-if="error"
-          class="login-card__error"
-          role="alert"
-          data-test="login-error"
-        >
-          <AtlasIcon size="18" color="error" class="mr-2">mdi-alert-circle-outline</AtlasIcon>
-          <span>{{ error }}</span>
-        </div>
+        <AtlasAlert v-if="error" severity="danger" variant="tonal" class="mb-4" role="alert" data-test="login-error">
+          {{ error }}
+        </AtlasAlert>
 
         <v-form @submit.prevent="onSubmit">
           <AtlasTextField
@@ -63,7 +57,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ohdsiLogo from '@/assets/ohdsi-logo.png'
-import { AtlasCard, AtlasIcon, AtlasTextField, AtlasButton } from '@ohdsi/atlas-ui'
+import { AtlasCard, AtlasAlert, AtlasTextField, AtlasButton } from '@ohdsi/atlas-ui'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -96,13 +90,13 @@ async function onSubmit() {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(31, 66, 90, 0.04);
+  background: rgba(var(--v-theme-primary), 0.04);
 }
 
 .login-card {
   width: 100%;
   max-width: 440px;
-  background: #ffffff;
+  background: rgb(var(--v-theme-surface));
   overflow: hidden;
 }
 
@@ -129,32 +123,18 @@ async function onSubmit() {
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
-  color: rgba(0, 0, 0, 0.87);
+  color: rgba(var(--v-theme-on-surface), 0.87);
   margin: 0 0 6px;
 }
 
 .login-card__subtitle {
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.55);
+  color: rgba(var(--v-theme-on-surface), 0.55);
   margin: 0 0 28px;
 }
 
 .login-card__body {
   padding: 0 32px 24px;
-}
-
-.login-card__error {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 12px;
-  margin-bottom: 16px;
-  background-color: rgba(255, 82, 82, 0.08);
-  border: 1px solid rgba(255, 82, 82, 0.25);
-  border-radius: 6px;
-  color: rgba(0, 0, 0, 0.78);
-  font-size: 13px;
-  line-height: 1.4;
 }
 
 .login-card__submit {
@@ -170,7 +150,7 @@ async function onSubmit() {
   text-align: center;
   font-size: 11px;
   letter-spacing: 0.04em;
-  color: rgba(0, 0, 0, 0.4);
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
 </style>

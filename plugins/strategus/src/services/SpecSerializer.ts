@@ -4,8 +4,10 @@ import type {
   ModuleSpecification,
   CohortDefinitionSharedResources,
   NegativeControlOutcomeSharedResources,
+  NegativeControlEntry,
   CohortSubset,
 } from '../models/AnalysisSpec';
+import type { CohortRole } from '../store/useStrategusStore';
 import type { TimeAtRiskWindow } from './DefaultsFactory';
 import { createDefaultCovariateSettings } from './CovariateDefaults';
 import { createPlpModelSettings } from './PlpModelDefaults';
@@ -20,21 +22,7 @@ interface StrategusStoreSnapshot {
     role: string;
   }>;
   outcomes: Array<{ cohortId: number; cleanWindow: number; outcomeName?: string }>;
-  negativeControls: Array<{
-    cohortId: number;
-    cohortName: string;
-    outcomeConceptId: number;
-    standardConcept?: string;
-    standardConceptCaption?: string;
-    invalidReason?: string;
-    invalidReasonCaption?: string;
-    conceptCode?: string;
-    domainId?: string;
-    vocabularyId?: string;
-    conceptClassId?: string;
-    validStartDate?: string;
-    validEndDate?: string;
-  }>;
+  negativeControls: NegativeControlEntry[];
   ncOccurrenceType: 'first' | 'all';
   ncDetectOnDescendants: boolean;
   timeAtRisk: TimeAtRiskWindow[];
@@ -221,7 +209,7 @@ interface StrategusStoreSnapshot {
   }>;
   moduleRawSettings: Record<string, Record<string, unknown>>;
   moduleRawProvenance: Record<string, Record<string, unknown>>;
-  cohortsByRole: (role: string) => Array<{ cohortId: number; cohortName: string }>;
+  cohortsByRole: (role: CohortRole) => Array<{ cohortId: number; cohortName: string }>;
 }
 
 const ALL_GENDER_IDS = [8507, 8532]; // No gender restriction
@@ -481,17 +469,17 @@ function buildNegativeControlSharedResources(
   return {
     negativeControlOutcomes: {
       negativeControlOutcomeCohortSet: store.negativeControls.map((nc) => {
-        const entry: Record<string, unknown> = {
+        const entry: NegativeControlEntry = {
           cohortId: nc.cohortId,
           cohortName: nc.cohortName,
           outcomeConceptId: nc.outcomeConceptId,
         };
         // Round-trip any concept metadata captured at import time
         for (const k of META_KEYS) {
-          const v = (nc as Record<string, unknown>)[k];
+          const v = nc[k];
           if (v !== undefined) entry[k] = v;
         }
-        return entry as { cohortId: number; cohortName: string; outcomeConceptId: number };
+        return entry;
       }),
       occurrenceType: store.ncOccurrenceType,
       detectOnDescendants: store.ncDetectOnDescendants,

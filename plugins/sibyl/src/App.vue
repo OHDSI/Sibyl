@@ -35,7 +35,7 @@ const isLoginRoute = computed(() => route.name === 'login')
    must be targeted too — otherwise the drawer falls back to the default grey. */
 .v-navigation-drawer__scrim,
 .v-overlay__scrim {
-  background-color: rgba(31, 66, 90, 0.45) !important;
+  background-color: rgba(var(--v-theme-primary), 0.45) !important;
   backdrop-filter: blur(4px);
   opacity: 1 !important;
 }

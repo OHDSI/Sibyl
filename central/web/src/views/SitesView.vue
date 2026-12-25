@@ -2,80 +2,89 @@
   <div>
     <div class="d-flex align-center mb-4">
       <h1 class="text-h5">Sites</h1>
-      <v-spacer />
+      <AtlasSpacer />
       <RegisterSiteDialog @created="refresh" />
     </div>
-    <v-card v-if="pendingSites.length" variant="tonal" color="warning" class="mb-4">
-      <v-card-title class="text-subtitle-1">Pending registration requests</v-card-title>
-      <v-table>
-        <thead><tr><th>Name</th><th>Contact</th><th class="text-right">Action</th></tr></thead>
-        <tbody>
-          <tr v-for="s in pendingSites" :key="s.siteId">
-            <td>{{ s.name }}</td>
-            <td>{{ s.contact }}</td>
-            <td class="text-right">
-              <v-btn size="small" color="primary" :loading="approving === s.siteId" @click="approve(s)">Approve</v-btn>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-    </v-card>
+    <AtlasCard v-if="pendingSites.length" class="mb-4">
+      <h2 class="text-subtitle-1 mb-2">Pending registration requests</h2>
+      <AtlasDataTable
+        caption="Pending registration requests"
+        :headers="pendingHeaders"
+        :items="pendingSites"
+        item-value="siteId"
+        :items-per-page="-1"
+        hide-default-footer
+        disable-sort
+      >
+        <template #item.actions="{ item }">
+          <AtlasButton size="sm" :loading="approving === item.siteId" @click="approve(item)">Approve</AtlasButton>
+        </template>
+      </AtlasDataTable>
+    </AtlasCard>
 
-    <v-table>
-      <thead>
-        <tr><th>Name</th><th>Contact</th><th>Status</th><th>Client ID</th><th class="text-right">Actions</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="s in store.sites" :key="s.siteId">
-          <td>{{ s.name }}</td>
-          <td>{{ s.contact }}</td>
-          <td><v-chip :color="s.status === 'active' ? 'success' : 'grey'">{{ s.status }}</v-chip></td>
-          <td><code>{{ s.cognitoClientId }}</code></td>
-          <td class="text-right">
-            <v-btn
-              size="small"
-              variant="text"
-              :disabled="busy === s.siteId"
-              @click="toggleStatus(s)"
-            >
-              {{ s.status === 'active' ? 'Disable' : 'Enable' }}
-            </v-btn>
-            <v-btn
-              size="small"
-              variant="text"
-              color="error"
-              icon="mdi-delete"
-              :loading="busy === s.siteId"
-              @click="askDelete(s)"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </v-table>
+    <AtlasCard padding="none" class="overflow-hidden">
+      <AtlasDataTable
+        caption="Sites"
+        :headers="headers"
+        :items="store.sites"
+        item-value="siteId"
+        :items-per-page="-1"
+        hide-default-footer
+        disable-sort
+      >
+        <template #item.status="{ item }">
+          <AtlasChip :tone="item.status === 'active' ? 'success' : item.status === 'pending' ? 'warning' : 'neutral'">
+            {{ item.status }}
+          </AtlasChip>
+        </template>
+        <template #item.cognitoClientId="{ item }"><code>{{ item.cognitoClientId }}</code></template>
+        <template #item.actions="{ item }">
+          <AtlasButton size="sm" variant="ghost" :disabled="busy === item.siteId" @click="toggleStatus(item)">
+            {{ item.status === 'active' ? 'Disable' : 'Enable' }}
+          </AtlasButton>
+          <AtlasIconButton
+            icon="mdi-delete"
+            v-bind="{ ariaLabel: 'Delete ' + item.name }"
+            size="sm"
+            tone="danger"
+            variant="text"
+            :loading="busy === item.siteId"
+            @click="askDelete(item)"
+          />
+        </template>
+      </AtlasDataTable>
+    </AtlasCard>
 
-    <!-- delete confirmation -->
-    <v-dialog v-model="confirmOpen" max-width="440">
-      <v-card class="pa-4">
-        <v-card-title>Delete site</v-card-title>
-        <v-card-text>
-          Permanently delete <strong>{{ pending?.name }}</strong> and its client credentials?
-          This cannot be undone.
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="confirmOpen = false">Cancel</v-btn>
-          <v-btn color="error" :loading="deleting" @click="confirmDelete">Delete</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <AtlasDialog v-model="confirmOpen" title="Delete site" max-width="440" :persistent="deleting" :show-close="!deleting">
+      Permanently delete <strong>{{ pending?.name }}</strong> and its client credentials?
+      This cannot be undone.
+      <template #actions>
+        <AtlasButton variant="ghost" :disabled="deleting" @click="confirmOpen = false">Cancel</AtlasButton>
+        <AtlasButton variant="danger" :loading="deleting" @click="confirmDelete">Delete</AtlasButton>
+      </template>
+    </AtlasDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { AtlasButton, AtlasCard, AtlasChip, AtlasDataTable, AtlasDialog, AtlasIconButton, AtlasSpacer } from '@ohdsi/atlas-ui';
 import { computed, onMounted, ref } from 'vue';
 import type { Site } from '@central/shared';
 import { useSitesStore } from '../stores/sites';
 import RegisterSiteDialog from '../components/RegisterSiteDialog.vue';
+
+const identityHeaders = [
+  { key: 'name', title: 'Name' },
+  { key: 'contact', title: 'Contact' },
+];
+const actionsHeader = { key: 'actions', title: 'Actions', align: 'end' as const };
+const pendingHeaders = [...identityHeaders, actionsHeader];
+const headers = [
+  ...identityHeaders,
+  { key: 'status', title: 'Status' },
+  { key: 'cognitoClientId', title: 'Client ID' },
+  actionsHeader,
+];
 
 const store = useSitesStore();
 const busy = ref<string | null>(null);

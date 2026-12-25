@@ -2,6 +2,7 @@ import './style.css';
 import { h, createApp } from 'vue';
 import { setAuthToken } from './api/authToken';
 import { createPinia } from 'pinia';
+import { buildVuetifyOptions } from '@ohdsi/atlas-ui';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi';
 import singleSpaVue from 'single-spa-vue';
@@ -73,19 +74,11 @@ export interface PluginProps {
   };
 }
 
-function getSharedDefaults(): Record<string, Record<string, unknown>> {
+function getSharedDefaults() {
   const config = (typeof window !== 'undefined')
     ? (window as unknown as { __atlasUiConfig?: { defaults?: Record<string, Record<string, unknown>> } }).__atlasUiConfig
     : undefined;
-  if (config?.defaults) return config.defaults;
-  return {
-    VBtn: { variant: 'flat', color: 'primary', rounded: 'lg' },
-    VCard: { variant: 'flat', rounded: 'lg' },
-    VTextField: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VSelect: { variant: 'outlined', density: 'compact', rounded: 'md' },
-    VChip: { variant: 'tonal', rounded: 'md', density: 'compact' },
-    VAlert: { variant: 'tonal', rounded: 'md' },
-  };
+  return config?.defaults ?? buildVuetifyOptions().defaults;
 }
 
 const vuetify = createVuetify({

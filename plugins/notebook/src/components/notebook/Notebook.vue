@@ -32,7 +32,7 @@ import { useCellExecution } from '@/hooks/useCellExecution'
 import { isCodeCell } from '@/types/notebook'
 import NotebookToolbar from './NotebookToolbar.vue'
 import SortableCell from './SortableCell.vue'
-import Button from '@/components/ui/Button.vue'
+import { AtlasButton } from '@ohdsi/atlas-ui'
 import { cn } from '@/lib/utils'
 import type { NotebookData, CellId, CellLanguage } from '@/types/notebook'
 import type { KernelPlugin, KernelConfig, KernelStatus } from '@/kernels/types'
@@ -195,7 +195,9 @@ function handleAddMarkdownCell() {
 }
 
 function handleKeyDown(event: KeyboardEvent) {
-  if (props.readOnly) return
+  if (props.readOnly || event.defaultPrevented) return
+  // Menu navigation and typeahead belong to the overlay, not to the selected cell.
+  if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
   if (event.key === 'Enter' && event.shiftKey && selectedCellId.value) {
     if (!kernelReady.value) return
     event.preventDefault()
@@ -319,7 +321,7 @@ defineExpose({
 </script>
 
 <template>
-  <div :class="cn('flex flex-col gap-3', props.class)" :style="themeStyle">
+  <div :class="cn('atlas-notebook flex flex-col gap-3', props.class)" :style="themeStyle">
     <NotebookToolbar
       v-if="showToolbar && !readOnly"
       :kernel-status="effectiveStatus"
@@ -354,18 +356,18 @@ defineExpose({
           </p>
         </div>
         <div v-if="!readOnly" class="mt-1 flex flex-wrap justify-center gap-2">
-          <Button variant="outline" class="gap-2" @click="handleAddCodeCell('python')">
+          <AtlasButton variant="secondary" @click="handleAddCodeCell('python')">
             <Code class="h-4 w-4" />
             Python
-          </Button>
-          <Button variant="outline" class="gap-2" @click="handleAddCodeCell('r')">
+          </AtlasButton>
+          <AtlasButton variant="secondary" @click="handleAddCodeCell('r')">
             <Code class="h-4 w-4" />
             R
-          </Button>
-          <Button variant="outline" class="gap-2" @click="handleAddMarkdownCell">
+          </AtlasButton>
+          <AtlasButton variant="secondary" @click="handleAddMarkdownCell">
             <FileText class="h-4 w-4" />
             Markdown
-          </Button>
+          </AtlasButton>
         </div>
       </div>
 
@@ -401,35 +403,49 @@ defineExpose({
         </draggable>
 
         <div v-if="!readOnly" class="flex justify-center gap-2 py-3">
-          <Button
+          <AtlasButton
             variant="ghost"
             size="sm"
-            class="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
             @click="handleAddCodeCell('python')"
           >
             <Plus class="h-3 w-3" />
             Python
-          </Button>
-          <Button
+          </AtlasButton>
+          <AtlasButton
             variant="ghost"
             size="sm"
-            class="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
             @click="handleAddCodeCell('r')"
           >
             <Plus class="h-3 w-3" />
             R
-          </Button>
-          <Button
+          </AtlasButton>
+          <AtlasButton
             variant="ghost"
             size="sm"
-            class="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
             @click="handleAddMarkdownCell"
           >
             <Plus class="h-3 w-3" />
             Markdown
-          </Button>
+          </AtlasButton>
         </div>
       </template>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Compact editor actions retain inline SVG icons even without the host MDI font. */
+.atlas-notebook :deep(.v-btn) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.atlas-notebook :deep(.v-btn__content) {
+  gap: 0.35rem;
+}
+.atlas-notebook :deep(.notebook-icon) {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+</style>

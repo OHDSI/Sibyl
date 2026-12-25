@@ -175,3 +175,19 @@ it('contains uncaught plugin errors without suppressing shell errors', () => {
   expect(report('/plugins/design/main.js')).toBe(true)
   expect(report('/assets/shell.js')).toBe(false)
 })
+
+it('deletes only the environment selected in the Atlas dialog', async () => {
+  const store = useEnvsStore()
+  vi.spyOn(store, 'fetchEnvs').mockResolvedValue()
+  const remove = vi.spyOn(store, 'deleteEnv').mockResolvedValue()
+  store.envs = [{ envName: 'trial', path: '/trial' }, { envName: 'keep', path: '/keep' }]
+  await render(Environments)
+  element('env-delete-trial').click()
+  const confirm = () => document.querySelector<HTMLElement>('[data-test="env-delete-confirm"]')
+  await vi.waitFor(() => expect(confirm()).toBeTruthy())
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('trial')
+  expect(remove).not.toHaveBeenCalled()
+  confirm()!.click()
+  await nextTick()
+  expect(remove.mock.calls).toEqual([['trial']])
+})

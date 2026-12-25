@@ -1,16 +1,15 @@
 <template>
-  <nav class="sidebar-nav">
+  <nav class="sidebar-nav" aria-label="Study editor">
     <!-- Back to studies button -->
-    <button
-      class="sidebar-nav__back"
+    <AtlasButton
+      class="sidebar-nav__back text-none"
+      variant="ghost"
+      size="sm"
+      icon="mdi-arrow-left"
       @click="handleBack"
     >
-      <AtlasIcon
-        icon="mdi-arrow-left"
-        size="14"
-      />
-      <span>All Studies</span>
-    </button>
+      All Studies
+    </AtlasButton>
 
     <!-- Header -->
     <div class="sidebar-nav__header">
@@ -30,10 +29,14 @@
         panel="study"
       />
       <div class="sidebar-nav__anchors">
-        <button
+        <AtlasButton
           v-for="anchor in designAnchors"
           :key="anchor.id"
-          class="sidebar-nav__anchor"
+          variant="ghost"
+          size="xs"
+          :aria-label="anchor.label"
+          :aria-description="anchor.message"
+          class="sidebar-nav__anchor text-none"
           @click="goAnchor(anchor.id)"
         >
           <span class="sidebar-nav__anchor-label">· {{ anchor.label }}</span>
@@ -52,7 +55,7 @@
               />
             </template>
           </AtlasTooltip>
-        </button>
+        </AtlasButton>
       </div>
 
       <!-- Modules section — same combined page, scrolls to the modules block -->
@@ -68,8 +71,12 @@
           :key="anchor.id"
           class="sidebar-nav__anchor-row"
         >
-          <button
-            class="sidebar-nav__anchor sidebar-nav__anchor--module"
+          <AtlasButton
+            variant="ghost"
+            size="xs"
+            :aria-label="anchor.label"
+            :aria-description="anchor.enabled ? anchor.message : undefined"
+            class="sidebar-nav__anchor text-none"
             @click="goAnchor(anchor.id)"
           >
             <span class="sidebar-nav__anchor-label">· {{ anchor.label }}</span>
@@ -88,10 +95,11 @@
                 />
               </template>
             </AtlasTooltip>
-          </button>
+          </AtlasButton>
           <AtlasSwitch
             :model-value="anchor.enabled"
-            label=""
+            :aria-label="anchor.label"
+            hide-details
             class="sidebar-nav__anchor-toggle"
             @update:model-value="store.toggleModule(anchor.moduleName as never)"
           />
@@ -116,7 +124,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
+import { AtlasButton, AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useStudiesStore } from '../store/useStudiesStore';
 import { useValidation } from '../store/validation';
@@ -239,39 +247,26 @@ async function handleBack(): Promise<void> {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgb(var(--v-theme-surface));
+  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   overflow: hidden;
 }
 
 .sidebar-nav__back {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px 6px;
-  background: none;
-  border: none;
-  color: rgba(0, 0, 0, 0.55);
-  font-size: 11px;
-  cursor: pointer;
-  text-align: left;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  align-self: flex-start;
   flex-shrink: 0;
-  transition: color 120ms ease;
 }
-.sidebar-nav__back:hover { color: rgb(31, 66, 90); }
 
 .sidebar-nav__header {
   padding: 8px 12px 10px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
   flex-shrink: 0;
 }
 
 .sidebar-nav__study-name {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.87);
+  color: rgba(var(--v-theme-on-surface), 0.87);
 }
 
 .sidebar-nav__draft-badge {
@@ -302,17 +297,15 @@ async function handleBack(): Promise<void> {
 }
 
 .sidebar-nav__anchor {
-  display: flex;
-  align-items: center;
   width: 100%;
+  padding-inline: 24px 12px;
   text-align: left;
-  padding: 1px 12px 1px 32px;
-  font-size: 11px;
-  color: rgba(0, 0, 0, 0.5);
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: normal;
+}
+.sidebar-nav__anchor :deep(.v-btn__content) {
+  width: 100%;
+  min-width: 0;
 }
 .sidebar-nav__anchor-label {
   flex: 1;
@@ -320,17 +313,6 @@ async function handleBack(): Promise<void> {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sidebar-nav__anchor:hover {
-  color: rgb(31, 66, 90);
-  background: rgba(31, 66, 90, 0.03);
-}
-
-.sidebar-nav__anchors-divider {
-  height: 1px;
-  background: rgba(0, 0, 0, 0.06);
-  margin: 6px 12px;
-}
-
 .sidebar-nav__anchor-row {
   display: flex;
   align-items: center;
@@ -339,6 +321,7 @@ async function handleBack(): Promise<void> {
 }
 .sidebar-nav__anchor-row .sidebar-nav__anchor {
   flex: 1;
+  min-width: 0;
   padding-right: 4px;
 }
 .sidebar-nav__anchor-toggle {
@@ -349,9 +332,6 @@ async function handleBack(): Promise<void> {
 }
 /* Vuetify's switch reserves a tall control + a details row; collapse both so a
    module row is only as tall as its text, not ~40px. */
-.sidebar-nav__anchor-toggle :deep(.v-input__details) {
-  display: none;
-}
 .sidebar-nav__anchor-toggle :deep(.v-input__control),
 .sidebar-nav__anchor-toggle :deep(.v-selection-control) {
   min-height: 22px;

@@ -139,3 +139,20 @@ it('does not signal completion if the metadata export fails', async () => {
   expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ jobId: 'job', uploadUrl: '/put' });
   expect(post).toHaveBeenCalledOnce();
 });
+
+it('shows a failed download in the Atlas alert and clears it on retry', async () => {
+  const store = studyStore();
+  vi.spyOn(store, 'getPackage').mockRejectedValueOnce(new Error('Package unavailable'))
+    .mockResolvedValueOnce({ studyId: 'a', strategusUrl: '/spec', renvLockUrl: '/lock' });
+  const open = vi.fn();
+  vi.stubGlobal('open', open);
+  const view = mount(Studies, options);
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.get('aside').text()).toContain('Package unavailable');
+  expect(open).not.toHaveBeenCalled();
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.find('aside').exists()).toBe(false);
+  expect(open.mock.calls).toEqual([['/spec', '_blank'], ['/lock', '_blank']]);
+});

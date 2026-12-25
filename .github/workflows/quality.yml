@@ -109,6 +109,13 @@ jobs:
           name: notebook-benchmark
           path: plugins/notebook/test-results/
           retention-days: 7
+      - name: Publish Atlas visual review fixtures
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-snapshots-${{ strategy.job-index }}
+          path: ${{ matrix.package }}/atlas-snapshots/*.png
+          if-no-files-found: error
+          retention-days: 14
 
   builders:
     runs-on: ubuntu-latest

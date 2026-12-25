@@ -12,6 +12,10 @@ on:
       - 'plugins/notebook/**'
       - 'plugins/notebook-plugin/**'
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   # The @trex/notebook Vue lib (plugins/notebook) — the source the plugin bundles.
   lib:
@@ -21,9 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
       - name: Install
         working-directory: plugins/notebook
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Typecheck
         working-directory: plugins/notebook
         run: npm run typecheck
@@ -51,6 +59,8 @@ jobs:
       - name: Install notebook lib (bundled by the plugin)
         working-directory: plugins/notebook
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Install notebook-plugin
         working-directory: plugins/notebook-plugin
         run: npm ci

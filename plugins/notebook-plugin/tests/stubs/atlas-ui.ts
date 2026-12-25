@@ -179,3 +179,11 @@ export const AtlasProgressCircular = defineComponent({
 });
 
 export const AtlasDataTable = defineComponent({ name: "AtlasDataTable", render: () => null });
+export const buildVuetifyOptions = () => ({ defaults: {} });
+export const AtlasPageShell = defineComponent({
+  name: "AtlasPageShell",
+  props: { title: String },
+  setup(props, { slots }) {
+    return () => h("header", [h("h1", props.title), slots.actions?.(), slots.default?.()]);
+  },
+});

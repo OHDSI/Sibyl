@@ -7,48 +7,23 @@
     @close="$emit('close')"
     @update:model-value="val => { if (!val) $emit('close') }"
   >
-    <p
-      v-if="error"
-      class="submit-error"
-      data-test="error"
-    >
+    <AtlasAlert v-if="error" severity="danger" class="mb-3" data-test="error">
       {{ error }}
-    </p>
-    <label class="submit-label">
-      Name
-      <input
-        v-model="name"
-        class="submit-input"
-        data-test="name"
-      >
-    </label>
-    <label class="submit-label">
-      Description
-      <textarea
-        v-model="description"
-        class="submit-textarea"
-        data-test="description"
-        rows="3"
-      />
-    </label>
-    <label class="submit-label">
-      Version
-      <input
-        v-model="version"
-        class="submit-input"
-        data-test="version"
-      >
-    </label>
-    <label class="submit-label">
-      renv.lock
-      <textarea
-        v-model="renvLock"
-        class="submit-textarea submit-textarea--lock"
-        data-test="renv-lock"
-        rows="6"
-        placeholder="Paste the study's renv.lock content"
-      />
-    </label>
+    </AtlasAlert>
+    <AtlasTextField v-model="name" label="Name" required data-test="name" />
+    <AtlasTextField v-model="description" label="Description" multiline :rows="3" data-test="description" />
+    <AtlasTextField v-model="version" label="Version" required data-test="version" />
+    <AtlasTextField
+      v-model="renvLock"
+      label="renv.lock"
+      required
+      multiline
+      :rows="6"
+      spellcheck="false"
+      class="submit-lock"
+      data-test="renv-lock"
+      placeholder="Paste the study's renv.lock content"
+    />
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -70,7 +45,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { AtlasDialog, AtlasButton } from '@ohdsi/atlas-ui';
+import { AtlasDialog, AtlasButton, AtlasAlert, AtlasTextField } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { serializeSpec } from '../services/SpecSerializer';
 import { publishStudy } from '../api/networkClient';
@@ -127,26 +102,8 @@ async function submit(): Promise<void> {
 </script>
 
 <style scoped>
-.submit-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.submit-input,
-.submit-textarea {
-  padding: 6px 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  font-family: inherit;
-}
-.submit-textarea--lock {
+.submit-lock :deep(textarea) {
   font-family: monospace;
   font-size: 12px;
-}
-.submit-error {
-  color: #c62828;
-  margin-bottom: 8px;
 }
 </style>

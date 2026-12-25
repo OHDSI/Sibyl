@@ -19,6 +19,8 @@ vi.mock('../api/resultsApi', () => ({
   downloadBackendResult: vi.fn(),
 }));
 
+import StudiesApp from '../StudiesApp.vue';
+import { listResults } from '../data/results';
 import ResultsTab from './ResultsTab.vue';
 
 describe('ResultsTab', () => {
@@ -33,5 +35,27 @@ describe('ResultsTab', () => {
     const text = wrapper.text();
     expect(text).toContain('eunomia strategus demo results');
     expect(text).toContain('legacy run');
+  });
+
+  it('offers an open button only for cached rows and returns to the selected Results section', async () => {
+    vi.mocked(listResults).mockResolvedValueOnce([{ id: 'r1', name: 'cached.zip', size: 10, addedAt: 1 }]);
+    const wrapper = mount(StudiesApp, {
+      global: {
+        plugins: [createVuetify()],
+        provide: { studiesHostCtx: {} },
+        stubs: { LocalTab: true, PluginEmbed: true },
+      },
+    });
+    await flushPromises();
+    await wrapper.findAll('.studies-sidebar button').find(button => button.text() === 'Results')!.trigger('click');
+    const names = wrapper.findAll('tbody button.study-name');
+    expect(names.map(button => button.text())).toEqual(['eunomia strategus demo results']);
+    await names[0].trigger('click');
+    const back = wrapper.get('button.studies-results-full__back');
+    expect(back.text()).toBe('Results');
+    await back.trigger('click');
+    expect(wrapper.find('.studies-results-full').exists()).toBe(false);
+    expect(wrapper.get('.studies-sidebar [aria-current="page"]').text()).toBe('Results');
+    wrapper.unmount();
   });
 });

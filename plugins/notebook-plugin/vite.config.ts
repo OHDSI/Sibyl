@@ -59,6 +59,8 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
+    // The editor is bundled from source and has its own dependency install.
+    dedupe: ['vue', 'vuetify', '@ohdsi/atlas-ui'],
     alias: {
       // The notebook source uses the `@/...` alias internally; point it at the
       // notebook package so its components compile when bundled from source.

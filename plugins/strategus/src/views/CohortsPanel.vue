@@ -5,7 +5,7 @@
       <div class="text-overline text-medium-emphasis">
         Study Design
       </div>
-      <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+      <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
     </template>
     <div
       v-if="!props.embedded"
@@ -19,53 +19,38 @@
       </p>
     </div>
 
-    <table
-      v-if="store.cohorts.length > 0"
+    <AtlasDataTable
+      v-if="store.cohorts.length"
       class="bordered-table mb-2"
+      caption="Study cohorts"
+      :headers="cohortHeaders"
+      :items="store.cohorts"
+      item-value="cohortId"
+      :items-per-page="-1"
+      hide-default-footer
     >
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Name</th>
-          <th>Role</th>
-          <th>Subjects</th>
-          <th style="width: 48px" />
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="cohort in store.cohorts"
-          :key="cohort.cohortId"
-        >
-          <td class="text-body-2 text-medium-emphasis">
-            {{ cohort.cohortId }}
-          </td>
-          <td class="text-body-2">
-            {{ cohort.cohortName }}
-          </td>
-          <td style="min-width: 160px">
-            <AtlasSelect
-              :model-value="cohort.role"
-              :items="roleOptions"
-              class="role-select"
-              @update:model-value="val => onRoleChange(cohort, val as CohortRole)"
-            />
-          </td>
-          <td class="text-body-2 text-medium-emphasis">
-            {{ cohort.subjectCount != null ? cohort.subjectCount.toLocaleString() : '—' }}
-          </td>
-          <td>
-            <AtlasIconButton
-              icon="mdi-delete-outline"
-              ariaLabel="Remove cohort"
-              tone="danger"
-              size="sm"
-              @click="removeCohort(cohort.cohortId)"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+      <template #item.role="{ item }">
+        <AtlasSelect
+          :model-value="item.role"
+          :aria-label="`Role for ${item.cohortName}`"
+          :items="roleOptions"
+          hide-details
+          @update:model-value="val => onRoleChange(item, val as CohortRole)"
+        />
+      </template>
+      <template #item.subjectCount="{ item }">
+        {{ item.subjectCount?.toLocaleString() ?? '—' }}
+      </template>
+      <template #item.actions="{ item }">
+        <AtlasIconButton
+          icon="mdi-delete-outline"
+          ariaLabel="Remove cohort"
+          tone="danger"
+          size="sm"
+          @click="removeCohort(item.cohortId)"
+        />
+      </template>
+    </AtlasDataTable>
     <div
       v-else
       class="empty-state-compact"
@@ -161,45 +146,29 @@
         <div class="text-caption text-medium-emphasis mb-1">
           Apply subsets to cohorts
         </div>
-        <table class="bordered-table mb-2">
-          <thead>
-            <tr>
-              <th>Cohort</th>
-              <th
-                v-for="def in store.cohortSubsetDefinitions"
-                :key="def.id"
-                class="text-center"
-                style="min-width: 80px"
-              >
-                <span
-                  class="text-caption"
-                  :title="def.name"
-                >{{ def.name }}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="cohort in store.cohorts"
-              :key="cohort.cohortId"
-            >
-              <td class="text-body-2">
-                {{ cohort.cohortName }}
-              </td>
-              <td
-                v-for="def in store.cohortSubsetDefinitions"
-                :key="def.id"
-                class="text-center"
-              >
-                <AtlasCheckbox
-                  :model-value="isSubsetAssigned(cohort.cohortId, def.id)"
-                  class="d-flex justify-center"
-                  @update:model-value="val => setSubsetAssignment(cohort.cohortId, def.id, !!val)"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <AtlasDataTable
+          class="bordered-table mb-2"
+          caption="Apply subsets to cohorts"
+          :headers="subsetHeaders"
+          :items="store.cohorts"
+          item-value="cohortId"
+          :items-per-page="-1"
+          hide-default-footer
+        >
+          <template
+            v-for="def in store.cohortSubsetDefinitions"
+            :key="def.id"
+            #[`item.subset${def.id}`]="{ item }"
+          >
+            <AtlasCheckbox
+              :aria-label="`${def.name} for ${item.cohortName}`"
+              :model-value="isSubsetAssigned(item.cohortId, def.id)"
+              class="d-flex justify-center"
+              hide-details
+              @update:model-value="val => setSubsetAssignment(item.cohortId, def.id, !!val)"
+            />
+          </template>
+        </AtlasDataTable>
       </template>
     </AdvancedSection>
 
@@ -360,14 +329,29 @@
 
 <script setup lang="ts">
 import { ref, computed, inject } from 'vue';
-import { AtlasDialog, AtlasButton, AtlasIconButton, AtlasSelect, AtlasCheckbox, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
+import { AtlasDataTable, AtlasDialog, AtlasButton, AtlasIconButton, AtlasSelect, AtlasCheckbox, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import type { CohortEntry, CohortRole, CohortSubsetDefinition, CohortSubsetOperator } from '../store/useStrategusStore';
 import CohortPicker from '../components/CohortPicker.vue';
 import AdvancedSection from '../components/AdvancedSection.vue';
 
+const cohortHeaders = [
+  { title: 'ID', key: 'cohortId', sortable: false },
+  { title: 'Name', key: 'cohortName', sortable: false },
+  { title: 'Role', key: 'role', minWidth: 160, sortable: false },
+  { title: 'Subjects', key: 'subjectCount', sortable: false },
+  { title: '', key: 'actions', width: 48, sortable: false },
+];
+
 const props = defineProps<{ embedded?: boolean }>();
 const store = useStrategusStore();
+
+const subsetHeaders = computed(() => [
+  { title: 'Cohort', key: 'cohortName', sortable: false },
+  ...store.cohortSubsetDefinitions.map(def => ({
+    title: def.name, key: `subset${def.id}`, sortable: false, align: 'center' as const, minWidth: 80,
+  })),
+]);
 
 const messageBus = inject('messageBus') as
   | { request: <TReq, TRes>(t: string, p: TReq) => Promise<TRes> }
@@ -514,7 +498,7 @@ function setSubsetAssignment(cohortId: number, subsetId: number, assign: boolean
 
 // ── Cohort management ─────────────────────────────────────────────────────────
 
-function syncOutcomeEntry(cohortId: number, cohortName: string, add: boolean) {
+function syncOutcomeEntry(cohortId: number, add: boolean) {
   const idx = store.outcomes.findIndex(o => o.cohortId === cohortId);
   if (add && idx === -1) {
     store.outcomes.push({ cohortId, cleanWindow: 365 });
@@ -535,7 +519,7 @@ function onCohortSelected(cohort: { cohortId: number; cohortName: string; subjec
   store.cohorts.push(entry);
 
   if (entry.role === 'Outcome') {
-    syncOutcomeEntry(entry.cohortId, entry.cohortName, true);
+    syncOutcomeEntry(entry.cohortId, true);
   }
 }
 
@@ -545,9 +529,9 @@ function onRoleChange(cohort: CohortEntry, newRole: CohortRole) {
   cohort.role = newRole;
 
   if (!wasOutcome && isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, cohort.cohortName, true);
+    syncOutcomeEntry(cohort.cohortId, true);
   } else if (wasOutcome && !isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, cohort.cohortName, false);
+    syncOutcomeEntry(cohort.cohortId, false);
   }
 }
 
@@ -555,7 +539,7 @@ function removeCohort(cohortId: number) {
   const idx = store.cohorts.findIndex(c => c.cohortId === cohortId);
   if (idx !== -1) store.cohorts.splice(idx, 1);
   // Also remove from outcomes
-  syncOutcomeEntry(cohortId, '', false);
+  syncOutcomeEntry(cohortId, false);
   // Remove subset assignments for this cohort
   const aIdx = store.cohortSubsetAssignments.findIndex((a) => a.cohortId === cohortId);
   if (aIdx !== -1) store.cohortSubsetAssignments.splice(aIdx, 1);
@@ -563,12 +547,6 @@ function removeCohort(cohortId: number) {
 </script>
 
 <style scoped>
-.role-select :deep(.v-field__input) {
-  padding-top: 4px;
-  padding-bottom: 4px;
-  min-height: unset;
-}
-
 .subset-card {
   background: rgb(var(--v-theme-surface-variant));
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));

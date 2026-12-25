@@ -5,7 +5,7 @@
       <div class="text-overline text-medium-emphasis">
         Module
       </div>
-      <div style="width: 28px; height: 2px; background: #eb6622; margin-bottom: 8px" />
+      <div style="width: 28px; height: 2px; background: var(--atlas-color-accent); margin-bottom: 8px" />
       <h1 class="text-h4 font-weight-light text-primary mb-1">
         Treatment Patterns
       </h1>
@@ -39,41 +39,26 @@
           >
             Assign treatment pattern roles to your cohorts. 'Target' defines the population, 'Event' cohorts are the treatments to track, 'Exit' cohorts end the observation.
           </AtlasAlert>
-          <table class="tp-table">
-            <thead>
-              <tr>
-                <th>Cohort Name</th>
-                <th style="width: 200px">
-                  TP Role
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="cohort in store.cohorts"
-                :key="cohort.cohortId"
-              >
-                <td>{{ cohort.cohortName }}</td>
-                <td>
-                  <AtlasSelect
-                    :model-value="getTpRole(cohort.cohortId)"
-                    :items="[{ title: '—', value: null }, { title: 'target', value: 'target' }, { title: 'event', value: 'event' }, { title: 'exit', value: 'exit' }]"
-                    clearable
-                    style="max-width: 160px"
-                    @update:model-value="(v) => setTpRole(cohort.cohortId, cohort.cohortName, v as string | null)"
-                  />
-                </td>
-              </tr>
-              <tr v-if="store.cohorts.length === 0">
-                <td
-                  colspan="2"
-                  class="text-center text-medium-emphasis py-4"
-                >
-                  No cohorts defined yet. Add cohorts in the Cohorts panel.
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <AtlasDataTable
+            caption="Treatment pattern cohort roles"
+            :headers="roleHeaders"
+            :items="store.cohorts"
+            item-value="cohortId"
+            :items-per-page="-1"
+            hide-default-footer
+            no-data-text="No cohorts defined yet. Add cohorts in the Cohorts panel."
+          >
+            <template #item.role="{ item }">
+              <AtlasSelect
+                :aria-label="`TP Role for ${item.cohortName}`"
+                :model-value="getTpRole(item.cohortId)"
+                :items="roleOptions"
+                clearable
+                hide-details
+                @update:model-value="(v) => setTpRole(item.cohortId, item.cohortName, v as string | null)"
+              />
+            </template>
+          </AtlasDataTable>
         </div>
       </AtlasCard>
 
@@ -202,13 +187,24 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasCard, AtlasDivider, AtlasAlert, AtlasTextField, AtlasSelect, AtlasCheckbox } from '@ohdsi/atlas-ui';
+import { AtlasDataTable, AtlasCard, AtlasDivider, AtlasAlert, AtlasTextField, AtlasSelect, AtlasCheckbox } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../../store/useStrategusStore';
 import ModuleEnableBanner from '../../components/ModuleEnableBanner.vue';
 import AdvancedSection from '../../components/AdvancedSection.vue';
 
 const props = defineProps<{ embedded?: boolean }>();
 const store = useStrategusStore();
+
+const roleHeaders = [
+  { title: 'Cohort Name', key: 'cohortName', sortable: false },
+  { title: 'TP Role', key: 'role', width: 200, sortable: false },
+];
+const roleOptions = [
+  { title: '—', value: null },
+  { title: 'target', value: 'target' },
+  { title: 'event', value: 'event' },
+  { title: 'exit', value: 'exit' },
+];
 
 function getTpRole(cohortId: number): string | null {
   return store.treatmentPatternsSettings.cohortRoles.find(r => r.cohortId === cohortId)?.type ?? null;
@@ -240,17 +236,5 @@ function setTpRole(cohortId: number, cohortName: string, role: string | null) {
 
 .card-body-pad {
   padding: 16px;
-}
-
-.tp-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.tp-table th,
-.tp-table td {
-  padding: 4px 8px;
-  text-align: left;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>
