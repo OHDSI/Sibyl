@@ -330,6 +330,7 @@
 <script setup lang="ts">
 import { ref, computed, inject } from 'vue';
 import { AtlasDataTable, AtlasDialog, AtlasButton, AtlasIconButton, AtlasSelect, AtlasCheckbox, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
+import { syncOutcomeEntry } from '../commands/outcomes';
 import { useStrategusStore } from '../store/useStrategusStore';
 import type { CohortEntry, CohortRole, CohortSubsetDefinition, CohortSubsetOperator } from '../store/useStrategusStore';
 import CohortPicker from '../components/CohortPicker.vue';
@@ -498,15 +499,6 @@ function setSubsetAssignment(cohortId: number, subsetId: number, assign: boolean
 
 // ── Cohort management ─────────────────────────────────────────────────────────
 
-function syncOutcomeEntry(cohortId: number, add: boolean) {
-  const idx = store.outcomes.findIndex(o => o.cohortId === cohortId);
-  if (add && idx === -1) {
-    store.outcomes.push({ cohortId, cleanWindow: 365 });
-  } else if (!add && idx !== -1) {
-    store.outcomes.splice(idx, 1);
-  }
-}
-
 function onCohortSelected(cohort: { cohortId: number; cohortName: string; subjectCount: number | null; cohortDefinition: string }) {
   const entry: CohortEntry = {
     cohortId: cohort.cohortId,
@@ -519,7 +511,7 @@ function onCohortSelected(cohort: { cohortId: number; cohortName: string; subjec
   store.cohorts.push(entry);
 
   if (entry.role === 'Outcome') {
-    syncOutcomeEntry(entry.cohortId, true);
+    store.outcomes = syncOutcomeEntry(store.outcomes, entry.cohortId, true);
   }
 }
 
@@ -528,10 +520,8 @@ function onRoleChange(cohort: CohortEntry, newRole: CohortRole) {
   const isOutcome = newRole === 'Outcome';
   cohort.role = newRole;
 
-  if (!wasOutcome && isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, true);
-  } else if (wasOutcome && !isOutcome) {
-    syncOutcomeEntry(cohort.cohortId, false);
+  if (wasOutcome !== isOutcome) {
+    store.outcomes = syncOutcomeEntry(store.outcomes, cohort.cohortId, isOutcome);
   }
 }
 
@@ -539,7 +529,7 @@ function removeCohort(cohortId: number) {
   const idx = store.cohorts.findIndex(c => c.cohortId === cohortId);
   if (idx !== -1) store.cohorts.splice(idx, 1);
   // Also remove from outcomes
-  syncOutcomeEntry(cohortId, false);
+  store.outcomes = syncOutcomeEntry(store.outcomes, cohortId, false);
   // Remove subset assignments for this cohort
   const aIdx = store.cohortSubsetAssignments.findIndex((a) => a.cohortId === cohortId);
   if (aIdx !== -1) store.cohortSubsetAssignments.splice(aIdx, 1);

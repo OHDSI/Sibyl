@@ -46,3 +46,20 @@ it.each([404, 503])('keeps the shell available without plugins on HTTP %i', asyn
   expect(framework.getPluginRegistry().getAllPlugins()).toEqual([])
   expect(spa.start).not.toHaveBeenCalled()
 })
+
+it('keeps Pythia out of routed plugins and defers importing the parcel', async () => {
+  const entry = {
+    id: 'pythia-plugin', name: 'Pythia', version: '0.1.0', entryPoint: 'pythia-plugin/index.system.js',
+    menuItems: [], fabMounts: [{ id: 'pythia.fab', icon: 'mdi-chat', label: 'Assistant' }],
+  }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ version: '1.0', plugins: [entry] })))
+  const load = vi.fn()
+  vi.stubGlobal('System', { import: load })
+  const framework = await import('@/plugins')
+  const { pythiaConfig } = await import('@/plugins/pythia')
+  await framework.initializePluginFramework({} as AuthContext)
+  expect(pythiaConfig.value?.permission).toBe('admin')
+  expect(framework.getPluginRegistry().hasPlugin(entry.id)).toBe(false)
+  expect(load).not.toHaveBeenCalled()
+  expect(spa.registerApplication).not.toHaveBeenCalled()
+})

@@ -1,12 +1,15 @@
 <template>
   <StrategusLayout>
+    <StudyAssistant v-if="assistant && studiesStore.mode === 'editor' && !showTypePicker"
+      :key="assistantGeneration + ':' + (studiesStore.currentRowId ?? 'new')" />
     <component :is="activeComponent" />
-    <StudyTypePicker v-model="showTypePicker" @select="onTypeSelected" />
+    <StudyTypePicker v-model="showTypePicker" :assistant="assistant" @assist="openAssistant" @select="onTypeSelected" />
   </StrategusLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, provide, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, provide, onMounted, onUnmounted, ref, watch } from 'vue';
+import StudyAssistant from './pythia/StudyAssistant.vue';
 import StudyTypePicker from './components/StudyTypePicker.vue';
 import { applyStudyTypePreset, type StudyTypeId } from './services/StudyTypePresets';
 import StrategusLayout from './components/StrategusLayout.vue';
@@ -59,7 +62,25 @@ const panelMap: Record<string, unknown> = {
 
 const activeComponent = computed(() => panelMap[store.activePanel] ?? DesignPanel);
 
+const assistant = ref(false);
+const assistantGeneration = ref(0);
+function syncAssistant() {
+  assistant.value = window.__sibylPythiaEnabled === true;
+  if (!assistant.value) assistantGeneration.value++;
+}
+onMounted(() => {
+  syncAssistant();
+  window.addEventListener('sibyl:pythia-enabled', syncAssistant);
+});
+onUnmounted(() => window.removeEventListener('sibyl:pythia-enabled', syncAssistant));
+
 const showTypePicker = ref(false);
+
+async function openAssistant() {
+  showTypePicker.value = false;
+  await nextTick();
+  window.dispatchEvent(new Event('sibyl:pythia-open'));
+}
 
 function onTypeSelected(id: StudyTypeId | null): void {
   if (id) applyStudyTypePreset(store as unknown as Parameters<typeof applyStudyTypePreset>[0], id);

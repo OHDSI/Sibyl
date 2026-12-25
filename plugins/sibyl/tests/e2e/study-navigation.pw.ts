@@ -76,3 +76,79 @@ test('a direct execution link reopens the selected run and its logs after reload
   await details.getByRole('button', { name: 'View logs' }).click()
   await expect(details).toContainText('Finished all modules')
 })
+
+test('Pythia proposes an incidence study for human review and manual export', async ({ page }) => {
+  const bundle = process.env.PYTHIA_DIST
+  const operations = [
+    { op: 'setStudyType', studyType: 'outcomeIncidence' },
+    { op: 'setMetadata', studyName: 'Stroke incidence' },
+    { op: 'addCohort', cohortId: 12, role: 'Target' },
+    { op: 'addCohort', cohortId: 47, role: 'Outcome' },
+  ]
+  await page.route('**/config/plugins.json', async route => {
+    const manifest = await (await route.fetch()).json()
+    manifest.plugins = manifest.plugins.filter(({ id }: { id: string }) =>
+      ['studies-plugin', 'strategus-plugin'].includes(id))
+    manifest.plugins.push({
+      id: 'pythia-plugin', name: 'Pythia', version: '0.1.0',
+      entryPoint: 'pythia-plugin/index.system.js', menuItems: [],
+      fabMounts: [{ id: 'pythia.fab', label: 'Study assistant', icon: 'mdi-chat-processing-outline' }],
+      metadata: { author: 'OHDSI', description: 'Study assistant' },
+    })
+    await route.fulfill({ json: manifest })
+  })
+  await page.route('**/WebAPI/cohortdefinition', route => route.fulfill({ json: [
+    { id: 12, name: 'New users' }, { id: 47, name: 'Stroke' },
+  ] }))
+  await page.route('**/WebAPI/cohortdefinition/*', route => route.fulfill({ json: { expression: { ConceptSets: [] } } }))
+  if (bundle) {
+    for (const file of ['index.system.js', 'style.css']) {
+      await page.route('**/pythia-plugin/' + file, route => route.fulfill({ path: bundle + '/' + file }))
+    }
+  }
+  await page.goto('/plugins/strategus-plugin/?new=1')
+  await page.getByText(bundle ? 'Design with Pythia' : 'Start blank instead').click()
+  const fab = page.getByTestId('plugin-fab-pythia-plugin')
+  await expect(fab).toBeVisible()
+  const revision = await page.evaluate(async () => {
+    const tools = (window as any).__pythiaClientTools
+    return JSON.parse((await tools.call('sibyl_get_study')).content[0].text).revision
+  })
+  const input = { revision, operations }
+  if (bundle) {
+    // Optional cross-repository run. Only the agent's stream is scripted.
+    let turns = 0
+    await page.route('**/trex/pythia/chat', async route => {
+      const tools = route.request().postDataJSON().metadata.clientTools.tools
+      expect(tools.map((t: { name: string }) => t.name)).toContain('sibyl_propose_changes')
+      expect(route.request().headers().authorization).toBe('Bearer fake-jwt')
+      const tool = ++turns === 1
+      const events = [
+        { type: 'start', messageId: 'm' + turns }, { type: 'start-step' },
+        ...(tool ? [{ type: 'tool-input-available', toolCallId: 'proposal', toolName: 'sibyl_propose_changes', input }]
+          : [{ type: 'text-start', id: 'answer' }, { type: 'text-delta', id: 'answer', delta: 'Review your proposal.' },
+            { type: 'text-end', id: 'answer' }]),
+        { type: 'finish-step' }, { type: 'finish', finishReason: tool ? 'tool-calls' : 'stop' },
+      ]
+      await route.fulfill({ contentType: 'text/event-stream',
+        body: events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') + 'data: [DONE]\n\n' })
+    })
+    const text = page.locator('#sibyl-pythia-panel input[type=text]').last()
+    await text.fill('Build a stroke incidence study')
+    await text.press('Enter')
+  } else {
+    await page.evaluate(args => (window as any).__pythiaClientTools.call('sibyl_propose_changes', args), input)
+  }
+  await expect(page.getByText('Review study changes', { exact: true })).toBeVisible()
+  await expect(page.locator('#sec-setup input').first()).toHaveValue('')
+  await page.getByRole('button', { name: 'Apply changes' }).click()
+  if (bundle) await page.getByRole('button', { name: 'Close assistant' }).click()
+  await expect(page.locator('#sec-setup input').first()).toHaveValue('Stroke incidence')
+  await page.locator('#sec-setup input').first().fill('Edited manually')
+  await expect(page.getByText('Undo changes')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await expect(page.getByText('All checks passed')).toBeVisible()
+  const spec = JSON.parse(await page.locator('.json-preview').innerText())
+  expect(spec.moduleSpecifications.map((m: { module: string }) => m.module)).toContain('CohortIncidenceModule')
+  expect(spec.sharedResources[0].cohortDefinitions.map((c: { cohortId: number }) => c.cohortId)).toEqual([12, 47])
+})

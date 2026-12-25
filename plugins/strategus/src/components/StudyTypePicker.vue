@@ -25,6 +25,7 @@
       </div>
     </div>
     <template #actions>
+      <AtlasButton v-if="assistant" variant="primary" @click="emit('assist')">Design with Pythia</AtlasButton>
       <AtlasButton variant="ghost" @click="choose(null)">Start blank instead</AtlasButton>
     </template>
   </AtlasDialog>
@@ -34,8 +35,8 @@
 import { AtlasDialog, AtlasCard, AtlasButton } from '@ohdsi/atlas-ui'
 import { STUDY_TYPE_PRESETS, type StudyTypeId, type StudyGroup } from '../services/StudyTypePresets'
 
-defineProps<{ modelValue: boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [boolean]; select: [StudyTypeId | null] }>()
+defineProps<{ modelValue: boolean; assistant?: boolean }>()
+const emit = defineEmits<{ 'update:modelValue': [boolean]; select: [StudyTypeId | null]; assist: [] }>()
 
 const groups: StudyGroup[] = ['Characterization', 'Estimation', 'Prediction']
 const byGroup = (g: StudyGroup) => STUDY_TYPE_PRESETS.filter(p => p.group === g)
