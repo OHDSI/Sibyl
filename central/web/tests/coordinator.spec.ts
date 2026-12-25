@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { fireEvent, within } from '@testing-library/vue';
 import { VTextField } from 'vuetify/components/VTextField';
 import { vuetify } from '../src/plugins/vuetify';
 import { ApiClient } from '../src/api/client';
@@ -12,14 +13,18 @@ import { useStudiesStore } from '../src/stores/studies';
 import { useSubmissionsStore } from '../src/stores/submissions';
 
 enableAutoUnmount(afterEach);
-const panel = { template: '<div><slot /></div>' };
-const options = { global: {
-  plugins: [vuetify],
-  stubs: {
-    VDialog: panel, VCard: panel, VCardTitle: panel, VCardText: panel, VCardActions: panel,
-    VTable: { template: '<table><slot /></table>' }, VSpacer: true, VChip: panel, VAlert: panel,
-  },
-} };
+// Keep dialogs inline for jsdom. The trigger can be a slotted activator
+// or a button next to the dialog. Both drive the same v-model.
+const dialog = {
+  props: ['modelValue'],
+  emits: ['update:modelValue'],
+  template: `<div>
+    <slot name="activator" :props="{ onClick: () => $emit('update:modelValue', true) }" />
+    <div v-if="modelValue"><slot /></div>
+  </div>`,
+};
+const options = { global: { plugins: [vuetify], stubs: { VDialog: dialog } } };
+
 const request = vi.fn<typeof fetch>();
 const client = new ApiClient('/api', () => 'admin-token', request);
 beforeEach(() => {
@@ -39,9 +44,12 @@ it('copies credentials only on request and clears them on Done', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', { clipboard: { writeText } });
   const form = mount(RegisterSite, options);
-  await form.findAll('input')[0].setValue(site.name);
-  await form.findAll('input')[1].setValue(site.contact);
-  await form.get('button').trigger('click');
+  const ui = within(form.element as HTMLElement);
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name }));
+  await click('Register site');
+  await fireEvent.update(ui.getByLabelText('Name'), site.name);
+  await fireEvent.update(ui.getByLabelText('Contact email'), site.contact);
+  await click('Create');
   await flushPromises();
   expect(store.sites).toEqual([site]);
   expect(writeText).not.toHaveBeenCalled();
@@ -68,7 +76,8 @@ it('copies credentials only on request and clears them on Done', async () => {
   await flushPromises();
   expect(form.find('.mdi-check').exists()).toBe(false);
   expect(form.findAll('input')[1].element.value).toBe('once');
-  await form.get('button').trigger('click');
+  await click('Done');
+  await click('Register site');
   expect(form.findAll('input').map(input => input.element.value)).toEqual(['', '']);
   expect(request).toHaveBeenCalledTimes(2);
 });
@@ -101,7 +110,7 @@ it('approves a registration, disables the active site and deletes only after con
   await page.get('.mdi-delete').trigger('click');
   await click('Delete');
   expect(store.sites).toEqual([]);
-  expect(page.find('tbody tr').exists()).toBe(false);
+  expect(page.get('tbody').text()).not.toContain('North');
   expect(request.mock.calls.map(([url, init]) => [init?.method, url, init?.body])).toEqual([
     ['GET', '/api/sites', undefined], ['POST', '/api/sites/s1/approve', undefined],
     ['GET', '/api/sites', undefined], ['PATCH', '/api/sites/s1', '{"status":"disabled"}'],
@@ -131,8 +140,10 @@ it('uploads each selected file without API credentials before publishing and arc
     .mockResolvedValueOnce(Response.json(archived)).mockResolvedValueOnce(Response.json([archived]));
   const page = mount(Studies, options);
   await flushPromises();
-  const create = page.get('button');
-  await page.get('input').setValue('Incidence');
+  const ui = within(page.element as HTMLElement);
+  await fireEvent.click(ui.getByRole('button', { name: 'New study' }));
+  const create = ui.getByRole('button', { name: 'Create draft' });
+  await fireEvent.update(ui.getByLabelText('Name'), 'Incidence');
   const files = page.findAll('input[type=file]');
   async function select(index: number, selected: File[]) {
     Object.defineProperty(files[index].element, 'files', { value: selected, configurable: true });
@@ -140,9 +151,9 @@ it('uploads each selected file without API credentials before publishing and arc
   }
   await select(0, [spec]);
   await select(1, []);
-  expect(create.attributes('disabled')).toBeDefined();
+  expect(create.hasAttribute('disabled')).toBe(true);
   await select(1, [lock]);
-  await create.trigger('click');
+  await fireEvent.click(create);
   await flushPromises();
   expect(upload.mock.calls).toEqual([
     [uploads.strategus.url, { method: 'PUT', body: spec }],

@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // Let Vite handle styles imported by the actual Vuetify controls in jsdom.
-    server: { deps: { inline: ['vuetify'] } },
+    server: { deps: { inline: ['vuetify', '@ohdsi/atlas-ui'] } },
     globals: true,
     setupFiles: ['tests/setup.ts'],
     include: ['tests/**/*.spec.ts'],
