@@ -97,6 +97,7 @@ interface StrategusStoreSnapshot {
   sccsSettings: {
     analyses: Array<{
       analysisId: number;
+      importedIndex?: number | null;
       description: string;
       eraWindows: Array<{
         label: string;
@@ -223,8 +224,7 @@ interface StrategusStoreSnapshot {
   cohortsByRole: (role: string) => Array<{ cohortId: number; cohortName: string }>;
 }
 
-// Default gender concept IDs representing "no gender restriction"
-const ALL_GENDER_IDS = [8507, 8532];
+const ALL_GENDER_IDS = [8507, 8532]; // No gender restriction
 
 function isoToYyyymmdd(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -1072,59 +1072,76 @@ function buildSccsModule(store: StrategusStoreSnapshot): ModuleSpecification {
     }
   }
 
-  // Build sccsAnalysisList from analyses[] — one entry per analysis
+  // An imported analysis keeps its source position through edits, independently
+  // of the sequential analysis IDs generated for the exported spec.
+  const raw = store.moduleRawSettings.SelfControlledCaseSeriesModule;
+  const source = isPlainObject(raw?.sccsAnalysesSpecifications) ? raw.sccsAnalysesSpecifications : raw;
+  const rawList = Array.isArray(source?.sccsAnalysisList) ? source.sccsAnalysisList : [];
   const sccsAnalysisList = sccs.analyses.map((analysis, idx) => {
-    const eraCovariateSettings = analysis.eraWindows.map((w) => ({
-      label: w.label,
-      includeEraIds: 'exposureId',
-      start: w.start,
-      end: w.end,
-      startAnchor: w.startAnchor,
-      endAnchor: w.endAnchor,
-      // Strategus defaults — passthrough so real specs round-trip cleanly
-      stratifyById: false,
-      firstOccurrenceOnly: false,
-      allowRegularization: false,
-      isControlInterval: false,
-      exposureOfInterest: w.exposureOfInterest,
-      profileLikelihood: w.profileLikelihood,
-    }));
-
+    // Snapshots saved before importedIndex used the one-based analysis ID.
+    const index = analysis.importedIndex === undefined ? analysis.analysisId - 1 : analysis.importedIndex;
+    const entry = index === null ? undefined : rawList[index];
+    const imported = isPlainObject(entry) ? entry : {};
+    const interval = isPlainObject(imported.createIntervalDataArgs) ? imported.createIntervalDataArgs : {};
+    const {
+      calendarTimeCovariateSettings, seasonalityCovariateSettings, ageCovariateSettings, ...otherOptions
+    } = interval;
+    // Apply defaults first, then imported options, then user-editable fields.
+    // Disabled effects must stay absent even when they were enabled on import.
     const createIntervalDataArgs: Record<string, unknown> = {
-      eraCovariateSettings,
+      minCasesForTimeCovariates: 100000,
+      eventDependentObservation: false,
+      ...otherOptions,
+      eraCovariateSettings: analysis.eraWindows.map(w => ({
+        includeEraIds: 'exposureId',
+        stratifyById: false,
+        firstOccurrenceOnly: false,
+        allowRegularization: false,
+        isControlInterval: false,
+        ...w,
+      })),
     };
     if (analysis.includeCalendarTime) {
-      createIntervalDataArgs['calendarTimeCovariateSettings'] = {
-        calendarTimeKnots: analysis.calendarTimeKnots,
+      createIntervalDataArgs.calendarTimeCovariateSettings = {
         allowRegularization: false,
         computeConfidenceIntervals: true,
+        ...(isPlainObject(calendarTimeCovariateSettings) ? calendarTimeCovariateSettings : {}),
+        calendarTimeKnots: analysis.calendarTimeKnots,
       };
     }
     if (analysis.includeSeasonality) {
-      createIntervalDataArgs['seasonalityCovariateSettings'] = {
-        seasonKnots: analysis.seasonalityKnots,
+      createIntervalDataArgs.seasonalityCovariateSettings = {
         allowRegularization: false,
         computeConfidenceIntervals: true,
+        ...(isPlainObject(seasonalityCovariateSettings) ? seasonalityCovariateSettings : {}),
+        seasonKnots: analysis.seasonalityKnots,
       };
     }
     if (analysis.includeAgeEffect) {
-      createIntervalDataArgs['ageCovariateSettings'] = { ageKnots: 5, computeConfidenceIntervals: false };
+      createIntervalDataArgs.ageCovariateSettings = {
+        ageKnots: 5,
+        computeConfidenceIntervals: false,
+        ...(isPlainObject(ageCovariateSettings) ? ageCovariateSettings : {}),
+      };
     }
-    // Always emit these Strategus defaults
-    createIntervalDataArgs['minCasesForTimeCovariates'] = 100000;
-    createIntervalDataArgs['eventDependentObservation'] = false;
+
+    // Preserve explicit null placeholders in legacy R specifications.
+    for (const key of ['ageCovariateSettings', 'seasonalityCovariateSettings', 'calendarTimeCovariateSettings']) {
+      if (interval[key] === null && !(key in createIntervalDataArgs)) createIntervalDataArgs[key] = null;
+    }
 
     // Build getDbSccsDataArgs — include nestingCohortId when TCIs have indication
     const getDbSccsDataArgs: Record<string, unknown> = {
       useCustomCovariates: false,
-      useNestingCohort: firstIndicationId !== null,
       deleteCovariatesSmallCount: 0,
+      exposureIds: 'exposureId',
+      customCovariateIds: '',
+      ...(isPlainObject(imported.getDbSccsDataArgs) ? imported.getDbSccsDataArgs : {}),
+      useNestingCohort: firstIndicationId !== null,
       // Strategus uses studyStartDate/studyEndDate (singular) in newer schema
       studyStartDate: store.studyStartDate ? isoToYyyymmdd(store.studyStartDate) : '',
       studyEndDate: store.studyEndDate ? isoToYyyymmdd(store.studyEndDate) : '',
       maxCasesPerOutcome: sccs.maxCasesPerOutcome,
-      exposureIds: 'exposureId',
-      customCovariateIds: '',
     };
     if (firstIndicationId !== null) {
       getDbSccsDataArgs['nestingCohortId'] = firstIndicationId;
@@ -1139,13 +1156,13 @@ function buildSccsModule(store: StrategusStoreSnapshot): ModuleSpecification {
     if (sccsMaxAge !== null) createStudyPopulationArgs['maxAge'] = sccsMaxAge;
     createStudyPopulationArgs['genderConceptIds'] = null;
 
-    return {
+    const merged = overlay(imported, {
       analysisId: idx + 1,
       description: analysis.description,
       getDbSccsDataArgs,
       createStudyPopulationArgs,
-      createIntervalDataArgs,
-      fitSccsModelArgs: {
+      // Model fitting options are not editable. Keep even explicit nulls from R.
+      fitSccsModelArgs: isPlainObject(imported.fitSccsModelArgs) ? imported.fitSccsModelArgs : {
         prior: {
           priorType: 'laplace',
           variance: 1,
@@ -1184,13 +1201,16 @@ function buildSccsModule(store: StrategusStoreSnapshot): ModuleSpecification {
         },
         profileBounds: [-2.3026, 2.3026],
       },
-    };
+    });
+    return { ...merged, createIntervalDataArgs };
   });
 
   return {
     module: 'SelfControlledCaseSeriesModule',
     settings: {
       sccsAnalysisList,
+      // The legacy importer reads the wrapped list first, so keep it in sync.
+      ...(source !== raw ? { sccsAnalysesSpecifications: { sccsAnalysisList } } : {}),
       exposuresOutcomeList,
       combineDataFetchAcrossOutcomes: false,
       analysesToExclude: null,
@@ -1398,7 +1418,7 @@ function buildEvidenceSynthesisModule(store: StrategusStoreSnapshot): ModuleSpec
 // must not resurrect it from the raw).
 const ARRAY_OVERLAY_KEYS: Record<string, Array<{ key: string; keepRawTail?: boolean }>> = {
   CohortMethodModule: [{ key: 'cmAnalysisList' }, { key: 'targetComparatorOutcomesList' }],
-  SelfControlledCaseSeriesModule: [{ key: 'sccsAnalysisList' }, { key: 'exposuresOutcomeList' }],
+  SelfControlledCaseSeriesModule: [{ key: 'exposuresOutcomeList' }],
   PatientLevelPredictionModule: [{ key: 'modelDesignList', keepRawTail: true }],
 };
 

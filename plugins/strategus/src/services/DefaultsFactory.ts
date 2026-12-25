@@ -222,6 +222,7 @@ export function createDefaultSccsEraWindows(): SccsEraWindow[] {
 export function createDefaultSccsAnalysis(analysisId = 1): SccsAnalysis {
   return {
     analysisId,
+    importedIndex: null,
     description: 'SCCS',
     eraWindows: createDefaultSccsEraWindows(),
     naivePeriod: 365,
