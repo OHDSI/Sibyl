@@ -27,7 +27,7 @@ def _resolve_credentials(options: CohortDiscoveryOptions):
     if os.environ.get("SIBYL_PROVIDER") == "standalone":
         from core.providers import discovery_credentials
         return discovery_credentials(options)
-    from _shared_flow_utils.dao.DBDao import DBDao  # lazy: DBDao pulls in ibis, keep off module import path
+    from adapters.d2e import DBDao  # lazy: DBDao pulls in ibis, keep off module import path
 
     dao = DBDao(database_code=options.databaseCode, cache_id=options.cacheId or options.databaseCode)
     creds = dao.tenant_configs

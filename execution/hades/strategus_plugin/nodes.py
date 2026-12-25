@@ -32,11 +32,11 @@ from .hooks import node_task_generation_hook
 from .flowutils import get_node_list, convert_py_to_R, convert_R_to_py, is_strategus_upload_successful, serialize_to_json, is_strategus_execution_successful, save_strategus_log_file, validate_token_study_code
 
 from _shared_flow_utils.dao.daobase import DialectDrivers
-from _shared_flow_utils.dao.DBDao import DBDao
+from adapters.d2e import DBDao
 from _shared_flow_utils.logger.logger import Logger
-from _shared_flow_utils.api.WebAPI import WebAPI
-from _shared_flow_utils.api.StrategusResultsStorageAPI import StrategusResultsStorageAPI
-from _shared_flow_utils.api.StrategusResultsAPI import StrategusResultsAPI
+from adapters.d2e import WebAPI
+from adapters.d2e import StrategusResultsStorageAPI
+from adapters.d2e import StrategusResultsAPI
 from _shared_flow_utils.types import SupportedDatabaseDialects
 from _shared_flow_utils.rutils import set_trex_env_var
 
@@ -1332,8 +1332,9 @@ def execute(rSpec, rExecutionSettings, rConnectionDetails):
         rJava::.jcall(rJava::.jcall("java/lang/Runtime", "Ljava/lang/Runtime;", "getRuntime"),
                       "J", "maxMemory") / 1e9, "\\n")
 }, silent = TRUE)''')
-        rStrategus = importr('Strategus')
-        rStrategus.execute(connectionDetails = rConnectionDetails, analysisSpecifications = rSpec, executionSettings = rExecutionSettings)
+        prepared = Path(__file__).resolve().parents[2] / "SibylRunner/R/prepared.R"
+        ro.r["source"](str(prepared))
+        ro.r["executePrepared"](rConnectionDetails, rSpec, rExecutionSettings)
 
 @flow(name="upload-strategus-results",
       log_prints=True)

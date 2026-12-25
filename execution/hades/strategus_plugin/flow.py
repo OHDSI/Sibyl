@@ -14,7 +14,7 @@ from .flowutils import get_node_list, get_incoming_edges, install_r_packages_fro
 from .nodes import generate_nodes_flow, execute_r_strategus, upload_strategus_results, drop_strategus_results_schema, get_strategus_node, getRCdmExecutionSettings, upload_results_from_storage, upload_results_to_api
 from .result_naming import resolve_result_name
 from _shared_flow_utils.logger.logger import Logger
-from _shared_flow_utils.api.StrategusAnalysisAPI import StrategusAnalysisAPI
+from adapters.d2e import StrategusAnalysisAPI
 
 
 @flow(log_prints=True)
@@ -29,6 +29,11 @@ def strategus_plugin(json_graph, options):
     parent_flow_run_context = FlowRunContext.get()
     parent_flow_run_id = str(parent_flow_run_context.flow_run.dict().get("id")) if parent_flow_run_context else None
 
+    # Jobplugins removes the input after five minutes. Keep the token in the
+    # worker's memory before a long study that will call the results service.
+    if parent_flow_run_id and options.get("mode") != "drop-results" and not options.get("test_mode"):
+        from adapters.d2e import preload_auth_tokens
+        preload_auth_tokens(parent_flow_run_id)
     if(options.get('mode', None) == 'kernel'):
         runStrategus(json_graph, options)
         return
