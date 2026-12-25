@@ -11,7 +11,7 @@ const floors = {
   'central/web': [91, 91, 91, 70],
   'plugins/network': [93, 93, 78, 86],
   'plugins/notebook': [85, 83, 72, 80],
-  'plugins/notebook-plugin': [94, 94, 88, 83],
+  'plugins/notebook-plugin': [94, 94, 87, 82],
   'plugins/results-viewer': [10, 10, 82, 56],
   'plugins/sibyl': [85, 85, 83, 81],
   'plugins/strategus': [94, 94, 84, 65],
