@@ -37,6 +37,7 @@ export class JupyterKernel implements KernelPlugin {
   private _status: KernelStatus = 'disconnected'
   private statusCallbacks: Set<(status: KernelStatus) => void> = new Set()
   private ws: WebSocket | null = null
+  private cancelHandshake: (() => void) | null = null
   private config: JupyterKernelConfig | null = null
   private sessionId: string = generateUUID()
   private executionCount = 0
@@ -64,51 +65,17 @@ export class JupyterKernel implements KernelPlugin {
       throw new KernelConnectionError('Invalid config type for JupyterKernel')
     }
 
+    if (this.ws) this.releaseSocket()
     this.config = config
     this.setStatus('connecting')
 
+    const wsProtocol = config.serverUrl.startsWith('https') ? 'wss' : 'ws'
+    const serverHost = config.serverUrl.replace(/^https?:\/\//, '')
+    const wsUrl = `${wsProtocol}://${serverHost}/api/kernels/${config.kernelId}/channels?token=${config.token}`
+
+    let socket: WebSocket
     try {
-      const wsProtocol = config.serverUrl.startsWith('https') ? 'wss' : 'ws'
-      const serverHost = config.serverUrl.replace(/^https?:\/\//, '')
-      const wsUrl = `${wsProtocol}://${serverHost}/api/kernels/${config.kernelId}/channels?token=${config.token}`
-
-      this.ws = new WebSocket(wsUrl)
-
-      await new Promise<void>((resolve, reject) => {
-        if (!this.ws) {
-          reject(new Error('WebSocket not created'))
-          return
-        }
-
-        const timeout = setTimeout(() => {
-          reject(new Error('WebSocket connection timeout'))
-        }, 10000)
-
-        this.ws.onopen = () => {
-          clearTimeout(timeout)
-          resolve()
-        }
-
-        this.ws.onerror = (event) => {
-          clearTimeout(timeout)
-          reject(new Error(`WebSocket error: ${event}`))
-        }
-      })
-
-      this.ws.onmessage = (event) => {
-        this.handleMessage(event)
-      }
-
-      this.ws.onclose = () => {
-        this.setStatus('disconnected')
-        this.ws = null
-      }
-
-      this.ws.onerror = () => {
-        this.setStatus('error')
-      }
-
-      this.setStatus('idle')
+      socket = new WebSocket(wsUrl)
     } catch (error) {
       this.setStatus('error')
       throw new KernelConnectionError(
@@ -116,19 +83,60 @@ export class JupyterKernel implements KernelPlugin {
         error instanceof Error ? error : undefined
       )
     }
+    this.ws = socket
+    return new Promise<void>((resolve, reject) => {
+      const fail = (message: string) => {
+        clearTimeout(timeout)
+        this.cancelHandshake = null
+        this.releaseSocket()
+        this.setStatus('error')
+        reject(new KernelConnectionError(message))
+      }
+      const timeout = setTimeout(() => fail('WebSocket connection timeout'), 10000)
+      this.cancelHandshake = () => {
+        clearTimeout(timeout)
+        reject(new KernelConnectionError('WebSocket connection cancelled'))
+      }
+      socket.onerror = (event) => fail(`WebSocket error: ${event}`)
+      socket.onclose = () => fail('WebSocket closed before opening')
+      socket.onopen = () => {
+        clearTimeout(timeout)
+        this.cancelHandshake = null
+        socket.onmessage = (event) => this.handleMessage(event)
+        socket.onclose = () => {
+          this.releaseSocket()
+          this.setStatus('disconnected')
+        }
+        socket.onerror = () => this.setStatus('error')
+        this.setStatus('idle')
+        resolve()
+      }
+    })
+  }
+
+  private releaseSocket() {
+    const socket = this.ws
+    if (!socket) return
+    // A delayed close event must never tear down a replacement connection.
+    socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null
+    this.ws = null
+    this.cancelHandshake?.()
+    this.cancelHandshake = null
+    for (const pending of this.pendingExecutions.values()) {
+      pending.reject(new KernelConnectionError('Jupyter kernel disconnected'))
+    }
+    this.pendingExecutions.clear()
+    socket.close()
   }
 
   async disconnect(): Promise<void> {
-    if (this.ws) {
-      this.ws.close()
-      this.ws = null
-    }
-    this.pendingExecutions.clear()
+    this.releaseSocket()
     this.setStatus('disconnected')
   }
 
   async *execute(code: string, /* language: 'python' | 'r' */): AsyncIterable<KernelOutput> {
-    if (!this.ws || this._status === 'disconnected') {
+    const socket = this.ws
+    if (!socket || this._status === 'disconnected' || this._status === 'connecting') {
       throw new Error('Kernel is not connected')
     }
 
@@ -170,6 +178,7 @@ export class JupyterKernel implements KernelPlugin {
         if (resolveWait) resolveWait()
       },
       reject: (error: Error) => {
+        if (isComplete) return
         executeError = error
         isComplete = true
         if (resolveWait) resolveWait()
@@ -181,7 +190,7 @@ export class JupyterKernel implements KernelPlugin {
     })
 
     try {
-      this.ws.send(JSON.stringify(executeRequest))
+      socket.send(JSON.stringify(executeRequest))
 
       while (!isComplete || outputQueue.length > 0) {
         if (outputQueue.length > 0) {
@@ -204,12 +213,15 @@ export class JupyterKernel implements KernelPlugin {
       }
     } finally {
       this.pendingExecutions.delete(msgId)
-      this.setStatus('idle')
+      if (this.ws === socket && !this.pendingExecutions.size && this.status === 'busy') {
+        this.setStatus('idle')
+      }
     }
   }
 
   async interrupt(): Promise<void> {
-    if (!this.config) return
+    const socket = this.ws
+    if (!this.config || !socket) return
 
     try {
       // Interrupt via REST API (not WebSocket)
@@ -225,7 +237,7 @@ export class JupyterKernel implements KernelPlugin {
       console.error('Failed to interrupt kernel:', error)
     }
 
-    this.setStatus('idle')
+    if (this.ws === socket) this.setStatus('idle')
   }
 
   onStatusChange(callback: (status: KernelStatus) => void): () => void {
