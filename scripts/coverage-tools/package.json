@@ -1,0 +1,11 @@
+{
+  "name": "sibyl-coverage-tools",
+  "private": true,
+  "dependencies": {
+    "@typescript-eslint/parser": "8.77.0",
+    "@vitest/eslint-plugin": "1.6.28",
+    "@xmldom/xmldom": "0.9.12",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

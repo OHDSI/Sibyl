@@ -22,7 +22,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { useStrategusStore } from '../src/store/useStrategusStore';
 import { deserializeSpec } from '../src/services/SpecDeserializer';
@@ -31,7 +31,7 @@ import type { AnalysisSpecification } from '../src/models/AnalysisSpec';
 import { diffSpec } from './helpers/diffSpec';
 
 const FIXTURES_DIR = join(__dirname, 'fixtures');
-const REPORT_DIR = join(__dirname, '__diff_reports__');
+const REPORT_DIR = join(__dirname, '..', 'coverage', 'round-trip');
 
 interface FixtureSummary {
   fixture: string;
@@ -83,7 +83,9 @@ const allSummaries: FixtureSummary[] = [];
 const gapCounts = new Map<string, { module: string; count: number; sample: unknown }>();
 
 beforeAll(() => {
-  try { mkdirSync(REPORT_DIR, { recursive: true }); } catch { /* ignore */ }
+  // Regenerate only the ignored output, including on a filtered or failed run.
+  rmSync(REPORT_DIR, { recursive: true, force: true });
+  mkdirSync(REPORT_DIR, { recursive: true });
 });
 
 describe('Deep round-trip diff (real OHDSI specs)', () => {
@@ -153,17 +155,15 @@ describe('Deep round-trip diff (real OHDSI specs)', () => {
       }
 
       // Write detailed JSON for offline analysis
-      try {
-        writeFileSync(
-          join(REPORT_DIR, `${fx.name}.diff.json`),
-          JSON.stringify({
-            summary,
-            droppedDetail: diff.dropped.slice(0, 100),
-            modifiedDetail: diff.modified.slice(0, 50),
-            addedDetail: diff.added.slice(0, 50),
-          }, null, 2)
-        );
-      } catch { /* ignore */ }
+      writeFileSync(
+        join(REPORT_DIR, `${fx.name}.diff.json`),
+        JSON.stringify({
+          summary,
+          droppedDetail: diff.dropped.slice(0, 100),
+          modifiedDetail: diff.modified.slice(0, 50),
+          addedDetail: diff.added.slice(0, 50),
+        }, null, 2)
+      );
 
       // Minimum preservation rate per fixture. Documented gaps:
       // - mtx-sample, anti-vegf-kidney, tutorial-strategus, tutorial-demo-2024: multi-outcome
@@ -199,16 +199,14 @@ describe('Deep round-trip diff (real OHDSI specs)', () => {
     const totalRate = allSummaries.reduce((acc, s) => acc + s.preservationRate, 0) / Math.max(1, allSummaries.length);
     console.log(`\n  AVG preservation rate across fixtures: ${(totalRate * 100).toFixed(1)}%`);
 
-    try {
-      writeFileSync(
-        join(REPORT_DIR, '_aggregate.json'),
-        JSON.stringify({
-          totalRate,
-          summaries: allSummaries,
-          topGaps: sorted.map(([k, v]) => ({ key: k, count: v.count, sample: v.sample })),
-        }, null, 2)
-      );
-    } catch { /* ignore */ }
+    writeFileSync(
+      join(REPORT_DIR, '_aggregate.json'),
+      JSON.stringify({
+        totalRate,
+        summaries: allSummaries,
+        topGaps: sorted.map(([k, v]) => ({ key: k, count: v.count, sample: v.sample })),
+      }, null, 2)
+    );
 
     expect(fixtures.length).toBeGreaterThanOrEqual(8);
   });

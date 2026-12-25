@@ -125,8 +125,8 @@ export const useNetworkStore = (apiClient?: ApiClient) =>
         `/studies/${studyId}/submissions`,
         payload,
       );
-      const target = initiated.urls.find((u) => u.filename === 'results.db.gz');
-      if (!target) throw new Error('no upload url returned');
+      const target = initiated.urls?.find((u) => u.filename === 'results.db.gz');
+      if (!target?.url) throw new Error('no upload url returned');
       await _exportGz.value(jobId, target.url, dbFilename);
       return api.post<Submission>(`/submissions/${submissionId(initiated)}/complete`);
     }

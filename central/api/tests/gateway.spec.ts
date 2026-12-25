@@ -1,3 +1,4 @@
+import scenario from '../../shared/tests/fixtures/submission.v1.json';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, PreTokenGenerationTriggerEvent } from 'aws-lambda';
 import { mockClient } from 'aws-sdk-client-mock';
@@ -277,4 +278,46 @@ describe('catalog and submission error contracts', () => {
         .toEqual({ status: 200, body: [] });
     }
   });
+});
+
+it('serves the Network package and persists a single completion once the reserved upload exists', async () => {
+  const claims = { client_id: 'north-client' };
+  const pathParameters = { studyId: 'incidence' };
+  ddb.on(GetCommand, { TableName: 'Studies', Key: pathParameters }).resolves({ Item: scenario.study });
+  ddb.on(QueryCommand, { TableName: 'Sites', IndexName: 'byClientId' }).resolves({ Items: [{ siteId: 'north' }] });
+  ddb.on(QueryCommand, { TableName: 'Submissions' }).resolves({ Items: [{ version: 2 }] });
+  ddb.on(PutCommand).resolves({});
+
+  expect(await request('GET /studies/{studyId}/package', { claims, pathParameters }))
+    .toEqual({ status: 200, body: scenario.package });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date(scenario.pending.submittedAt));
+    expect(await request('POST /studies/{studyId}/submissions', {
+      claims, pathParameters, body: JSON.stringify(scenario.reserve),
+    })).toEqual({ status: 201, body: scenario.pending });
+  } finally {
+    vi.useRealTimers();
+  }
+
+  const key = { PK: 'STUDY#incidence', SK: 'SITE#north#V#3' };
+  const saved = ddb.commandCalls(PutCommand)[0].args[0].input.Item!;
+  const { urls: _urls, ...pending } = scenario.pending;
+  expect(saved).toEqual({ ...pending, ...key, GSI1PK: 'SITE#north', GSI1SK: 'STUDY#incidence#V#3' });
+  ddb.on(GetCommand, { TableName: 'Submissions', Key: key }).resolves({ Item: saved });
+  s3.on(HeadObjectCommand, { Bucket: 'artifacts', Key: saved.files[0].s3Key })
+    .rejectsOnce('missing').resolves({ ContentLength: 512, ETag: '"fixture-etag"' });
+  const complete = () => request('POST /submissions/{subId}/complete', {
+    claims, pathParameters: { subId: 'incidence__north__3' },
+  });
+  expect(await complete()).toMatchObject({ status: 409, body: { error: { code: 'UPLOAD_INCOMPLETE' } } });
+  expect(ddb.commandCalls(UpdateCommand)).toHaveLength(0);
+
+  ddb.on(UpdateCommand, { TableName: 'Submissions', Key: key, ReturnValues: 'ALL_NEW' })
+    .callsFake(({ ExpressionAttributeValues: values }) => ({
+      Attributes: { ...saved, status: values[':complete'], files: values[':files'] },
+    }));
+  expect(await complete()).toEqual({ status: 200, body: scenario.complete });
+  expect(ddb.commandCalls(PutCommand)).toHaveLength(1);
+  expect(ddb.commandCalls(UpdateCommand)).toHaveLength(1);
 });

@@ -21,21 +21,25 @@ jobs:
 
       - name: Install shared
         working-directory: central/shared
-        run: npm install
+        run: npm ci
 
       - name: Test shared
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: central/shared
         run: npx vitest run
 
       - name: Install api
         working-directory: central/api
-        run: npm install
+        run: npm ci
 
       - name: Typecheck api
         working-directory: central/api
         run: npm run typecheck
 
       - name: Test api
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: central/api
         run: npx vitest run
 
@@ -66,7 +70,7 @@ jobs:
           scope: '@ohdsi'
       - name: Install shared
         working-directory: central/shared
-        run: npm install
+        run: npm ci
       - name: Install web
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -76,6 +80,8 @@ jobs:
         working-directory: central/web
         run: npm run typecheck
       - name: Unit test web
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: central/web
         run: npx vitest run
       - name: Build web

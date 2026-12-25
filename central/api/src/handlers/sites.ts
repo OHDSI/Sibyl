@@ -18,9 +18,35 @@ import { created, ok, noContent, type HandlerResult } from '../lib/http';
 import { requireCoordinator } from '../lib/auth';
 import { badRequest, notFound, conflict } from '../lib/errors';
 
-function publicSite<T extends Record<string, unknown>>(item: T): Omit<T, 'pendingSecret' | 'claimTokenHash'> {
+function publicSite<T extends Record<string, unknown>>(item: T | undefined): Omit<T, 'pendingSecret' | 'claimTokenHash'> {
+  if (!item) throw new Error('DynamoDB returned missing site attributes');
   const { pendingSecret: _p, claimTokenHash: _h, ...rest } = item as Record<string, unknown>;
   return rest as Omit<T, 'pendingSecret' | 'claimTokenHash'>;
+}
+
+async function provisionClient(deps: Deps, clientName: string) {
+  const clientRes = await deps.cognito.send(
+    new CreateUserPoolClientCommand({
+      UserPoolId: deps.env.userPoolId,
+      ClientName: clientName,
+      GenerateSecret: true,
+      AllowedOAuthFlows: ['client_credentials'],
+      AllowedOAuthScopes: [deps.env.resourceServerScope],
+      AllowedOAuthFlowsUserPoolClient: true,
+      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
+    }),
+  );
+  const cognitoClientId = clientRes.UserPoolClient?.ClientId;
+  const clientSecret = clientRes.UserPoolClient?.ClientSecret;
+  if (!cognitoClientId || !clientSecret) {
+    if (cognitoClientId) {
+      await deps.cognito.send(new DeleteUserPoolClientCommand({
+        UserPoolId: deps.env.userPoolId, ClientId: cognitoClientId,
+      })).catch(() => {});
+    }
+    throw new Error('Cognito returned incomplete client credentials');
+  }
+  return { cognitoClientId, clientSecret };
 }
 
 export async function createSite(ctx: RequestContext, deps: Deps): Promise<HandlerResult> {
@@ -29,19 +55,7 @@ export async function createSite(ctx: RequestContext, deps: Deps): Promise<Handl
   if (!parsed.success) throw badRequest('INVALID_BODY', 'invalid site', parsed.error.format());
 
   const siteId = deps.newId();
-  const clientRes = await deps.cognito.send(
-    new CreateUserPoolClientCommand({
-      UserPoolId: deps.env.userPoolId,
-      ClientName: `site-${siteId}`,
-      GenerateSecret: true,
-      AllowedOAuthFlows: ['client_credentials'],
-      AllowedOAuthScopes: [deps.env.resourceServerScope],
-      AllowedOAuthFlowsUserPoolClient: true,
-      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
-    }),
-  );
-  const cognitoClientId = clientRes.UserPoolClient?.ClientId ?? '';
-  const clientSecret = clientRes.UserPoolClient?.ClientSecret ?? '';
+  const { cognitoClientId, clientSecret } = await provisionClient(deps, `site-${siteId}`);
 
   const site: Site = {
     siteId,
@@ -103,7 +117,7 @@ export async function updateSite(ctx: RequestContext, deps: Deps): Promise<Handl
       ReturnValues: 'ALL_NEW',
     }),
   );
-  return ok(res.Attributes);
+  return ok(publicSite(res.Attributes));
 }
 
 export async function rotateSecret(ctx: RequestContext, deps: Deps): Promise<HandlerResult> {
@@ -111,32 +125,21 @@ export async function rotateSecret(ctx: RequestContext, deps: Deps): Promise<Han
   const siteId = ctx.pathParams.siteId;
   const site = await deps.ddb.send(new GetCommand({ TableName: deps.env.sitesTable, Key: { siteId } }));
   if (!site.Item) throw notFound('SITE_NOT_FOUND', `no site ${siteId}`);
-  const fresh = await deps.cognito.send(
-    new CreateUserPoolClientCommand({
-      UserPoolId: deps.env.userPoolId,
-      ClientName: `site-${siteId}-${deps.newId()}`,
-      GenerateSecret: true,
-      AllowedOAuthFlows: ['client_credentials'],
-      AllowedOAuthScopes: [deps.env.resourceServerScope],
-      AllowedOAuthFlowsUserPoolClient: true,
-      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
-    }),
-  );
-  const newClientId = fresh.UserPoolClient?.ClientId ?? '';
-  const newSecret = fresh.UserPoolClient?.ClientSecret ?? '';
+  const { cognitoClientId, clientSecret } = await provisionClient(deps, `site-${siteId}-${deps.newId()}`);
   const oldClientId = (site.Item as { cognitoClientId: string }).cognitoClientId;
   await deps.ddb.send(
     new UpdateCommand({
       TableName: deps.env.sitesTable,
       Key: { siteId },
-      UpdateExpression: 'SET cognitoClientId = :c',
-      ExpressionAttributeValues: { ':c': newClientId },
+      // A previous signup must not claim the revoked secret with this new client ID.
+      UpdateExpression: 'SET cognitoClientId = :c REMOVE pendingSecret, claimTokenHash',
+      ExpressionAttributeValues: { ':c': cognitoClientId },
     }),
   );
   await Promise.resolve(
     deps.cognito.send(new DeleteUserPoolClientCommand({ UserPoolId: deps.env.userPoolId, ClientId: oldClientId })),
   ).catch(() => {});
-  return ok({ ...(site.Item as object), cognitoClientId: newClientId, clientSecret: newSecret });
+  return ok({ ...publicSite(site.Item), cognitoClientId, clientSecret });
 }
 
 export async function createOperator(ctx: RequestContext, deps: Deps): Promise<HandlerResult> {
@@ -190,19 +193,7 @@ export async function approveSite(ctx: RequestContext, deps: Deps): Promise<Hand
   if (!item) throw notFound('SITE_NOT_FOUND', `no site ${siteId}`);
   if (item.status !== 'pending') throw conflict('NOT_PENDING', `site ${siteId} is not pending`);
 
-  const clientRes = await deps.cognito.send(
-    new CreateUserPoolClientCommand({
-      UserPoolId: deps.env.userPoolId,
-      ClientName: `site-${siteId}`,
-      GenerateSecret: true,
-      AllowedOAuthFlows: ['client_credentials'],
-      AllowedOAuthScopes: [deps.env.resourceServerScope],
-      AllowedOAuthFlowsUserPoolClient: true,
-      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
-    }),
-  );
-  const cognitoClientId = clientRes.UserPoolClient?.ClientId ?? '';
-  const clientSecret = clientRes.UserPoolClient?.ClientSecret ?? '';
+  const { cognitoClientId, clientSecret } = await provisionClient(deps, `site-${siteId}`);
 
   let updated;
   try {
@@ -225,5 +216,5 @@ export async function approveSite(ctx: RequestContext, deps: Deps): Promise<Hand
     ).catch(() => {});
     throw err;
   }
-  return ok(publicSite((updated.Attributes ?? {}) as Record<string, unknown>));
+  return ok(publicSite(updated.Attributes));
 }

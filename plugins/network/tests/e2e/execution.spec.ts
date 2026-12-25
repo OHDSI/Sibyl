@@ -1,26 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
+import scenario from '../../../../central/shared/tests/fixtures/submission.v1.json' with { type: 'json' };
 
 const studies = [
-  { studyId: 'incidence', name: 'Incidence', version: '1.0' },
+  scenario.study,
   { studyId: 'safety', name: 'Safety', version: '1.0' },
 ];
-const spec = { moduleSpecifications: [{ module: 'CohortIncidenceModule', settings: {} }] };
-const submission = { studyId: 'incidence', siteId: 'north', version: 3 };
-const uploadUrl = 'https://example.invalid/upload/3';
+const { spec, pending } = scenario;
+const uploadUrl = pending.urls[0].url;
 
 async function site(page: Page) {
   const writes: Array<[string, unknown]> = [];
   await page.route('**/network-api/studies', route => route.fulfill({ json: studies }));
   await page.route('**/network-api/studies/incidence/package', route =>
-    route.fulfill({ json: { strategusUrl: '/signed/spec.json' } }));
-  await page.route('**/signed/spec.json', route => route.fulfill({ json: spec }));
+    route.fulfill({ json: scenario.package }));
+  await page.route(scenario.package.strategusUrl, route => route.fulfill({ json: spec }));
   await page.route('**/hades-api/jobs', route => {
     writes.push(['execute', route.request().postDataJSON()]);
     return route.fulfill({ json: { jobId: 'job-1' } });
   });
   await page.route('**/network-api/studies/incidence/submissions', route => {
     writes.push(['reserve', route.request().postDataJSON()]);
-    return route.fulfill({ json: { ...submission, urls: [{ filename: 'results.db.gz', url: uploadUrl }] } });
+    return route.fulfill({ status: 201, json: pending });
   });
   await page.route('**/metadata-api/results/export-gz', route => {
     writes.push(['upload', route.request().postDataJSON()]);
@@ -28,7 +28,7 @@ async function site(page: Page) {
   });
   await page.route('**/network-api/submissions/*/complete', route => {
     writes.push(['complete', new URL(route.request().url()).pathname]);
-    return route.fulfill({ json: submission });
+    return route.fulfill({ json: scenario.complete });
   });
   await page.goto('/');
   const run = (name: string) => page.getByRole('row').filter({ hasText: name })
@@ -38,8 +38,12 @@ async function site(page: Page) {
   return { writes, run };
 }
 
-test('submits exactly one version after the completed job is uploaded', async ({ page }) => {
+test('retries a package timeout and completes one version after upload', async ({ page }) => {
   const { writes, run } = await site(page);
+  await page.route(scenario.package.strategusUrl, route => route.fulfill({ status: 504 }), { times: 1 });
+  await run('Incidence').click();
+  await expect(page.getByText('fetch spec failed (504)')).toBeVisible();
+  expect(writes).toEqual([]);
   let polls = 0;
   let finish!: () => void;
   const completion = new Promise<void>(resolve => { finish = resolve; });
@@ -61,7 +65,7 @@ test('submits exactly one version after the completed job is uploaded', async ({
   await expect(page.getByText('Submitted version 3.')).toBeVisible({ timeout: 15000 });
   expect(writes).toEqual([
     ['execute', { name: 'incidence', cdmSchema: 'test_cdm', envName: 'local', spec }],
-    ['reserve', { files: [{ filename: 'results.db.gz' }] }],
+    ['reserve', scenario.reserve],
     ['upload', { jobId: 'job-1', uploadUrl }],
     ['complete', '/network-api/submissions/incidence__north__3/complete'],
   ]);
@@ -69,15 +73,11 @@ test('submits exactly one version after the completed job is uploaded', async ({
   await expect(run('Safety')).toBeEnabled();
 });
 
-test('a timed-out package download can be retried and a cancelled job never submits', async ({ page }) => {
+test('a cancelled job never submits', async ({ page }) => {
   const { writes, run } = await site(page);
-  await page.route('**/signed/spec.json', route => route.fulfill({ status: 504 }), { times: 1 });
   await page.route('**/hades-api/jobs/job-1', route => route.fulfill({
     json: { status: 'CANCELLED', errorMessage: 'Stopped by operator', modulesCompleted: [] },
   }));
-  await run('Incidence').click();
-  await expect(page.getByText('fetch spec failed (504)')).toBeVisible();
-  expect(writes).toEqual([]);
   await run('Incidence').click();
   await expect(page.getByText('Stopped by operator')).toBeVisible();
   await expect(run('Incidence')).toBeEnabled();

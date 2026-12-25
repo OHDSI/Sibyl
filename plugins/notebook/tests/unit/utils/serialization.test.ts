@@ -441,3 +441,39 @@ describe('Jupyter interoperability', () => {
     ])
   })
 })
+
+describe('notebook metadata fidelity', () => {
+  it('exports the first code language even when the notebook starts with markdown', () => {
+    const notebook = createEmptyNotebook()
+    notebook.cells = [createMarkdownCell(), createCodeCell('r'), createCodeCell('python')]
+    const file = toIpynb(notebook)
+    expect(file.metadata.kernelspec).toEqual({ display_name: 'R', name: 'ir', language: 'R' })
+    expect(file.metadata.language_info).toEqual({ name: 'r' })
+  })
+
+  it('keeps creation metadata and Python kernel details across a file round trip', () => {
+    const original = createEmptyNotebook()
+    original.metadata.title = 'Drug exposure'
+    original.metadata.createdAt = '2026-01-01T00:00:00.000Z'
+    original.cells = [createCodeCell('python')]
+    const file = toIpynb(original)
+    expect(file.metadata.kernelspec).toEqual({ display_name: 'Python 3', name: 'python3', language: 'python' })
+    expect(file.metadata.language_info).toEqual({ name: 'python' })
+    expect(fromIpynb(file).metadata).toMatchObject({
+      title: 'Drug exposure', createdAt: '2026-01-01T00:00:00.000Z', kernelId: 'python3',
+    })
+    expect(fromIpynb({ ...file, metadata: {} }).metadata.title).toBe('Untitled')
+  })
+
+  it.each([
+    [{ kernelspec: { name: 'ir' } }, 'r'],
+    [{ kernelspec: { name: 'pair-1' } }, 'python'],
+    [{ kernelspec: { name: 'ir', language: 'Python' } }, 'python'],
+    [{ kernelspec: { name: 'ir' }, language_info: { name: 'Python' } }, 'python'],
+    [{ kernelspec: { name: 'custom', language: 'R' } }, 'r'],
+  ] as const)('resolves language hints in %j', (metadata, language) => {
+    const cells = [{ cell_type: 'code', source: '', outputs: [], execution_count: null, metadata: {} }]
+    expect(parseIpynb(JSON.stringify({ metadata, cells, nbformat: 4, nbformat_minor: 5 })).cells[0])
+      .toMatchObject({ type: 'code', language })
+  })
+})

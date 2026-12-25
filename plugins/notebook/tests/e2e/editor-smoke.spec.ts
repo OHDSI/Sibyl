@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, openNotebook } from './fixtures'
 
 test('adds and undoes a Python cell without changing the original', async ({ page }) => {
-  await page.goto('/tests/e2e/kernel.html')
+  await openNotebook(page, 'seeded')
   const editors = page.locator('.cm-editor')
   await expect(editors).toHaveCount(1)
   await page.getByRole('button', { name: 'Add Cell' }).click()

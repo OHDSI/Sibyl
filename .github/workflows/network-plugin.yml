@@ -22,15 +22,17 @@ jobs:
           scope: '@ohdsi'
       - name: Install
         working-directory: plugins/network
-        run: npm install
+        run: npm ci
         env:
           # @ohdsi/atlas-ui is served from GitHub Packages, which requires auth
-          # even for reads; without a token npm install 401s.
+          # even for reads; without a token npm ci 401s.
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Typecheck
         working-directory: plugins/network
         run: npm run typecheck
       - name: Unit test
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: plugins/network
         run: npx vitest run
       - name: Build

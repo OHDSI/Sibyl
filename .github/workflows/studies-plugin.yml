@@ -28,6 +28,8 @@ jobs:
           # even for reads; without a token npm ci 401s.
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Unit test
+        # Coverage runs the same locked Vitest suite on PRs and develop.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: plugins/studies
         run: npm test
       - name: Typecheck
