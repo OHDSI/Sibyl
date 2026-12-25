@@ -35,7 +35,9 @@ export class WebRKernel implements KernelPlugin {
   private webR: unknown = null
   private config: WebRKernelConfig | null = null
   private executionCount = 0
-  private executionAborted = false
+  // A retry gets a higher execution count. It cannot revive an older cell
+  // that is still waiting on a WebR capture or proxy conversion.
+  private cancelledThrough = 0
 
   get status(): KernelStatus {
     return this._status
@@ -222,6 +224,7 @@ local({
   }
 
   async disconnect(): Promise<void> {
+    this.cancelledThrough = this.executionCount
     if (this.webR) {
       try {
         await (this.webR as { close: () => Promise<void> }).close()
@@ -244,7 +247,7 @@ local({
 
     this.executionCount++
     const execCount = this.executionCount
-    this.executionAborted = false
+    const cancelled = () => execCount <= this.cancelledThrough
     this.setStatus('busy')
 
     try {
@@ -280,19 +283,18 @@ local({
           } catch {
             // Let captureR handle the error naturally
           }
-          if (this.executionAborted) return
+          if (cancelled()) return
         }
       }
-
-      if (this.executionAborted) return
 
       // Shelter provides safe R evaluation with automatic cleanup
       const Shelter = await new webR.Shelter()
 
       try {
+        if (cancelled()) return
         const result = await Shelter.captureR(code)
 
-        if (this.executionAborted) return
+        if (cancelled()) return
 
         for (const output of result.output) {
           let text: string
@@ -326,6 +328,7 @@ local({
               text = ''
             }
           }
+          if (cancelled()) return
           yield {
             type: 'stream',
             name: streamName,
@@ -334,6 +337,7 @@ local({
         }
 
         for (const imageData of result.images) {
+          if (cancelled()) return
           const img = imageData
           yield {
             type: 'display_data',
@@ -364,6 +368,7 @@ local({
             } else {
               resultStr = String(proxy)
             }
+            if (cancelled()) return
             if (resultStr && resultStr !== '[object Object]' && resultStr !== 'undefined') {
               yield {
                 type: 'execute_result',
@@ -384,12 +389,8 @@ local({
           // Shelter may be invalid if WebR was destroyed by interrupt
         }
       }
-
-      if (!this.executionAborted) {
-        this.setStatus('idle')
-      }
     } catch (error) {
-      if (this.executionAborted) return
+      if (cancelled()) return
 
       const errorMessage = error instanceof Error ? error.message : String(error)
       const traceback = error instanceof Error && error.stack ? error.stack.split('\n') : []
@@ -400,19 +401,21 @@ local({
         evalue: errorMessage,
         traceback,
       } as KernelOutput
-
-      this.setStatus('idle')
+    } finally {
+      if (!cancelled()) this.setStatus('idle')
     }
   }
 
   async interrupt(): Promise<void> {
-    this.executionAborted = true
-
-    if (this.webR) {
+    const count = this.executionCount
+    this.cancelledThrough = count
+    const worker = this.webR
+    if (worker) {
       try {
-        await (this.webR as { interrupt: () => void }).interrupt()
-        this.setStatus('idle')
+        await (worker as { interrupt: () => void }).interrupt()
+        if (worker === this.webR && count === this.executionCount) this.setStatus('idle')
       } catch {
+        if (worker !== this.webR || count !== this.executionCount) return
         // Interrupt failed, recreate the kernel
         // connect() will set status to 'idle' on success
         await this.disconnect()
