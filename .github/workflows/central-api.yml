@@ -68,10 +68,10 @@ jobs:
         working-directory: central/shared
         run: npm install
       - name: Install web
-        working-directory: central/web
-        run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: central/web
+        run: npm ci
       - name: Typecheck web
         working-directory: central/web
         run: npm run typecheck
