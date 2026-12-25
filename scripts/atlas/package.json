@@ -1,0 +1,8 @@
+{
+  "name": "sibyl-atlas-checks",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vue/compiler-dom": "3.5.35"
+  }
+}
