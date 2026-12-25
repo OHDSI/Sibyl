@@ -80,6 +80,8 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   const mode = ref<PluginMode>('list');
   const currentRowId = ref<string | null>(null);
   let savedFingerprint: string | null = null;
+  // Only the latest navigation may hydrate the shared editor.
+  let openGeneration = 0;
 
   function buildPayload(): { name: string; description: string; spec: AnalysisSpecification } {
     const strategus = useStrategusStore();
@@ -153,11 +155,13 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
    * and hydrate the strategus editor with it, then switch into editor mode.
    */
   async function openStudy(rowId: string): Promise<void> {
+    const generation = ++openGeneration;
     const gql = new GraphqlClient(defaultGraphqlEndpoint());
     const data = await gql.request<{ allNotebookAnalysisDefinitions: { nodes: ServerDefinition[] } }>(
       GET_DEFINITION,
       { id: rowId }
     );
+    if (generation !== openGeneration) return;
     const def = data.allNotebookAnalysisDefinitions.nodes[0];
     if (!def) return;
 
@@ -172,12 +176,14 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   }
 
   function openNew(): void {
+    openGeneration++;
     currentRowId.value = null;
     savedFingerprint = null;
     mode.value = 'editor';
   }
 
   function closeEditor(): void {
+    openGeneration++;
     currentRowId.value = null;
     savedFingerprint = null;
     mode.value = 'list';
