@@ -12,8 +12,16 @@ const packages = ['central', 'plugins'].flatMap(dir =>
 ).filter(pkg => {
   if (existsSync(join(pkg, 'package-lock.json'))) return true;
   const manifest = join(pkg, 'package.json');
+  if (!existsSync(manifest)) return false;
+  const { trex, scripts, dependencies, devDependencies } = JSON.parse(readFileSync(manifest, 'utf8'));
   // Trex function-only packages run Deno without an npm lockfile.
-  return existsSync(manifest) && !JSON.parse(readFileSync(manifest, 'utf8')).trex?.functions;
+  if (trex?.functions) return false;
+  // A skills pack publishes Markdown through Trex. Adding code must require floors.
+  if (Array.isArray(trex?.skills) && trex.skills.length && !scripts && !dependencies && !devDependencies) {
+    return readdirSync(pkg, { recursive: true, withFileTypes: true }).some(entry =>
+      !entry.isDirectory() && !entry.name.endsWith('.md') && join(entry.parentPath, entry.name) !== manifest);
+  }
+  return true;
 });
 const excluded = exclusions(optIns);
 const missing = Object.keys(floors).filter(pkg => !existsSync(join(pkg, 'package-lock.json')))

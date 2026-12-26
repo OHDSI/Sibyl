@@ -102,6 +102,24 @@ test('withholds the repository score on incomplete, inconsistent or malformed up
   rejects(/Inconsistent lines total/);
 });
 
+test('exempts Markdown Trex skills packs but still checks code and lockfiles', t => {
+  const { cwd, write, run, rejects } = fixture(t);
+  const pkg = 'plugins/sibyl-skills';
+  const manifest = { trex: { skills: [{ name: 'sibyl', dir: 'pack' }] } };
+  mkdirSync(join(cwd, pkg, 'pack'), { recursive: true });
+  write(pkg + '/package.json', JSON.stringify(manifest));
+  write(pkg + '/pack/SKILL.md', '# Study design');
+  const result = run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+
+  const unknown = /sibyl-skills .*Unrecognized package/;
+  write(pkg + '/pack/helper.ts');
+  rejects(unknown);
+  rmSync(join(cwd, pkg, 'pack/helper.ts'));
+  write(pkg + '/package-lock.json', '{}');
+  rejects(unknown);
+});
+
 test('detects missing suites, new packages without floors and a deleted lockfile', t => {
   const { cwd, write, rejects } = fixture(t);
   write('plugins/network/missing.test.ts');
