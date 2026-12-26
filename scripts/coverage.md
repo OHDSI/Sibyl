@@ -1,15 +1,17 @@
 # Coverage checks
 
-The Coverage workflow runs all ten packages on changes under central or plugins, pushes to develop, nightly and on demand. Running the full matrix includes local dependents of shared packages and keeps the weighted total comparable. Each package uploads JUnit, LCOV, HTML and JSON. Missing reports fail the summary. Results Viewer remains in the denominator. Browser, native builder, Deno and mutation tests have separate results.
+The Coverage workflow runs all ten packages on changes under central or plugins, pushes to `develop` or `main`, nightly and on demand. Running the full matrix includes local dependents of shared packages and keeps the weighted total comparable. Each package uploads JUnit, LCOV, HTML and JSON. Missing reports fail the summary. Results Viewer remains in the denominator. Browser, native builder, Deno and mutation tests have separate results.
 
 Run `npm run test:coverage` in each package after installing its dependencies. From the repository root run the following checks.
 
 ```sh
+git fetch origin
+git remote set-head origin --auto
 npm ci --prefix scripts/coverage-tools --ignore-scripts
 node --test scripts/coverage*.test.mjs
-node scripts/coverage-tools/lint.mjs "$(git merge-base HEAD origin/develop)"
+node scripts/coverage-tools/lint.mjs "$(git merge-base HEAD origin/HEAD)"
 node scripts/coverage-summary.mjs
-ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-base HEAD origin/develop)"
+ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-base HEAD origin/HEAD)"
 ```
 
 The summary checks every direct Node package in central and plugins against the floor list. Add a lockfile, a matrix entry and floors together. Trex function packages without lockfiles run separately under Deno. The summary compares JUnit with the checkout's JavaScript and TypeScript `*.spec.*` and `*.test.*` files outside `tests/e2e`. Zero tests, skips, failed or missing suites, mismatched test counts and inconsistent JSON or LCOV measurements block the repository score. PRs also run the Vitest `no-conditional-expect` rule on added assertion lines in those test files.
