@@ -20,6 +20,7 @@ const RD2E_FUNCTIONS = [
   'get_cohort_definition_set',
   'create_cohort_definition',
   'run_strategus_flow',
+  'export_study_json',
   'create_options',
   '.rD2E_to_json',
   '.rD2E_from_json',
@@ -46,7 +47,8 @@ export function buildRD2EBootstrapCode(): string {
 #    is installed + loaded. The refactored upstream kernel installs checkmate
 #    but no longer jsonlite. This literal call is intentional: the kernel's
 #    pre-install scanner installs it from the (mirrored) repo OUTSIDE captureR.
-library(jsonlite)
+# Manual export and interactive cells also work with the package mirror offline.
+if (requireNamespace("jsonlite", quietly = TRUE)) library(jsonlite)
 
 # 1) Define the rD2E functions in the global environment.
 ${rD2ESource}

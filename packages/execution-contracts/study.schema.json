@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "studyId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specificationSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?!manifest\\.json$)(?!.*(?:^|/)\\.{1,2}(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specification": {
+      "const": "specification/strategus.json"
+    },
+    "environment": {
+      "const": "environment/renv.lock"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "studyId",
+    "revision",
+    "specificationSha256",
+    "files",
+    "name",
+    "specification",
+    "environment"
+  ]
+}

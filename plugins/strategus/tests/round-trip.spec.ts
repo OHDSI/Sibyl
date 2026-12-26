@@ -155,8 +155,9 @@ describe('Real OHDSI spec round-trip', () => {
         expect(reserialized.attr_class).toBe('AnalysisSpecifications');
         expect(Array.isArray(reserialized.sharedResources)).toBe(true);
         expect(Array.isArray(reserialized.moduleSpecifications)).toBe(true);
-        // CohortGeneratorModule must always be first
-        expect(reserialized.moduleSpecifications[0]?.module).toBe('CohortGeneratorModule');
+        const order = spec.moduleSpecifications.map(m => m.module);
+        if (!order.includes('CohortGeneratorModule')) order.unshift('CohortGeneratorModule');
+        expect(reserialized.moduleSpecifications.map(m => m.module)).toEqual(order);
       });
 
       it('loads the original cohort count into the store', () => {

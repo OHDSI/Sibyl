@@ -1,0 +1,4 @@
+The included patch_treatment_patterns.R is copied from Data2Evidence
+plugins/flows/hades/strategus_plugin/patch_treatment_patterns.R (98127fc).
+Execution logic adapted from the same project's nodes.py. Apache License 2.0.
+See execution/NOTICE.md in the Sibyl source tree for upstream attribution.

@@ -1,0 +1,5 @@
+{
+  "renv": "4fc13fbb1b6fd22d0ec60e14990d5c44b989e0933f77b850ca5eb31dc9abbed1",
+  "java": "11.0.30",
+  "architectures": ["x86_64", "aarch64"]
+}

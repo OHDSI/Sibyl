@@ -38,4 +38,4 @@ export class HadesClient {
   }
 }
 
-export const defaultBase = (): string => `${location.origin}/hades-api`;
+export const defaultBase = (): string => `${location.origin}/plugins/hades-api/hades-api`;

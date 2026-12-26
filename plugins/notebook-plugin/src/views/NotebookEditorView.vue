@@ -159,6 +159,7 @@ const kernelConfigs = [
     type: 'webr' as const,
     envVars: {
       TREX__ENDPOINT_URL: window.location.origin,
+      SIBYL_EXECUTION_PATH: '/plugins/ohdsi/execution',
       TREX__DATASET_ID: '',
       ...(getWebApiToken()
         ? { TREX__AUTHORIZATION_TOKEN: getWebApiToken() as string }

@@ -1,0 +1,122 @@
+name: Scientific runner integration
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/runner-integration.yml'
+      - 'execution/managed/**'
+      - 'execution/core/**'
+      - 'plugins/execution-api/**'
+      - 'scripts/execution/managed-ci.sh'
+      - 'execution/SibylRunner/**'
+      - 'execution/cli/**'
+      - 'execution/docker/Dockerfile*'
+      - 'execution/environments/**'
+      - 'execution/hades/*.lock'
+      - 'execution/hades/strategus_plugin/patch_treatment_patterns.R'
+      - 'execution/tests/reference/**'
+      - 'packages/results-package/**'
+      - 'packages/study-package/src/**'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  synthetic-cdm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the runner without access to site settings
+        run: |
+          cmp execution/hades/strategus_plugin/patch_treatment_patterns.R execution/SibylRunner/inst/patch_treatment_patterns.R
+          docker build --network none -t sibyl-runner:local -f execution/docker/Dockerfile .
+      - name: Check the R package offline
+        run: |
+          docker run --rm --network none -v "$PWD/execution/SibylRunner:/src:ro" \
+            --entrypoint bash sibyl-runner:local -ec '
+              cd /tmp
+              R CMD build --no-build-vignettes /src
+              R CMD check --no-manual SibylRunner_*.tar.gz
+              grep -q "^Status: OK" SibylRunner.Rcheck/00check.log
+            '
+      - name: Prepare local PostgreSQL, pinned JDBC and a synthetic study
+        run: |
+          mkdir -p "$RUNNER_TEMP/site" "$RUNNER_TEMP/study"
+          python3 execution/environments/tests/fixture.py "$RUNNER_TEMP/study/study.zip"
+          sed -e 's/localhost:5432/omop-db:5432/' \
+            -e 's/<sha256>/6116f49181869631995195ff389ad8079d980a39a2eaddf07ea581078611a9a5/' \
+            execution/cli/site.example.json > "$RUNNER_TEMP/site/site.yml"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://deb.debian.org/debian/pool/main/libp/libpgjava/libpostgresql-jdbc-java_42.7.7-1_all.deb -o jdbc.deb
+          echo '4c073f02ce43f6c6fde57cc687db007fe73f65f1d7048f0a6740b0116f1554d1  jdbc.deb' | sha256sum -c -
+          dpkg-deb -x jdbc.deb driver
+          cp driver/usr/share/java/postgresql.jar site/
+          docker network create --internal runner-ci
+          docker volume create runner-data
+          docker run -d --network runner-ci --name omop-db -e POSTGRES_USER=synthetic \
+            -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=omop postgres:17-bookworm
+          for attempt in {1..60}; do
+            if docker exec omop-db pg_isready -h localhost -U synthetic -d omop; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Compare native R, CLI and container output and check failure cleanup
+        run: |
+          runtime=(--network runner-ci --read-only --tmpfs /tmp:exec \
+            -e CDM_USER=synthetic -e CDM_PASSWORD=ci-only \
+            -v "$RUNNER_TEMP/study:/study:ro" -v "$RUNNER_TEMP/site:/site:ro" -v runner-data:/output)
+          docker run --rm "${runtime[@]}" -v "$PWD:/repo:ro" --entrypoint python3 sibyl-runner:local \
+            -B /repo/execution/environments/tests/check.py /site/site.yml --seed --save-reference /output/reference.zip
+          docker run --name container-run "${runtime[@]}" sibyl-runner:local \
+            run /study/study.zip --config /site/site.yml --output /output/results.zip
+          docker run --rm "${runtime[@]}" -v "$PWD:/repo:ro" --entrypoint python3 sibyl-runner:local \
+            -B /repo/packages/results-package/test_roundtrip.py /study/study.zip /output/results.zip /output/wrapped
+          docker cp container-run:/output "$RUNNER_TEMP/results"
+          python3 execution/tests/reference/compare_archives.py "$RUNNER_TEMP/results/reference.zip" "$RUNNER_TEMP/results/results.zip"
+          python3 - "$RUNNER_TEMP/results/results.zip" <<'PY'
+          import csv, io, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert all(b'ci-only' not in z.read(n) for n in z.namelist())
+              counts = z.read('results/CohortGeneratorModule/cg_cohort_count.csv')
+              row, = csv.DictReader(io.StringIO(counts.decode()))
+              assert row['cohort_subjects'] == row['cohort_entries'] == '100'
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ohdsi'
+      - name: Compare both D2E kernel invocations against native R
+        uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: 98127fca2065dfb2ed896fef3440d34403c2a922
+          path: _baseline
+          sparse-checkout: plugins/flows
+      - name: Exercise the pinned kernel and the unpacked candidate
+        run: |
+          python3 execution/build/package.py --d2e _baseline --output "$RUNNER_TEMP"
+          tar xf "$RUNNER_TEMP"/sibyl-hades*.tgz -C "$RUNNER_TEMP"
+          replay() {
+            docker run --rm --network runner-ci --tmpfs /tmp:exec \
+              -e CDM_USER=synthetic -e CDM_PASSWORD=ci-only -e PYTHONPATH="$1" \
+              -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/site:/site:ro" \
+              -v "$RUNNER_TEMP/package:/candidate:ro" -v "$RUNNER_TEMP/study:/study:ro" \
+              -v runner-data:/output --entrypoint python3 sibyl-runner:local \
+              -B /repo/execution/tests/reference/kernel.py /site/site.yml /study/study.zip /output/reference.zip "${@:2}"
+          }
+          replay /repo/_baseline/plugins/flows --original
+          replay /candidate
+      - name: Exercise Prefect dispatch, replay, cancellation and Network conversion
+        run: bash scripts/execution/managed-ci.sh
+      - name: Check the packaged viewer in Chromium
+        working-directory: plugins/results-viewer
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci
+          npm run build:pkg
+          npx playwright install --with-deps chromium
+          node ../../packages/results-package/check-viewer.mjs dist "$RUNNER_TEMP/results/results.zip" "$RUNNER_TEMP/results/wrapped/"*.zip

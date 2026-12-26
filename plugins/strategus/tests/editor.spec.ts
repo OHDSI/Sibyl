@@ -488,3 +488,47 @@ it('saves SCCS era windows and time effects together', async () => {
   expect(analysis).toMatchObject({ naivePeriod: 88, calendarTimeKnots: 6, seasonalityKnots: 5 });
   expect([analysis.includeAgeEffect, analysis.includeSeasonality, analysis.includeCalendarTime]).toEqual(expected);
 });
+
+it('retains the editor on a failed Back, then safely returns after saving', async () => {
+  const studies = useStudiesStore(pinia);
+  studies.openNew();
+  store.studyName = 'Retain me';
+  vi.spyOn(studies,'saveIfChanged').mockRejectedValueOnce(Error('Save failed')).mockResolvedValueOnce(true);
+  await render(SidebarNav);
+  button('.sidebar-nav', 'All Studies').click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Save failed'));
+  expect(studies.mode).toBe('editor');
+  expect(store.studyName).toBe('Retain me');
+  button('.sidebar-nav', 'All Studies').click();
+  await vi.waitFor(() => expect(studies.mode).toBe('list'));
+});
+
+it('reports unresolved cohorts, then exports the repaired study as a pinned revision', async () => {
+  const { webcrypto } = await import('node:crypto');
+  vi.stubGlobal('crypto', webcrypto);
+  vi.stubGlobal('localStorage', window.localStorage);
+  seedCohorts();
+  store.studyName = 'Test study';
+  store.enabledModules.CohortMethod = false;
+  store.enabledModules.SCCS = false;
+  await render(ExportPanel);
+  const download = button('div','Export package');
+  download.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Unresolved'));
+  for (const cohort of store.cohorts) cohort.cohortDefinition = '{"ConceptSets":[]}';
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(() => {});
+  const create = vi.fn().mockReturnValue('blob:study');
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL = vi.fn();
+  });
+  await nextTick();
+  download.click();
+  await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce());
+  expect(clicked.mock.instances[0].download).toBe('study.zip');
+  expect(JSON.parse(localStorage.getItem('sibyl:study-revisions')!)[0]).toMatchObject({
+    name:'Test study', revision: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  clicked.mockRestore();
+  localStorage.removeItem('sibyl:study-revisions');
+});

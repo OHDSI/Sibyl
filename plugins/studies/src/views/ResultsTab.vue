@@ -17,8 +17,16 @@
       >
         Import result
       </AtlasButton>
+      <input ref="studyInput" type="file" accept=".zip" aria-label="Register study package"
+        style="display:none" @change="onStudy" />
+      <AtlasButton variant="ghost" @click="studyInput?.click()">Register study.zip</AtlasButton>
     </template>
     </AtlasPageShell>
+    <p class="mb-2">Import a result ZIP for a registered study. Legacy files are unverified and stay in this browser.</p>
+    <AtlasSelect v-if="registered.length" label="Expected study revision" v-model="expected"
+      :items="registered.map((r, index) => ({title: r.name + ' · ' + r.revision.slice(0, 12), value: index}))" />
+    <p role="status" v-if="notice">{{ notice }}</p>
+    <AtlasButton v-if="pending" :loading="uploading" @click="upload">Send verified result to this site</AtlasButton>
 
     <AtlasAlert v-if="error" severity="danger" class="mb-4">{{ error }}</AtlasAlert>
 
@@ -39,6 +47,9 @@
           {{ displayName(item.name) }}
         </AtlasButton>
         <span v-else>{{ displayName(item.name) }}</span>
+      </template>
+      <template #item.verification="{ item }">
+        {{ item.source === 'backend' ? 'Site' : item.id.startsWith('verified:') ? 'Revision matched' : 'Unverified' }}
       </template>
       <template #item.size="{ item }">{{ formatSize(item.size) }}</template>
       <template #item.addedAt="{ item }">{{ formatDate(item.addedAt) }}</template>
@@ -66,7 +77,11 @@
 
 <script setup lang="ts">
 import { ref, inject, onMounted, type Ref } from 'vue';
-import { AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
+import { readResults, readStudy, type Revision } from '../../../../packages/study-package/src/index.ts';
+import { readZip } from '../../../../packages/study-package/src/zip.ts';
+import { registerStudy, revisions } from '../../../../packages/study-package/src/browser.ts';
+import { execution } from '../api/execution';
+import { AtlasSelect, AtlasPageShell, AtlasDataTable, AtlasAlert, AtlasButton, AtlasIconButton } from '@ohdsi/atlas-ui';
 import '../../../atlas/embedded-header.css';
 import { listResults, addResult, deleteResult, saveDownloadedResult, formatSize, type ResultMeta } from '../data/results';
 import { listBackendResults, downloadBackendResult } from '../api/resultsApi';
@@ -89,7 +104,14 @@ const error = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const downloadingId = ref<string | null>(null);
 
+const studyInput = ref<HTMLInputElement>();
+const registered = ref(revisions());
+const expected = ref(registered.value.length - 1);
+const notice = ref('');
+const uploading = ref(false);
+const pending = ref<{file: File, revision: Revision}>();
 const headers = [
+  { title: 'Source', key: 'verification' },
   { title: 'Name', key: 'name' },
   { title: 'Size', key: 'size' },
   { title: 'Added', key: 'addedAt' },
@@ -155,13 +177,68 @@ async function reload(): Promise<void> {
   }
 }
 
+async function onStudy(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  error.value = null;
+  notice.value = '';
+  pending.value = undefined;
+  try {
+    const { manifest } = await readStudy(file);
+    registerStudy(manifest);
+    registered.value = revisions();
+    expected.value = registered.value.findIndex(r => r.revision === manifest.revision && r.studyId === manifest.studyId);
+    notice.value = 'Registered ' + manifest.name;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function upload() {
+  const item = pending.value!;
+  uploading.value = true;
+  error.value = null;
+  try {
+    const run = await execution.importResults(item.file, item.revision);
+    notice.value = 'Imported as run ' + run.id;
+    pending.value = undefined;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    uploading.value = false;
+  }
+}
+
 async function onFile(e: Event): Promise<void> {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
   try {
-    await addResult(file);
+    notice.value = '';
+    pending.value = undefined;
+    const files = /\.zip$/i.test(file.name) ? await readZip(file) : null;
+    if (files && ['manifest.json', 'execution.json', 'validation.json'].some(path => files.has(path))) {
+      const study = registered.value[expected.value];
+      if (!study) throw Error('Register the original study.zip before importing results');
+      const { manifest, payload, payloadName, execution: provenance } = await readResults(file, study);
+      if (study.environmentSha256 && provenance.environmentSha256 !== study.environmentSha256) {
+        throw Error('Results used a different environment from the registered study');
+      }
+      const id = 'verified:' + JSON.stringify([manifest.studyId, manifest.revision, manifest.runId]);
+      if (items.value.some(row => row.id === id)) {
+        notice.value = 'Run already imported';
+      } else {
+        const name = study.name + ' · ' + manifest.runId + payloadName.slice('results'.length);
+        await saveDownloadedResult({ id, name, size: payload.size }, payload);
+        notice.value = 'Verified and saved locally';
+      }
+      pending.value = {file, revision: study};
+    } else {
+      await addResult(file);
+    }
     await reload();
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);

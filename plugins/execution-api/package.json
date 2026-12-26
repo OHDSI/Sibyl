@@ -1,0 +1,46 @@
+{
+  "name": "@ohdsi/execution-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild functions/index.ts --bundle --format=esm --platform=neutral --target=es2022 --outfile=dist/functions/index.ts",
+    "test:mount": "npm run build && node --experimental-strip-types --test tests/mount.mjs",
+    "test": "vitest run",
+    "test:prefect": "node --experimental-strip-types --test tests/live-prefect.ts",
+    "test:coverage": "node ../../scripts/test-coverage.mjs"
+  },
+  "trex": {
+    "migrations": {
+      "schema": "execution",
+      "database": "_config"
+    },
+    "functions": {
+      "api": [
+        {
+          "source": "/execution",
+          "function": "/functions",
+          "allowHostFsAccess": true
+        }
+      ],
+      "env": {
+        "_shared": {
+          "SIBYL_EXECUTION_MODE": "${SIBYL_EXECUTION_MODE:-designer}",
+          "SIBYL_SITE_ID": "${SIBYL_SITE_ID:-local}",
+          "SIBYL_DATASETS": "${SIBYL_DATASETS:-[]}",
+          "SIBYL_RESULTS_DIR": "${SIBYL_RESULTS_DIR:-/data/sibyl/results}",
+          "SIBYL_ENVIRONMENT_SHA256": "${SIBYL_ENVIRONMENT_SHA256:-}",
+          "SIBYL_DISCOVERY_ENABLED": "${SIBYL_DISCOVERY_ENABLED:-false}",
+          "SIBYL_DISCOVERY_ADMINS": "${SIBYL_DISCOVERY_ADMINS:-}",
+          "PREFECT_API_URL": "${PREFECT_API_URL:-}"
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@vitest/coverage-v8": "3.2.6",
+    "esbuild": "0.28.2",
+    "vitest": "3.2.6"
+  }
+}

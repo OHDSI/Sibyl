@@ -275,3 +275,31 @@ describe('legacy module settings', () => {
     expect(useValidation().statusFor('evidenceSynthesis').status).toBe('valid');
   });
 });
+
+it('leaves the current design untouched if validation or a late parser fails', () => {
+  const store = useStrategusStore();
+  store.studyName = 'Draft';
+  store.activePanel = 'study';
+  const previous = store.snapshot();
+  const bad = design(analysis('CohortGeneratorModule', {}));
+  Object.assign(bad.sharedResources[0], {cohortDefinitions: 'invalid'});
+  for (const value of [{}, bad, {...bad, moduleSpecifications:[{module:'__proto__'}]}, {...bad, sharedResources:[{}]}]) {
+    expect(() => deserializeSpec(value as AnalysisSpecification, store)).toThrow();
+    expect(store.snapshot()).toEqual(previous);
+    expect(store.activePanel).toBe('study');
+  }
+});
+
+it('preserves custom modules, provenance, source order and explicit false on a detached import', () => {
+  const custom = analysis('CustomModule' as ModuleName, {opaque: false});
+  const generator = {...analysis('CohortGeneratorModule', {generateStats: false}), version:'2'};
+  const original = {...design(custom, generator), provenance: {source:'registry'}};
+  const store = load(original);
+  custom.settings.opaque = true;
+  store.enabledModules.CohortDiagnostics = true;
+  const result = serializeSpec(store);
+  expect(result).toMatchObject({provenance:{source:'registry'}});
+  expect(result.moduleSpecifications.map(m => m.module)).toEqual(['CustomModule','CohortGeneratorModule','CohortDiagnosticsModule']);
+  expect(result.moduleSpecifications[0].settings).toEqual({opaque:false});
+  expect(result.moduleSpecifications[1]).toEqual(generator);
+});

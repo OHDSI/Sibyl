@@ -13,6 +13,7 @@
       >
         <NetworkTab />
       </div>
+      <ExecutionsTab v-if="section === 'executions'" class="studies-section studies-section--scroll" />
       <div v-show="section === 'results'" class="studies-section studies-section--scroll">
         <ResultsTab />
       </div>
@@ -49,7 +50,7 @@
 </template>
 
 <script lang="ts">
-export type StudiesSection = 'overview' | 'network' | 'results' | 'configuration';
+export type StudiesSection = 'overview' | 'network' | 'executions' | 'results' | 'configuration';
 </script>
 
 <script setup lang="ts">
@@ -60,9 +61,11 @@ import PluginEmbed from './components/PluginEmbed.vue';
 import LocalTab from './views/LocalTab.vue';
 import NetworkTab from './views/NetworkTab.vue';
 import ResultsTab from './views/ResultsTab.vue';
+import ExecutionsTab from './views/ExecutionsTab.vue';
 import { networkEnabled } from './config';
 
-const section = ref<StudiesSection>('overview');
+const query = location.hash.startsWith('#/') ? location.hash.split('?')[1] : location.search;
+const section = ref<StudiesSection>(new URLSearchParams(query).has('runId') ? 'executions' : 'overview');
 provide('studiesSection', section);
 
 // Set by the Results list to open a result full-screen; cleared to return.

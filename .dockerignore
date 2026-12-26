@@ -18,3 +18,9 @@ plugins/results-viewer/test-data
 **/coverage
 **/test-results
 **/playwright-report
+
+**/.env*
+**/__pycache__
+**/.pixi
+**/.venv
+execution-site

@@ -65,3 +65,8 @@ export function authHeaders(): Record<string, string> {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
+
+// The execution gateway accepts the original host bearer token.
+export function hostAuthHeaders(): Record<string, string> {
+  return token ? { Authorization: 'Bearer ' + token } : {};
+}

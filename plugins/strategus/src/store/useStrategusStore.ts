@@ -1,3 +1,4 @@
+import type { AnalysisSpecification } from '../models/AnalysisSpec';
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
 import type { NegativeControlEntry } from '../models/AnalysisSpec';
@@ -154,6 +155,7 @@ export const useStrategusStore = defineStore('strategus', () => {
   const plpValidationSettings = ref<PlpValidationSettings>(createDefaultPlpValidation());
   const treatmentPatternsSettings = ref<TreatmentPatternsSettings>(createDefaultTreatmentPatterns());
   const evidenceSynthesisSettings = ref<EvidenceSynthesisSettings>(createDefaultEvidenceSynthesis());
+  const sourceSpec = ref<AnalysisSpecification | null>(null);
   const moduleRawSettings = ref<Record<string, Record<string, unknown>>>({});
   // Module-level provenance captured at import time (version/remoteRepo/remoteUsername),
   // keyed by LONG module name. These live alongside `settings` in the module spec,
@@ -218,6 +220,7 @@ export const useStrategusStore = defineStore('strategus', () => {
     plpValidationSettings.value = createDefaultPlpValidation();
     treatmentPatternsSettings.value = createDefaultTreatmentPatterns();
     evidenceSynthesisSettings.value = createDefaultEvidenceSynthesis();
+    sourceSpec.value = null;
     moduleRawSettings.value = {};
     moduleRawProvenance.value = {};
   }
@@ -253,6 +256,7 @@ export const useStrategusStore = defineStore('strategus', () => {
     plpValidationSettings,
     treatmentPatternsSettings,
     evidenceSynthesisSettings,
+    sourceSpec,
     moduleRawSettings,
     moduleRawProvenance,
     // Computed
@@ -299,6 +303,7 @@ export const useStrategusStore = defineStore('strategus', () => {
       plpValidationSettings: plpValidationSettings.value,
       treatmentPatternsSettings: treatmentPatternsSettings.value,
       evidenceSynthesisSettings: evidenceSynthesisSettings.value,
+      sourceSpec: sourceSpec.value,
       moduleRawSettings: moduleRawSettings.value,
       moduleRawProvenance: moduleRawProvenance.value,
     }));
@@ -365,6 +370,7 @@ export const useStrategusStore = defineStore('strategus', () => {
     if (snap.plpValidationSettings) plpValidationSettings.value = { ...plpValidationSettings.value, ...(snap.plpValidationSettings as object) };
     if (snap.treatmentPatternsSettings) treatmentPatternsSettings.value = { ...treatmentPatternsSettings.value, ...(snap.treatmentPatternsSettings as object) };
     if (snap.evidenceSynthesisSettings) evidenceSynthesisSettings.value = { ...evidenceSynthesisSettings.value, ...(snap.evidenceSynthesisSettings as object) };
+    if (snap.sourceSpec) sourceSpec.value = snap.sourceSpec as AnalysisSpecification;
     if (snap.moduleRawSettings && typeof snap.moduleRawSettings === 'object') moduleRawSettings.value = snap.moduleRawSettings as never;
     if (snap.moduleRawProvenance && typeof snap.moduleRawProvenance === 'object') moduleRawProvenance.value = snap.moduleRawProvenance as never;
   }

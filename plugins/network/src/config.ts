@@ -26,7 +26,14 @@ export function loadConfig(): NetworkConfig {
       injected.proxyUrl ??
       env.VITE_PROXY_URL ??
       (typeof location !== 'undefined'
-        ? `${location.origin}/network-api`
+        ? `${location.origin}/plugins/network-api`
         : ''),
   };
+}
+
+// Existing embedded hosts can supply a custom proxy and keep their short
+// routes. Standalone Trex mounts each function under its plugin name.
+export function functionBase(plugin: 'hades-api' | 'metadata-api') {
+  const standalone = loadConfig().proxyUrl.endsWith('/plugins/network-api');
+  return location.origin + (standalone ? '/plugins/' + plugin : '') + '/' + plugin;
 }

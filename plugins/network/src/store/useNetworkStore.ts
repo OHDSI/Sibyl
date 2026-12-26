@@ -1,6 +1,7 @@
+import { networkExecution } from './networkExecution';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { loadConfig } from '../config';
+import { functionBase, loadConfig } from '../config';
 import { ApiClient } from '../api/client';
 import { authHeaders, getAuthToken } from '../api/authToken';
 import { initiateSubmissionSchema } from '../api/schemas';
@@ -28,7 +29,7 @@ async function putFileToS3(url: string, file: File): Promise<void> {
   if (!res.ok) throw new Error(`upload failed (${res.status})`);
 }
 
-const metadataBase = (): string => `${location.origin}/metadata-api`;
+const metadataBase = (): string => functionBase("metadata-api");
 
 async function exportGzViaMetadataApi(jobId: string, uploadUrl: string, dbFilename?: string): Promise<void> {
   const res = await fetch(`${metadataBase()}/results/export-gz`, {
@@ -132,6 +133,7 @@ export const useNetworkStore = (apiClient?: ApiClient) =>
     }
 
     return {
+      ...networkExecution(api, getPackage),
       studies, submissions, loadStudies, getPackage, submit, loadMySubmissions,
       runStudy, awaitJob, submitRun,
       _putFile, _hades, _exportGz, _sleep,

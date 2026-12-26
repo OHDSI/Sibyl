@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test'
 const editor = '/tests/browser/editor.html#/plugins/strategus-plugin/?'
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({ status: 404 }))
   await page.route('**/network-api/**/state', route => route.fulfill({ json: { configured: false, status: 'inactive' } }))
   await page.route('**/WebAPI/cohortdefinition', route => route.fulfill({ json: [] }))
 })
@@ -31,7 +32,7 @@ async function mockStudies(page: Page, failFirstCreate = false) {
       if (variables.id !== rowId || !saved) return route.fulfill({ status: 404 })
       saved = { ...saved, ...variables.patch }
       return route.fulfill({ json: { data: {
-        updateNotebookAnalysisDefinitionByRowId: { clientMutationId: null },
+        updateNotebookAnalysisDefinitionByRowId: { notebookAnalysisDefinition: { rowId } },
       } } })
     }
     if (!query.includes('allNotebookAnalysisDefinitions')) return route.fulfill({ status: 400 })
@@ -127,8 +128,8 @@ test('incidence export blocks invalid windows and downloads the preview with coh
 
 test('a failed analysis submission keeps the reviewed design and run parameters for retry', async ({ page }) => {
   const submissions: unknown[] = []
-  await page.route('**/hades-api/envs', route => route.fulfill({ json: { envs: [{ envName: 'local-r' }] } }))
-  await page.route('**/hades-api/jobs', route => {
+  await page.route('**/plugins/hades-api/hades-api/envs', route => route.fulfill({ json: { envs: [{ envName: 'local-r' }] } }))
+  await page.route('**/plugins/hades-api/hades-api/jobs', route => {
     submissions.push(route.request().postDataJSON())
     if (submissions.length === 1) return route.fulfill({ status: 503 })
     return route.fulfill({ json: { jobId: 'run-1' } })
@@ -149,7 +150,7 @@ test('a failed analysis submission keeps the reviewed design and run parameters 
   await expect(dialog.getByText('hades-api /jobs failed: 503')).toBeVisible()
   await submit.click()
   await expect(dialog).not.toBeVisible()
-  await expect(page.getByText('Run started — track in Jobs')).toBeVisible()
+  await expect(page.getByText('Run run-1 started. Track in Studies → Executions')).toBeVisible()
   const body = { spec, cdmSchema: 'synthetic_cdm', envName: 'local-r', name: 'Incidence run' }
   expect(submissions).toEqual([body, body])
 })
@@ -186,4 +187,73 @@ test('editing updates one study and deleting it requires confirmation and sends 
   expect(creates).toHaveLength(1)
   expect(updates).toHaveLength(2)
   expect(updates[1]).toEqual({ id: rowId, patch: { deletedAt: expect.any(String) } })
+})
+
+test('a null update blocks All Studies and protects unsaved edits on reload', async ({ page }) => {
+  await mockStudies(page)
+  await page.goto(editor + 'new=1')
+  await page.getByText('Start blank instead').click()
+  const name = page.locator('#sec-setup input').first()
+  await name.fill('Initial study')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.sidebar-actions__state')).toContainText('Saved')
+  await name.fill('Keep this edit')
+  await page.route('**/trex/graphql', route => route.fulfill({
+    json: { data: { updateNotebookAnalysisDefinitionByRowId: null } },
+  }))
+  await page.getByRole('button', { name: 'All Studies' }).click()
+  await expect(page.getByText('Study write was not confirmed')).toBeVisible()
+  await expect(page.locator('.sidebar-actions__state')).toContainText('Unsaved')
+  const warning = page.waitForEvent('dialog')
+  await page.evaluate(() => { setTimeout(() => location.reload(), 0) })
+  const dialog = await warning
+  expect(dialog.type()).toBe('beforeunload')
+  await dialog.dismiss()
+  await expect(name).toHaveValue('Keep this edit')
+})
+
+test('designer mode exports the pinned study and provides local execution instructions', async ({ page }) => {
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({
+    json: { mode: 'designer', discovery: false, datasets: [] },
+  }))
+  await createIncidenceStudy(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(/sibyl-runner run/)).toBeVisible()
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download study.zip' }).click()
+  const archive = await download
+  expect(archive.suggestedFilename()).toBe('study.zip')
+  const data = await readFile(await archive.path())
+  expect(data.includes(Buffer.from('environment/renv.lock'))).toBe(true)
+  expect(data.includes(Buffer.from('specification/strategus.json'))).toBe(true)
+  await expect(dialog.getByRole('status')).toContainText('Revision')
+})
+
+test('prefect submission saves the reviewed specification once and retries the same run request', async ({ page }) => {
+  const { creates, rowId } = await mockStudies(page)
+  const starts: unknown[] = []
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({
+    json: { mode: 'prefect', discovery: false, datasets: [{ id: 'clinic', name: 'Clinic' }] },
+  }))
+  await page.route('**/plugins/ohdsi/execution/runs', route => {
+    starts.push(route.request().postDataJSON())
+    return starts.length === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: { id: 'site-1' } })
+  })
+  await createIncidenceStudy(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: /site dataset/ }).press('ArrowDown')
+  await page.getByRole('option', { name: 'Clinic', exact: true }).click()
+  const submit = dialog.getByRole('button', { name: 'Run', exact: true })
+  await submit.click()
+  await expect(dialog.getByText(/503/)).toBeVisible()
+  await submit.click()
+  await expect(page.getByText(/Run site-1 started/)).toBeVisible()
+  expect(creates).toHaveLength(1)
+  expect(starts[0]).toMatchObject({
+    studyId: rowId, spec: (creates[0] as { spec: unknown }).spec,
+    idempotencyKey: expect.any(String), datasetId: 'clinic', revision: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
+  expect(starts[1]).toEqual(starts[0])
 })

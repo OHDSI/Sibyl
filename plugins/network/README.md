@@ -1,31 +1,23 @@
-# network-plugin
+# Network site plugin
 
-Site-facing trex UI plugin for federated network studies. Vue + Vuetify single-spa, built to
-SystemJS (mirrors `plugins/strategus`). It authenticates to the central API via Cognito
-(Authorization Code + PKCE), **independent of trex's own login**, and talks only to the central
-HTTP API.
+The Vue single-spa plugin uses the host session and the same-origin Network proxy. The proxy holds Central machine credentials. Standalone defaults to `/plugins/network-api`. Embedded deployments can override `window.__networkPluginConfig.proxyUrl` or `VITE_PROXY_URL`.
 
-## Develop
+## Study exchange
 
-    npm install
-    npm run dev        # standalone dev harness at http://localhost:5173
+The host execution API advertises designer, Prefect or legacy mode. A missing capability route (HTTP 404) preserves the legacy HADES workflow. Other connection errors leave manual ZIP exchange available.
 
-## Build (into the sibyl host)
+Choose a study and download its ZIP. Configure the local data source outside the package and run the following command with the pinned Sibyl runner.
 
-    npm run build      # writes ../sibyl/public/plugins/network-plugin/index.system.js
+```sh
+sibyl-runner run study.zip --config site.yml --network --output results.zip
+```
 
-Register it in sibyl's `public/config/plugins.json` with a route under `/plugins/network/`
-(same mechanism as the strategus plugin).
+Alternatively, start a Prefect run on an authorized dataset with a matching worker lockfile. Refresh to see the run status. A completed managed run can be reviewed directly. Manual results use **Validate ZIP**. The browser checks the current revision and environment, archive checksums, completed modules and compressed database header. These checks cannot establish origin or disclosure safety.
 
-## Runtime config
+Use **Inspect database** to download the exact results.db.gz for local review. Approve only after reviewing disclosure risk. Only the database payload is uploaded. Retry on the same page to reuse the reservation after an interrupted upload. Once the upload succeeds, the tab keeps only the site ID and version under an owner-, site- and artifact-specific key in session storage. After reload, validate and review the same result again. The plugin checks the uploaded bytes before resuming completion. Signed URLs live only in memory. A reload before upload succeeds or an expired upload URL may require a fresh reservation.
 
-The host injects `window.__networkPluginConfig` with `{ apiUrl, cognitoDomain, clientId,
-redirectUri }`. For standalone dev, set `VITE_API_URL`, `VITE_COGNITO_DOMAIN`,
-`VITE_COGNITO_CLIENT_ID`, `VITE_REDIRECT_URI`. The `clientId` is the `SitePluginClientId` stack
-output from the Central Serverless API deploy; add `${pluginUrl}/plugins/network/callback` to
-that Cognito client's callback URLs.
+Discovery controls appear under Configuration for authorized administrators. Check the site's Relay and disclosure policy before enabling a dataset. See the [execution API settings](../execution-api/README.md).
 
-## Test
+## Development
 
-    npm run test:run   # vitest unit
-    npm run test:e2e   # playwright mount smoke
+Run `npm ci` and `npm run dev` for the standalone harness. `npm run build` writes the embedded plugin into the Sibyl host. `npm run build:pkg` writes a standalone package in dist. Run `npm run typecheck`, `npm run test:coverage` and `npm run test:e2e` for the Network checks.

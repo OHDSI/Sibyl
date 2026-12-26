@@ -1,0 +1,51 @@
+#!/usr/bin/env -S Rscript --vanilla
+usage <- paste(
+  "sibyl-runner validate STUDY.zip",
+  "sibyl-runner check-environment STUDY.zip --config SITE.yml",
+  "sibyl-runner run STUDY.zip --config SITE.yml --output RESULTS.zip [--dataset-id ID] [--method manual|prefect] [--run-id ID] [--network]",
+  "sibyl-runner package-results STUDY.zip --results DIR --execution EXECUTION.json --output RESULTS.zip",
+  "sibyl-runner validate-results RESULTS.zip [--study STUDY.zip]",
+  sep = "\n"
+)
+main <- function(args) {
+  if (identical(args, "--help")) return(cat(usage, "\n"))
+  network <- which(args == "--network")
+  if (length(network)) {
+    if (length(network) != 1 || args[1] != "run" || network < 3) stop(usage)
+    args <- args[-network]
+  }
+  if (length(args) < 2 || length(args) %% 2) stop(usage)
+  command <- args[[1]]
+  source <- args[[2]]
+  allowed <- list(
+    validate = character(),
+    "check-environment" = "config",
+    run = c("config", "output", "method", "run-id", "dataset-id"),
+    "package-results" = c("results", "execution", "output"),
+    "validate-results" = "study"
+  )
+  if (!command %in% names(allowed)) stop(usage)
+  options <- list()
+  while (length(args) > 2L) {
+    name <- sub("^--", "", args[3])
+    if (!startsWith(args[3], "--") || !name %in% allowed[[command]] ||
+        !is.null(options[[name]]) || !nzchar(args[4])) stop(usage)
+    options[[name]] <- args[4]
+    args <- args[-c(3,4)]
+  }
+  if (length(setdiff(allowed[[command]], c(names(options), "method", "run-id", "dataset-id", "study")))) stop(usage)
+  names(options)[names(options) == "run-id"] <- "runId"
+  names(options)[names(options) == "dataset-id"] <- "datasetId"
+  result <- switch(command,
+    validate = SibylRunner::validateStudy(source),
+    "check-environment" = SibylRunner::checkEnvironment(source, options$config),
+    run = do.call(SibylRunner::runStudy, c(list(study = source), if (length(network)) list(network = TRUE), options)),
+    "package-results" = do.call(SibylRunner::packageResults, c(list(study = source), options)),
+    "validate-results" = SibylRunner::validateResults(source, options$study)
+  )
+  cat(jsonlite::toJSON(result, auto_unbox = TRUE), "\n")
+}
+tryCatch(main(commandArgs(trailingOnly = TRUE)), error = function(e) {
+  message(conditionMessage(e))
+  quit(status = 1)
+})

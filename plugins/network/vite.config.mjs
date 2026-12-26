@@ -13,6 +13,7 @@ const OUT_DIR = process.env.NETWORK_OUT_DIR
 
 // The embedded build inherits host styles. Standalone Vite pages need their own.
 export default defineConfig(({ command }) => ({
+  server: { fs: { allow: [__dirname, join(__dirname, '../atlas'), join(__dirname, '../../packages/study-package')] } },
   plugins: [vue(), vuetify({ autoImport: true, styles: command === 'build' ? 'none' : true })],
   build: {
     cssCodeSplit: false,

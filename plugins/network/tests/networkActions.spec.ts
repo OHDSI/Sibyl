@@ -162,6 +162,7 @@ it('shows the requested site’s submission history on the main screen and clear
     files: [{ filename: 'result.db' }, { filename: 'outcomes.db' }],
   };
   const request = vi.fn<typeof fetch>().mockImplementation(async url => {
+    if (url === '/plugins/ohdsi/execution/capabilities') return Response.json({mode: 'legacy', datasets: [], discovery: false});
     if (url === proxy + '/studies') return Response.json([study]);
     if (url === proxy + '/sites/clinic/submissions') return Response.json([submission]);
     return Response.json([]);

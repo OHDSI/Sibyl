@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [central/api, central/shared, central/web, plugins/network, plugins/notebook, plugins/notebook-plugin, plugins/results-viewer, plugins/sibyl, plugins/strategus, plugins/studies]
+        package: [central/api, central/shared, central/web, plugins/execution-api, plugins/network, plugins/notebook, plugins/notebook-plugin, plugins/results-viewer, plugins/sibyl, plugins/strategus, plugins/studies]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

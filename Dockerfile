@@ -127,12 +127,19 @@ FROM node:22 AS web-builder
 WORKDIR /src
 # Bring the whole plugins tree (sub-plugins write into ../sibyl/public/plugins).
 COPY plugins ./plugins
+COPY packages ./packages
+COPY execution/hades/renv.lock ./execution/hades/renv.lock
 
 # results-viewer needs the R artifacts present BEFORE its `npm run build`, so
 # vite's copy-public-assets step folds shinylive-export/ + r-packages/ into the
 # output served under the plugin.
 COPY --from=r-builder /rv/shinylive-export ./plugins/results-viewer/shinylive-export
 COPY --from=r-builder /rv/r-packages       ./plugins/results-viewer/r-packages
+
+# TREX resolves worker imports inside the function service directory.
+# Include the shared ZIP validators without relying on parent paths at runtime.
+RUN npm ci --prefix plugins/execution-api --no-audit --no-fund \
+ && npm run build --prefix plugins/execution-api
 
 # Each sub-plugin builds its SystemJS bundle into ../sibyl/public/plugins/<id>/.
 # Plugins that consume @ohdsi/atlas-ui (GitHub Packages) need auth: the project
@@ -235,6 +242,10 @@ COPY plugins/hades-api/functions    /usr/src/plugins/hades-api/functions
 COPY plugins/metadata-api/package.json /usr/src/plugins/metadata-api/package.json
 COPY plugins/metadata-api/functions    /usr/src/plugins/metadata-api/functions
 COPY plugins/metadata-api/migrations    /usr/src/plugins/metadata-api/migrations
+
+COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
+COPY --from=web-builder /src/plugins/execution-api/dist/functions /usr/src/plugins/execution-api/functions
+COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
 
 # Regenerates dist/config/network-config.js from NETWORK_* env vars at startup
 # (invoked from the trex service entrypoint in docker-compose.yml) so the

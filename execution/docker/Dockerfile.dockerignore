@@ -1,0 +1,7 @@
+**
+!execution/SibylRunner/DESCRIPTION
+!execution/SibylRunner/NAMESPACE
+!execution/SibylRunner/inst/*
+!execution/SibylRunner/man/*.Rd
+!execution/SibylRunner/R/*.R
+!execution/cli/sibyl-runner

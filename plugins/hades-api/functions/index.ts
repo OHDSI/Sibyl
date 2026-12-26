@@ -27,6 +27,9 @@ Deno.serve(async (req: Request) => {
   // Auth gate — trex injects x-user-id for authenticated callers.
   const userId = req.headers.get("x-user-id");
   if (!userId) return json({ error: "UNAUTHORIZED" }, 401);
+  if (req.method === "POST" && (Deno.env.get("SIBYL_EXECUTION_MODE") || "legacy") !== "legacy") {
+    return json({ error: "DIRECT_EXECUTION_DISABLED" }, 403);
+  }
   if (!ENVS_BASE || !OUTPUT_BASE) return json({ error: "NOT_CONFIGURED" }, 503);
 
   // Mirror network-api's mount handling: strip up to and including the LAST

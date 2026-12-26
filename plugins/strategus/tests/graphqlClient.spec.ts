@@ -34,3 +34,12 @@ describe('strategus GraphqlClient', () => {
     await expect(c.request('query{x}', {})).rejects.toThrow('boom');
   });
 });
+
+it('surfaces schema validation errors even when GraphQL responds with HTTP 400', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+    errors:[{message:'Cannot query field "revisionNumber"'}],
+  }, {status:400})));
+  const client = new GraphqlClient('/trex/graphql');
+  await expect(client.request('query{x}', {})).rejects.toThrow('Cannot query field "revisionNumber"');
+  vi.unstubAllGlobals();
+});

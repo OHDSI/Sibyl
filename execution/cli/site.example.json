@@ -1,0 +1,13 @@
+{
+  "datasetId": "site",
+  "dbms": "postgresql",
+  "connectionString": "jdbc:postgresql://localhost:5432/omop",
+  "userEnv": "CDM_USER",
+  "passwordEnv": "CDM_PASSWORD",
+  "driverPath": "/site/postgresql.jar",
+  "driverSha256": "<sha256>",
+  "cdmDatabaseSchema": "cdm",
+  "workSchemaPrefix": "sibyl",
+  "minCellCount": 5,
+  "maxCores": 1
+}
