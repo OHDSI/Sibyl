@@ -3,17 +3,19 @@
 Use Node 22, npm and the checkout root. Configure GitHub Packages access for @ohdsi as usual before installing. The test step does not need registry credentials.
 
 ```sh
+git fetch origin
+git remote set-head origin --auto
 node scripts/harness.mjs list
 node scripts/harness.mjs install plugins/notebook-plugin
 node scripts/harness.mjs run plugins/notebook-plugin
 node scripts/harness.mjs install all
 node scripts/harness.mjs affected central/shared
-node scripts/harness.mjs plan "$(git merge-base origin/develop HEAD)"
+node scripts/harness.mjs plan "$(git merge-base origin/HEAD HEAD)"
 node scripts/harness.mjs run all
 # Install the report parser when the coverage integrity tools are present.
 if [ -f scripts/coverage-tools/package-lock.json ]; then npm ci --prefix scripts/coverage-tools --ignore-scripts; fi
 node scripts/coverage-summary.mjs
-ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-base origin/develop HEAD)"
+ENFORCE_CHANGED_COVERAGE=true node scripts/coverage-policy.mjs . "$(git merge-base origin/HEAD HEAD)"
 ```
 
 Install uses npm ci and replaces package dependencies. The package runner executes the same locked coverage scripts locally and in CI. It stops on the first failure locally. CI runs each package independently and links its reports. Only aggregate reports from a fresh, complete run on one commit. For browser and native checks see [coverage.md](coverage.md).
