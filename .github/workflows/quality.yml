@@ -5,6 +5,9 @@ on:
     - cron: '43 4 * * *'
   pull_request:
     paths:
+      - 'Dockerfile'
+      - 'docker/*pythia*'
+      - 'docker-compose.pythia.yml'
       - 'scripts/browser-report*'
       - 'central/**'
       - 'plugins/**'
@@ -59,6 +62,14 @@ jobs:
           fi
           npx playwright test "${args[@]}" --workers=1 --retries=0 --timeout=60000 --forbid-only --reporter=list,../../scripts/browser-report.cjs --output=test-results/smoke
           test -s test-results/smoke/junit.xml
+      - name: Package the pinned Pythia agent and parcel
+        if: matrix.package == 'plugins/sibyl'
+        working-directory: .
+        run: |
+          export PYTHIA_ASSETS="$RUNNER_TEMP/pythia-assets"
+          docker buildx build --target pythia-assets --output "type=local,dest=$PYTHIA_ASSETS" .
+          node --test docker/pythia.test.mjs
+          echo "PYTHIA_ASSETS=$PYTHIA_ASSETS" >> "$GITHUB_ENV"
       - name: Create, save and reopen a study
         if: matrix.package == 'plugins/sibyl'
         run: |

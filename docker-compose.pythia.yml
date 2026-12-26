@@ -1,0 +1,23 @@
+# Use with docker-compose.yml. Keep init and both swarm nodes on the same
+# agent-capable TREX release. Never reuse the ordinary Sibyl image tag.
+x-pythia-trex: &pythia-trex ghcr.io/ohdsi/trexsql@sha256:33410d2a02affa32f53253d4734ca0b0d5417681735d98588b5bbe16c9f00884
+services:
+  trex-init:
+    image: *pythia-trex
+  trex-data:
+    image: sibyl-trex:pythia
+    build:
+      target: sibyl-pythia
+      args:
+        TREX_IMAGE: *pythia-trex
+  trex-server:
+    image: sibyl-trex:pythia
+    environment:
+      TREX_AGENTS_DEFAULT_MODEL: ${PYTHIA_MODEL:?Set PYTHIA_MODEL to provider/model}
+      PYTHIA_BLOCK_PATIENT_DATA: "true"
+      BAO_AGENT_WEBAPI_URL: ${PYTHIA_WEBAPI_URL:-http://127.0.0.1:8080/WebAPI}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
