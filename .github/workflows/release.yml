@@ -22,7 +22,6 @@ jobs:
     outputs:
       version: ${{ steps.config.outputs.version }}
       channel: ${{ steps.config.outputs.channel }}
-      scope: ${{ steps.config.outputs.scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,8 +43,6 @@ jobs:
           BASELINE: _baseline
       - id: config
         if: github.event_name == 'push'
-        env:
-          NPM_SCOPE: ${{ vars.SIBYL_NPM_SCOPE || '@sibyl' }}
         run: node scripts/release/npm.mjs config >> "$GITHUB_OUTPUT"
 
   build:
@@ -60,8 +57,6 @@ jobs:
       fail-fast: false
       matrix:
         group: [web, runner, discovery]
-    env:
-      NPM_SCOPE: ${{ needs.check.outputs.scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,7 +121,6 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Publish public npm tarballs
         env:
-          NPM_SCOPE: ${{ needs.check.outputs.scope }}
           NODE_AUTH_TOKEN: ${{ secrets.NPMJS }}
         run: node scripts/release/npm.mjs publish release
       - uses: docker/login-action@v3
