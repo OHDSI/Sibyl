@@ -29,6 +29,11 @@ describe('buildRD2EBootstrapCode', () => {
     expect(code).toContain('"get_cohort_definition_set"')
   })
 
+  it('attaches the flow run status and cancel helpers', () => {
+    expect(code).toContain('"get_strategus_flow_status"')
+    expect(code).toContain('"cancel_strategus_flow"')
+  })
+
   it('short-circuits rD2E in the library/require/:: shims', () => {
     // Each shim must delegate non-rD2E packages to the previous binding,
     // otherwise installing the shim would break library(dplyr).

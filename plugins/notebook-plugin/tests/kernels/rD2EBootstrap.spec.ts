@@ -154,6 +154,19 @@ cat("ok")
     expect(JSON.stringify(errorsAndStderr(outputs))).toContain('must not contain control characters')
   })
 
+  it('flow run helpers resolve and their base-R internals work in WebR', async () => {
+    const { outputs, out } = await run(
+      `Sys.setenv(TREX__ENDPOINT_URL = "https://d2e.example.com/")
+cat(is.function(rD2E::get_strategus_flow_status), is.function(rD2E::cancel_strategus_flow), "\\n")
+cat(rD2E:::.rD2E_flow_run_url("a b", "status"), "\\n")
+cat(format(rD2E:::.rD2E_flow_run_time("2026-12-08T10:00:05.123Z"), "%H:%M:%S"))`
+    )
+    expect(errorsAndStderr(outputs)).toEqual([])
+    expect(out).toContain('TRUE TRUE')
+    expect(out).toContain('https://d2e.example.com/jobplugins/prefect/jupyter-kernel/flow-run/a%20b/status')
+    expect(out).toContain('10:00:05')
+  })
+
   it("rD2E:::.rD2E_to_json resolves the internal (dot-prefixed) function", async () => {
     const { outputs, out } = await run(`cat(rD2E:::.rD2E_to_json(list(a = 1)))`)
     expect(errorsAndStderr(outputs)).toEqual([])
