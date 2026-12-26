@@ -193,7 +193,7 @@ it('registers an offline study, verifies returned results once and uploads only 
   await choose(result);
   await vi.waitFor(() => expect(wrapper.text()).toContain('Run already imported'));
   expect(await listResults()).toHaveLength(1);
-  expect(request.mock.calls.flat().join(' ')).not.toContain('/plugins/execution-api/execution/results/import');
+  expect(request.mock.calls.flat().join(' ')).not.toContain('/plugins/ohdsi/execution/results/import');
   const send = wrapper.findAll('button').find(b => b.text() === 'Send verified result to this site')!;
   request.mockResolvedValueOnce(new Response(null,{status:503})).mockResolvedValueOnce(Response.json({id:'site-run'}));
   await send.trigger('click');

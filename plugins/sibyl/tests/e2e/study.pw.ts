@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test'
 const editor = '/tests/browser/editor.html#/plugins/strategus-plugin/?'
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/plugins/execution-api/execution/capabilities', route => route.fulfill({ status: 404 }))
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({ status: 404 }))
   await page.route('**/network-api/**/state', route => route.fulfill({ json: { configured: false, status: 'inactive' } }))
   await page.route('**/WebAPI/cohortdefinition', route => route.fulfill({ json: [] }))
 })
@@ -213,7 +213,7 @@ test('a null update blocks All Studies and protects unsaved edits on reload', as
 })
 
 test('designer mode exports the pinned study and provides local execution instructions', async ({ page }) => {
-  await page.route('**/plugins/execution-api/execution/capabilities', route => route.fulfill({
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({
     json: { mode: 'designer', discovery: false, datasets: [] },
   }))
   await createIncidenceStudy(page)
@@ -233,10 +233,10 @@ test('designer mode exports the pinned study and provides local execution instru
 test('prefect submission saves the reviewed specification once and retries the same run request', async ({ page }) => {
   const { creates, rowId } = await mockStudies(page)
   const starts: unknown[] = []
-  await page.route('**/plugins/execution-api/execution/capabilities', route => route.fulfill({
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({
     json: { mode: 'prefect', discovery: false, datasets: [{ id: 'clinic', name: 'Clinic' }] },
   }))
-  await page.route('**/plugins/execution-api/execution/runs', route => {
+  await page.route('**/plugins/ohdsi/execution/runs', route => {
     starts.push(route.request().postDataJSON())
     return starts.length === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: { id: 'site-1' } })
   })

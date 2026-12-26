@@ -43,11 +43,11 @@ function setup(submissionScope?: string) {
   const backend = { uploaded: new Blob(), rejectCompletion: false, putFailure: false, lostResponse: false, completed: false };
   const request = vi.fn<typeof fetch>(async (url, init) => {
     switch (url) {
-      case '/plugins/execution-api/execution/capabilities': return Response.json(config);
-      case '/plugins/execution-api/execution/runs': return Response.json(init?.method === 'POST' ? run : [run]);
-      case '/plugins/execution-api/execution/runs/run/results': return new Response(await results());
-      case '/plugins/execution-api/execution/runs/run/cancel': return Response.json({ ...run, status: 'cancelled' });
-      case '/plugins/execution-api/execution/runs/run/retry': return Response.json({ ...run, id: 'second', status: 'queued' });
+      case '/plugins/ohdsi/execution/capabilities': return Response.json(config);
+      case '/plugins/ohdsi/execution/runs': return Response.json(init?.method === 'POST' ? run : [run]);
+      case '/plugins/ohdsi/execution/runs/run/results': return new Response(await results());
+      case '/plugins/ohdsi/execution/runs/run/cancel': return Response.json({ ...run, status: 'cancelled' });
+      case '/plugins/ohdsi/execution/runs/run/retry': return Response.json({ ...run, id: 'second', status: 'queued' });
       case '/signed-json': return Response.json(spec);
       case '/signed-lock': return new Response(lock);
       case '/network/studies/cohort/submissions': return Response.json(reservation);
@@ -62,9 +62,9 @@ function setup(submissionScope?: string) {
         return Response.json({ ...reservation, status: 'complete' });
       case '/network/submissions/cohort__site__2':
         return Response.json({ ...reservation, urls:[{filename:'results.db.gz',url:'/signed-get'}], status: backend.completed ? 'complete' : 'pending' });
-      case '/plugins/execution-api/execution/discovery': return Response.json([{ datasetId:'cdm', enabled:false }]);
-      case '/plugins/execution-api/execution/discovery/cdm/enable': return Response.json({ datasetId:'cdm', enabled:true });
-      case '/plugins/execution-api/execution/discovery/cdm/disable': return Response.json({ datasetId:'cdm', enabled:false });
+      case '/plugins/ohdsi/execution/discovery': return Response.json([{ datasetId:'cdm', enabled:false }]);
+      case '/plugins/ohdsi/execution/discovery/cdm/enable': return Response.json({ datasetId:'cdm', enabled:true });
+      case '/plugins/ohdsi/execution/discovery/cdm/disable': return Response.json({ datasetId:'cdm', enabled:false });
       default: throw Error(String(url));
     }
   });
@@ -85,7 +85,7 @@ it('packages signed downloads without site tokens and blocks a different environ
   await store.loadCapabilities();
   store.capabilities.value.environmentSha256 = 'x';
   await expect(store.startNetworkStudy(study,'cdm')).rejects.toThrow('environment');
-  expect(calls('/plugins/execution-api/execution/runs')).toHaveLength(0);
+  expect(calls('/plugins/ohdsi/execution/runs')).toHaveLength(0);
   getPackage.mockResolvedValueOnce({ studyId: 'other', strategusUrl: '', renvLockUrl: '' });
   await expect(store.studyPackage(study)).rejects.toThrow('Wrong study');
   request.mockResolvedValueOnce(new Response(null, {status: 404}));
@@ -97,7 +97,7 @@ it('uses a stable dispatch key, loads history, cancels and keeps linked retries'
   await store.loadCapabilities();
   await store.startNetworkStudy(study,'cdm');
   await store.startNetworkStudy(study,'cdm');
-  const bodies = calls('/plugins/execution-api/execution/runs').map(([,init]) => JSON.parse(String(init?.body)));
+  const bodies = calls('/plugins/ohdsi/execution/runs').map(([,init]) => JSON.parse(String(init?.body)));
   expect(bodies[0]).toEqual(bodies[1]);
   expect(bodies[0]).toMatchObject({ ...ref, spec, environment, network: true, datasetId: 'cdm' });
   await store.refreshRuns();
@@ -149,7 +149,7 @@ it('reads and toggles discovery using the current host token', async () => {
   setAuthToken('new');
   await store.toggleDiscovery(store.schedules.value[0]);
   expect(store.schedules.value[0].enabled).toBe(true);
-  expect(calls('/plugins/execution-api/execution/discovery/cdm/enable')[0][1]?.headers).toEqual({authorization:'Bearer new'});
+  expect(calls('/plugins/ohdsi/execution/discovery/cdm/enable')[0][1]?.headers).toEqual({authorization:'Bearer new'});
   await store.toggleDiscovery(store.schedules.value[0]);
   expect(store.schedules.value[0].enabled).toBe(false);
 });

@@ -206,9 +206,10 @@ export interface Start extends Revision {
   environment: string
   idempotencyKey: string
 }
+export const executionPath = '/plugins/ohdsi/execution'
 export function executionClient(headers: () => Record<string,string> | Promise<Record<string,string>>) {
   async function request(path: string, init?: RequestInit) {
-    const response = await fetch('/plugins/execution-api/execution' + path, { ...init, headers: { ...await headers(), ...init?.headers } })
+    const response = await fetch(executionPath + path, { ...init, headers: { ...await headers(), ...init?.headers } })
     if (response.status === 404 && path === '/capabilities') return Response.json({mode:'legacy',discovery:false,datasets:[]})
     if (!response.ok) throw Error('Execution request failed (' + response.status + ')')
     return response

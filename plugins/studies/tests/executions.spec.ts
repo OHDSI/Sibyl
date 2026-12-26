@@ -42,16 +42,16 @@ it('opens a run directly, reads logs and keeps the original visible after retry'
   const second = {...first, id:'second', status:'completed'};
   const request = vi.fn(async (path: string) => {
     switch (path) {
-      case '/plugins/execution-api/execution/capabilities': return Response.json({mode:'prefect'});
-      case '/plugins/execution-api/execution/runs': return Response.json([first]);
-      case '/plugins/execution-api/execution/runs/first': return Response.json(first);
-      case '/plugins/execution-api/execution/runs/first/logs': return Response.json({logs:['Working','Still working']});
-      case '/plugins/execution-api/execution/runs/first/cancel':
+      case '/plugins/ohdsi/execution/capabilities': return Response.json({mode:'prefect'});
+      case '/plugins/ohdsi/execution/runs': return Response.json([first]);
+      case '/plugins/ohdsi/execution/runs/first': return Response.json(first);
+      case '/plugins/ohdsi/execution/runs/first/logs': return Response.json({logs:['Working','Still working']});
+      case '/plugins/ohdsi/execution/runs/first/cancel':
         first.status = 'cancelled';
         return Response.json(first);
-      case '/plugins/execution-api/execution/runs/first/retry':
-      case '/plugins/execution-api/execution/runs/second': return Response.json(second);
-      case '/plugins/execution-api/execution/runs/second/results': return new Response('archive');
+      case '/plugins/ohdsi/execution/runs/first/retry':
+      case '/plugins/ohdsi/execution/runs/second': return Response.json(second);
+      case '/plugins/ohdsi/execution/runs/second/results': return new Response('archive');
       default: throw Error(path);
     }
   });
@@ -60,7 +60,7 @@ it('opens a run directly, reads logs and keeps the original visible after retry'
   await vi.waitFor(() => expect(wrapper.text()).toContain('Still working'));
   await click('Cancel run');
   await vi.waitFor(() => expect(wrapper.text()).toContain('cancelled'));
-  expect(request).toHaveBeenCalledWith('/plugins/execution-api/execution/runs/first/cancel', {
+  expect(request).toHaveBeenCalledWith('/plugins/ohdsi/execution/runs/first/cancel', {
     method:'POST',headers:{Authorization:'Bearer host-token'},
   });
   await click('Retry');
@@ -81,7 +81,7 @@ it('keeps legacy job progress and logs readable after capability fallback', asyn
   const job = {jobId:'first', status:'RUNNING', databaseName:'old', currentModule:'Generate', logTail:['Installed']};
   const request = vi.fn(async (path: string) => {
     switch (path) {
-      case '/plugins/execution-api/execution/capabilities': return new Response(null, {status:404});
+      case '/plugins/ohdsi/execution/capabilities': return new Response(null, {status:404});
       case '/plugins/hades-api/hades-api/jobs': return Response.json({jobs:[job]});
       case '/plugins/hades-api/hades-api/jobs/first': return Response.json(job);
       default: throw Error(path);

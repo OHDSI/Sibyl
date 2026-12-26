@@ -63,12 +63,12 @@ test('direct study links survive a reload and All Studies returns to the list', 
 
 test('a direct execution link reopens the selected run and its logs after reload', async ({ page }) => {
   const run = { id: 'run-123', status: 'completed', studyId: studies[0].rowId, datasetId: 'clinic' }
-  await page.route('**/plugins/execution-api/execution/capabilities', route => route.fulfill({
+  await page.route('**/plugins/ohdsi/execution/capabilities', route => route.fulfill({
     json: { mode: 'prefect', discovery: false, datasets: [] },
   }))
-  await page.route('**/plugins/execution-api/execution/runs', route => route.fulfill({ json: [run] }))
-  await page.route('**/plugins/execution-api/execution/runs/run-123', route => route.fulfill({ json: run }))
-  await page.route('**/plugins/execution-api/execution/runs/run-123/logs', route => route.fulfill({ json: { logs: ['Finished all modules'] } }))
+  await page.route('**/plugins/ohdsi/execution/runs', route => route.fulfill({ json: [run] }))
+  await page.route('**/plugins/ohdsi/execution/runs/run-123', route => route.fulfill({ json: run }))
+  await page.route('**/plugins/ohdsi/execution/runs/run-123/logs', route => route.fulfill({ json: { logs: ['Finished all modules'] } }))
   await page.goto(list + '?runId=run-123')
   const details = page.getByRole('region', { name: 'Run details' })
   await expect(details).toContainText('clinic · completed')

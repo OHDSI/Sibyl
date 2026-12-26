@@ -24,6 +24,7 @@ jobs:
           npm --prefix packages/study-package test
           npm --prefix plugins/execution-api ci
           npm --prefix plugins/execution-api test
+          npm --prefix plugins/execution-api run test:mount
           docker compose config --quiet
           mkdir -p execution-site
           touch execution-site/{study,discovery}.env

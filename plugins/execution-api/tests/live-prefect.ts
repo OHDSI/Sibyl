@@ -38,7 +38,7 @@ test('real Prefect executes one synthetic study and returns a bound, verified ar
     },
   });
   async function request(path: string, body?: object) {
-    const response = await api(new Request('http://localhost/plugins/execution-api/execution/runs' + path, {
+    const response = await api(new Request('http://localhost/plugins/ohdsi/execution/runs' + path, {
       method: body ? 'POST' : 'GET', headers: { 'x-user-id': 'tester' }, body: JSON.stringify(body),
     }));
     assert.ok(response.ok, 'API returned ' + response.status);

@@ -1,10 +1,10 @@
 # Sibyl execution API
 
-The Trex function is mounted at `/plugins/execution-api/execution`. Require a trusted Trex session with an injected `x-user-id`. Do not expose a separate route that accepts this header directly from a caller. Keep the Prefect API on the private service network.
+The Trex function is mounted at `/plugins/ohdsi/execution`. Require a trusted Trex session with an injected `x-user-id`. Do not expose a separate route that accepts this header directly from a caller. Keep the Prefect API on the private service network.
 
 ## Configuration
 
-Apply `migrations/V1__run_ledger.sql` to the PostgreSQL database attached as `_config`. Keep the `execution` schema private. The service needs the PostgreSQL extension's `postgres_query` on the Trex memory connection. Include `plugins/execution-api/src` and `packages/study-package/src` at its repository-relative location. Share `SIBYL_RESULTS_DIR` with the worker, defaulting to `/data/sibyl/results`. The directory must be private and writable by the service.
+Apply `migrations/V1__run_ledger.sql` to the PostgreSQL database attached as `_config`. Keep the `execution` schema private. The service needs the PostgreSQL extension's `postgres_query` on the Trex memory connection. Run `npm ci && npm run test:mount` in this package. Deploy the bundled `dist/functions` as `functions` beside the manifest and migrations, as in the root Dockerfile. The `@ohdsi` package scope selects TREX authentication and the URL prefix. Share `SIBYL_RESULTS_DIR` with the worker, defaulting to `/data/sibyl/results`. The directory must be private and writable by the service.
 
 `SIBYL_EXECUTION_MODE` defaults to `designer`. Managed submissions require `prefect`, an internal `PREFECT_API_URL` ending in `/api`, and a ready `sibyl-study/execute` deployment. Set `SIBYL_ENVIRONMENT_SHA256` to the lowercase SHA-256 of the worker's exact renv.lock bytes to run Network studies. Use `legacy` for an existing HADES host.
 

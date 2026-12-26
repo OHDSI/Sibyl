@@ -135,6 +135,11 @@ COPY execution/hades/renv.lock ./execution/hades/renv.lock
 COPY --from=r-builder /rv/shinylive-export ./plugins/results-viewer/shinylive-export
 COPY --from=r-builder /rv/r-packages       ./plugins/results-viewer/r-packages
 
+# TREX resolves worker imports inside the function service directory.
+# Include the shared ZIP validators without relying on parent paths at runtime.
+RUN npm ci --prefix plugins/execution-api --no-audit --no-fund \
+ && npm run build --prefix plugins/execution-api
+
 # Each sub-plugin builds its SystemJS bundle into ../sibyl/public/plugins/<id>/.
 # Plugins that consume @ohdsi/atlas-ui (GitHub Packages) need auth: the project
 # .npmrc scopes @ohdsi to npm.pkg.github.com; the token is injected as a BuildKit
@@ -235,10 +240,8 @@ COPY plugins/metadata-api/functions    /usr/src/plugins/metadata-api/functions
 COPY plugins/metadata-api/migrations    /usr/src/plugins/metadata-api/migrations
 
 COPY plugins/execution-api/package.json /usr/src/plugins/execution-api/package.json
-COPY plugins/execution-api/functions /usr/src/plugins/execution-api/functions
-COPY plugins/execution-api/src /usr/src/plugins/execution-api/src
+COPY --from=web-builder /src/plugins/execution-api/dist/functions /usr/src/plugins/execution-api/functions
 COPY plugins/execution-api/migrations /usr/src/plugins/execution-api/migrations
-COPY packages/study-package/src /usr/src/packages/study-package/src
 
 # Regenerates dist/config/network-config.js from NETWORK_* env vars at startup
 # (invoked from the trex service entrypoint in docker-compose.yml) so the

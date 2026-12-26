@@ -18,7 +18,7 @@ test('pins the lockfile and retries only the reviewed upload on the reserved ver
   const environmentSha256 = await digest(new TextEncoder().encode(lock));
   const datasetId = 'local';
   const calls: string[] = [];
-  const execution = '**/plugins/execution-api/execution';
+  const execution = '**/plugins/ohdsi/execution';
   const site = '**/plugins/network-api';
   await page.route(execution + '/capabilities', route => route.fulfill({ json: {
     mode:'prefect', discovery:false, datasets:[{id:datasetId,name:'Demo'}], environmentSha256,

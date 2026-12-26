@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue';
 import {
-  executionClient, exportStudy, readResults, type Capabilities, type Run,
+  executionClient, executionPath, exportStudy, readResults, type Capabilities, type Run,
 } from '../../../../packages/study-package/src/index.ts';
 import { authHeaders, getAuthToken } from '../api/authToken';
 import { ApiClient } from '../api/client';
@@ -145,7 +145,7 @@ async function checkDatabase(payload: Blob) {
 
 export function networkExecution(api: ApiClient, getPackage: (id: string) => Promise<StudyPackage>) {
   const client = executionClient(authHeaders);
-  const admin = new ApiClient('/plugins/execution-api/execution', getAuthToken);
+  const admin = new ApiClient(executionPath, getAuthToken);
   const capabilities = ref<Capabilities & { submissionScope?: string }>({ mode: 'designer', datasets: [], discovery: false });
   const runs = ref<Run[]>([]);
   const schedules = ref<Discovery[]>([]);
