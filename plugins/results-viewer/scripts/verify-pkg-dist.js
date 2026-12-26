@@ -7,7 +7,7 @@ import { existsSync, readdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const failures = [];
 

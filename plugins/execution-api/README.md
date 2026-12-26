@@ -2,6 +2,8 @@
 
 The Trex function is mounted at `/plugins/ohdsi/execution`. Require a trusted Trex session with an injected `x-user-id`. Do not expose a separate route that accepts this header directly from a caller. Keep the Prefect API on the private service network.
 
+When installing from npm, deploy the contents of the package’s `plugin/` directory. Its inner manifest preserves the authenticated TREX route.
+
 ## Configuration
 
 Apply `migrations/V1__run_ledger.sql` to the PostgreSQL database attached as `_config`. Keep the `execution` schema private. The service needs the PostgreSQL extension's `postgres_query` on the Trex memory connection. Run `npm ci && npm run test:mount` in this package. Deploy the bundled `dist/functions` as `functions` beside the manifest and migrations, as in the root Dockerfile. The `@ohdsi` package scope selects TREX authentication and the URL prefix. Share `SIBYL_RESULTS_DIR` with the worker, defaulting to `/data/sibyl/results`. The directory must be private and writable by the service.

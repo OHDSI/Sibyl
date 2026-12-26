@@ -4,6 +4,8 @@ A monorepo of **trex UI plugins**. Each plugin under `plugins/` is a standalone
 package (its own `package.json`, build and tests) loaded by the trex backend via
 its `trex.ui.routes` registration.
 
+See [Sibyl releases](docs/releases.md) for npm packages, Docker images and tag conventions.
+
 See the [Atlas UI guide](plugins/atlas) for component choices, screenshots and CI checks.
 See the [study execution and Cohort Discovery migration plan](docs/plans/sibyl-execution.md) for release criteria. The [operator guide](execution/README.md) covers manual runs, managed execution, verification and rollback.
 

@@ -1,0 +1,157 @@
+name: Release Sibyl
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/release/**'
+      - 'execution/build/package.py'
+      - 'Dockerfile'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sibyl-release-${{ github.event_name == 'push' && 'tags' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.config.outputs.version }}
+      channel: ${{ steps.config.outputs.channel }}
+      scope: ${{ steps.config.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: upstream
+        run: echo "sha=$(jq -r .commit execution/upstream.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: ${{ steps.upstream.outputs.sha }}
+          path: _baseline
+          sparse-checkout: plugins/flows/_shared_flow_utils
+          persist-credentials: false
+      - run: node --test scripts/release/npm.test.mjs
+        env:
+          BASELINE: _baseline
+      - id: config
+        if: github.event_name == 'push'
+        env:
+          NPM_SCOPE: ${{ vars.SIBYL_NPM_SCOPE || '@sibyl' }}
+        run: node scripts/release/npm.mjs config >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [web, runner, discovery]
+    env:
+      NPM_SCOPE: ${{ needs.check.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build images and record immutable references
+        env:
+          GROUP: ${{ matrix.group }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/release/images.sh
+      - uses: actions/setup-node@v4
+        if: matrix.group == 'web'
+        with:
+          node-version: 22
+      - id: upstream
+        if: matrix.group == 'web'
+        run: echo "sha=$(jq -r .commit execution/upstream.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: matrix.group == 'web'
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: ${{ steps.upstream.outputs.sha }}
+          path: _baseline
+          sparse-checkout: plugins/flows/_shared_flow_utils
+          persist-credentials: false
+      - name: Package and verify all eight distributions
+        if: matrix.group == 'web'
+        run: |
+          python3 scripts/execution/check-upstream.py _baseline
+          node scripts/release/npm.mjs pack release "$RUNNER_TEMP/assets" _baseline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.group }}
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Publish public npm tarballs
+        env:
+          NPM_SCOPE: ${{ needs.check.outputs.scope }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPMJS }}
+        run: node scripts/release/npm.mjs publish release
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the staged images
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          cat release/images-*.txt > release/images.txt
+          test "$(wc -l < release/images.txt)" -eq 5
+          while read -r ref; do
+            docker buildx imagetools create --prefer-index=false --tag "${ref%@*}:$VERSION" "$ref"
+          done < release/images.txt
+      - name: Create GitHub release with packages, checksums and image digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ needs.check.outputs.channel }}
+        run: |
+          cd release
+          sha256sum *.tgz images.txt > SHA256SUMS
+          args=()
+          if [[ "$CHANNEL" == next ]]; then args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${args[@]}" \
+            --notes "Linux AMD64 images are listed in images.txt. Execution features require separate scientific validation before production use." \
+            *.tgz images.txt SHA256SUMS
