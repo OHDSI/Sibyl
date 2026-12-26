@@ -121,6 +121,7 @@ it('preserves chat when collapsed, restores focus and disposes on switching stud
   await vi.waitFor(() => expect(mount).toHaveBeenCalledOnce())
   expect(load).toHaveBeenCalledWith('/local/chat.js')
   expect(mount.mock.calls[0]![1].chatEndpoint).toBe('/other/chat')
+  expect(mount.mock.calls[0]![1].hostMode).toBe('sibyl')
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await nextTick()
   expect(document.activeElement).toBe(fab())

@@ -3,9 +3,19 @@
 ## Packaged standalone deployment
 
 Use the optional Compose file to build the Sibyl image with the Pythia parcel,
-the matching compiled agent and an agent-capable TREX version. The normal
+the matching compiled agent, the Sibyl skill pack and an agent-capable TREX version. The normal
 Compose file keeps its existing runtime and does not fetch Pythia. BuildKit
 checks the Pythia source archive against the SHA-256 in the Dockerfile.
+
+The optional image installs `@ohdsi/sibyl-skills` from `plugins/sibyl-skills`.
+TREX attaches the pack to the `pythia` agent. Verify the agent's
+`/eve/v1/info` response lists `sibyl--study-design`, `sibyl--study-review`
+and `sibyl--study-protocol` under `skills.static` before use. Skills are
+loaded on demand and apply to the whole deployment. Keep this instance
+separate from ATLAS-only deployments. Rebuild and restart after pack changes.
+Review and protocol instructions are read-only. The editor still enforces
+permissions, checks revisions and requires approval of staged changes.
+A skill is never an authorization boundary.
 
 From the repository root, use a secret manager or an untracked environment
 file for the model provider key. Keep the ordinary Sibyl build prerequisites,

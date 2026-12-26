@@ -104,7 +104,7 @@ watch(target, async (el, _, cleanup) => {
     if (!current()) return
     const props = {
       domElement: el, name: PYTHIA_ID, authContext: context, messageBus,
-      chatEndpoint: cfg.chatEndpoint,
+      hostMode: 'sibyl', chatEndpoint: cfg.chatEndpoint,
       getToken: async () => current() ? context.token : '',
     }
     const parcel = mountRootParcel(module as Parameters<typeof mountRootParcel>[0], props)
