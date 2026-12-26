@@ -1,0 +1,19 @@
+{
+  "name": "@ohdsi/sibyl-skills",
+  "version": "0.1.0",
+  "private": true,
+  "files": [
+    "pack"
+  ],
+  "trex": {
+    "skills": [
+      {
+        "name": "sibyl",
+        "dir": "pack",
+        "agents": [
+          "pythia"
+        ]
+      }
+    ]
+  }
+}

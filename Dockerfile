@@ -255,8 +255,8 @@ COPY --chmod=755 docker/write-network-config.sh /usr/local/bin/write-network-con
 
 # Opt-in target. BuildKit skips this source and stage for ordinary Sibyl.
 FROM scratch AS pythia-source
-ADD --checksum=sha256:e6a04d9905f5ddc677e153aadee1f0b950907e4014993ea79da09cce3687426e \
-    https://codeload.github.com/OHDSI/Pythia/tar.gz/1115211ae85ad7027bdc8079b044600cfb6ab249 /source.tar.gz
+ADD --checksum=sha256:271f98452bd656ada960de0aac7953fb9361fe1b4bb2b8dcaed3af8da43cb83a \
+    https://codeload.github.com/OHDSI/Pythia/tar.gz/b183037d4b05975913b4a5eddc142f2f1cbc2376 /source.tar.gz
 COPY docker/package-pythia.mjs plugins/sibyl/public/config/plugins.json /
 
 FROM node:24-alpine AS pythia-build
@@ -269,6 +269,8 @@ RUN --mount=from=pythia-source,target=/input --mount=type=secret,id=npm_ca \
 
 FROM scratch AS pythia-assets
 COPY --from=pythia-build /staged/ /
+COPY plugins/sibyl-skills/package.json /sibyl-skills/package.json
+COPY plugins/sibyl-skills/pack/ /sibyl-skills/pack/
 
 FROM sibyl-runtime AS sibyl-pythia
 RUN test -d /usr/src/core/server/agents/service

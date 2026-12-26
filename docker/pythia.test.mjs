@@ -52,5 +52,34 @@ test('packaged Pythia assets match the signed-in shell and TREX agent', () => {
   for (const file of ['sibyl/dist/plugins/' + registration.entryPoint,
     'sibyl/dist/plugins/pythia-plugin/style.css', 'pythia/agent/tools/_build/tools.js',
     'pythia/agent/dynamic-tools.ts']) assert.ok(existsSync(join(root, file)), file)
-  assert.match(readFileSync(join(root, 'pythia/agent/instructions.md'), 'utf8'), /sibyl_get_study/)
+  assert.doesNotMatch(readFileSync(join(root, "pythia/agent/instructions.md"), "utf8"), /sibyl/i)
+})
+
+test('the optional image supplies independent study skills only to Pythia', () => {
+  const root = process.env.PYTHIA_ASSETS
+  assert.ok(root)
+  const plugin = join(root, 'sibyl-skills')
+  const pkg = JSON.parse(readFileSync(join(plugin, 'package.json')))
+  assert.equal(pkg.name, '@ohdsi/sibyl-skills')
+  assert.deepEqual(pkg.trex.skills, [{ name: 'sibyl', dir: 'pack', agents: ['pythia'] }])
+  const read = task => readFileSync(join(plugin, 'pack/skills/study-' + task, 'SKILL.md'), 'utf8')
+  const design = read('design')
+  assert.match(design, /sibyl_validate_proposal[\s\S]+sibyl_propose_changes/)
+  assert.match(design, /revision, operations/)
+  assert.match(design, /pending user review/)
+  const review = read('review')
+  const protocol = read('protocol')
+  for (const skill of [review, protocol]) {
+    assert.match(skill, /Read only/)
+    assert.doesNotMatch(skill, /sibyl_(validate_proposal|propose_changes)/)
+    assert.match(skill, /negative controls/i)
+    assert.match(skill, /immortal time/)
+  }
+  assert.match(protocol, /AI-generated draft protocol/)
+  for (const skill of [design, review, protocol]) {
+    assert.match(skill, /^---\ndescription: .+sibyl_get_study.+\n---/)
+    assert.match(skill, /sibyl_get_editor_context/)
+    assert.doesNotMatch(skill, /select_plan_template|update_plan_step/)
+  }
+  assert.equal(existsSync(join(root, 'pythia/agent/skills/sibyl--study-design')), false)
 })
