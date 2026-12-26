@@ -1,4 +1,4 @@
-"""Create deterministic, installable, scoped flow archives without editing D2E."""
+"""Create deterministic, installable flow archives without editing D2E."""
 
 import argparse
 import gzip
@@ -13,14 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = json.loads((ROOT / "upstream.json").read_text())["commit"]
 
 
-def build(group, d2e, output, version, scope=None):
+def build(group, d2e, output, version, unscoped=False):
     source = ROOT / group
     package = json.loads((source / "package.json").read_bytes())
-    short = ("" if scope else "sibyl-") + group.replace("_", "-") + "-flow"
+    short = "sibyl-" + group.replace("_", "-") + "-flow"
     for key in ("scripts", "bugs", "homepage"):
         package.pop(key, None)
     package.update(
-        name=(scope or "@ohdsi") + "/" + short,
+        name=short if unscoped else "@ohdsi/" + short,
         version=version,
         repository="https://github.com/OHDSI/Sibyl.git",
     )
@@ -81,8 +81,8 @@ if __name__ == "__main__":
     parser.add_argument("--d2e", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", default="0.1.0-rc.1")
-    parser.add_argument("--scope", help="npm release scope. Omit for legacy D2E archives.")
+    parser.add_argument("--unscoped", action="store_true", help="Use public npm names")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     for group in ("hades", "cohort_discovery"):
-        print(build(group, args.d2e, args.output, args.version, args.scope))
+        print(build(group, args.d2e, args.output, args.version, args.unscoped))

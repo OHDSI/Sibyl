@@ -12,16 +12,15 @@ const read = path => JSON.parse(readFileSync(path));
 const manifest = (dir, data) => writeFileSync(join(dir, 'package.json'), JSON.stringify(data, null, 2) + '\n');
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
 
-export function release(tag, scope) {
-  if (!/^@[a-z0-9][a-z0-9-]*$/.test(scope)) throw Error('Invalid npm scope');
+export function release(tag) {
   const number = '(0|[1-9][0-9]*)';
   const stable = [number, number, number].join('\\.');
   if (!new RegExp('^v' + stable + '(-(alpha|beta|rc)\\.' + number + ')?$').test(tag))
     throw Error('Expected vX.Y.Z with optional -alpha.N, -beta.N or -rc.N');
-  return { version: tag.slice(1), scope, channel: tag.includes('-') ? 'next' : 'latest' };
+  return { version: tag.slice(1), channel: tag.includes('-') ? 'next' : 'latest' };
 }
 
-export function pack({ scope, version }, assets, output, baseline) {
+export function pack({ version }, assets, output, baseline) {
   mkdirSync(output, { recursive: true });
   const stage = mkdtempSync(join(tmpdir(), 'sibyl-'));
   try {
@@ -32,7 +31,7 @@ export function pack({ scope, version }, assets, output, baseline) {
       const dest = join(stage, name);
       mkdirSync(dest);
       const data = {
-        name: scope + '/' + name, version, license: 'Apache-2.0',
+        name: 'sibyl-' + name, version, license: 'Apache-2.0',
         repository: { type: 'git', url: 'git+https://github.com/OHDSI/Sibyl.git', directory: src },
         description: pkg.description || 'Sibyl execution service for TREX',
       };
@@ -58,14 +57,14 @@ export function pack({ scope, version }, assets, output, baseline) {
       run('npm', 'pack', dest, '--ignore-scripts', '--loglevel=error', '--pack-destination', output);
     }
     run('python3', 'execution/build/package.py', '--d2e', baseline, '--output', output,
-      '--version', version, '--scope', scope);
+      '--version', version, '--unscoped');
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
 }
 
-export function inspect({ scope, version }, output) {
-  const expected = new Set(names.map(name => scope + '/' + name));
+export function inspect({ version }, output) {
+  const expected = new Set(names.map(name => 'sibyl-' + name));
   const packages = readdirSync(output).filter(f => f.endsWith('.tgz')).map(file => {
     const path = resolve(output, file);
     const pkg = JSON.parse(execFileSync('tar', ['-xOf', path, 'package/package.json']));
@@ -81,7 +80,7 @@ export function inspect({ scope, version }, output) {
 export async function pending(packages, version, lookup = fetch) {
   const todo = [];
   for (const pkg of packages) {
-    const url = registry + '/' + pkg.name.replace('/', '%2f') + '/' + version;
+    const url = registry + '/' + pkg.name + '/' + version;
     const response = await lookup(url, { signal: AbortSignal.timeout(30000) });
     if (response.status === 404) todo.push(pkg);
     else if (!response.ok || (await response.json()).dist.integrity !== pkg.integrity)
@@ -92,7 +91,7 @@ export async function pending(packages, version, lookup = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, output, assets, baseline] = process.argv.slice(2);
-  const config = release(process.env.GITHUB_REF_NAME, process.env.NPM_SCOPE);
+  const config = release(process.env.GITHUB_REF_NAME);
   if (command === 'config') {
     for (const [key, value] of Object.entries(config)) console.log(key + '=' + value);
   } else if (command === 'pack') {
