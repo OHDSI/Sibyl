@@ -113,8 +113,7 @@ RUN mkdir -p r-packages && \
 # ---------------------------------------------------------------------------
 # Stage 1b: bare r-builder outputs, extractable without the rocker rootfs via
 # `docker buildx build --target rv-runtime --output type=local`. Used by
-# .github/workflows/publish-results-viewer.yml to fold the runtime into the
-# published @ohdsi/results-viewer npm package.
+# local builds that need the viewer runtime without the web application.
 # ---------------------------------------------------------------------------
 FROM scratch AS rv-runtime
 COPY --from=r-builder /rv/shinylive-export /shinylive-export
@@ -274,5 +273,10 @@ COPY --from=pythia-build /staged/ /
 FROM sibyl-runtime AS sibyl-pythia
 RUN test -d /usr/src/core/server/agents/service
 COPY --from=pythia-assets --chown=node:node / /usr/src/plugins/
+
+# Export the exact SystemJS bundles and TREX function built for standalone.
+FROM scratch AS npm-assets
+COPY --from=web-builder /src/plugins/sibyl/public/plugins/ /
+COPY --from=web-builder /src/plugins/execution-api/dist/functions/ /execution-api/functions/
 
 FROM sibyl-runtime AS standalone

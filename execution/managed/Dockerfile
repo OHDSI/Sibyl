@@ -1,3 +1,4 @@
+ARG RUNNER_IMAGE=sibyl-runner:local
 FROM ghcr.io/prefix-dev/pixi:0.72.2 AS bunny
 WORKDIR /opt/discovery
 COPY execution/cohort_discovery/pyproject.toml execution/cohort_discovery/pixi.lock ./
@@ -6,7 +7,7 @@ RUN (command -v git || (apt-get update && apt-get install -y --no-install-recomm
     DATASOURCE_DB_DRIVERNAME=duckdb DATASOURCE_DUCKDB_PATH_TO_DB=:memory: DATASOURCE_DB_SCHEMA=main \
     .pixi/envs/bunny/bin/python -c 'import hutch_bunny.core.db'
 
-FROM sibyl-runner:local AS study
+FROM ${RUNNER_IMAGE} AS study
 WORKDIR /app/execution
 COPY execution/core core
 COPY execution/managed managed
