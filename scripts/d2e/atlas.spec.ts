@@ -25,7 +25,9 @@ test('Atlas stores and reopens a Python notebook and deletes the saved row', asy
   const code = page.locator('.cm-content').first()
   await code.click()
   await page.keyboard.insertText('print(6 * 7)')
-  await code.press('Shift+Enter')
+  const run = page.getByTitle('Run cell (Shift+Enter)')
+  await expect(run).toBeEnabled({ timeout: 90_000 })
+  await run.click()
   await expect(page.locator('pre').filter({ hasText: /^42\s*$/ }).first()).toBeVisible({ timeout: 120_000 })
   await button(page, 'Save').click()
   await expect(page.getByText('Notebook saved.', { exact: false })).toBeVisible()
@@ -101,6 +103,7 @@ test('transfer an incidence design through study.zip and reopen the copy', async
 })
 
 test('Network parcel lists a synthetic site study and Results retains a local import', async ({ page }) => {
+  await page.route('**/execution/capabilities', route => route.fulfill({ status: 404 }))
   await page.route('**/network-api/studies', route => route.fulfill({
     json: [{ studyId: 'local', name: 'Synthetic cohort', version: '1.0' }],
   }))
@@ -111,13 +114,19 @@ test('Network parcel lists a synthetic site study and Results retains a local im
   await button(page, 'Network').click()
   await expect(page.getByText('Synthetic cohort', { exact: true })).toBeVisible()
   await button(page, 'Results').click()
-  await page.getByLabel('Import result file').setInputFiles({
-    name: 'Synthetic.db', mimeType: 'application/octet-stream', buffer: Buffer.from('local fixture'),
-  })
-  await expect(page.getByRole('row').filter({ hasText: 'Synthetic' })).toBeVisible()
+  await page.getByLabel('Import result file').setInputFiles('/work/Synthetic.zip')
+  await expect(button(page, 'Synthetic')).toBeVisible()
   await page.reload()
   await button(page, 'Results').click()
-  await expect(page.getByRole('row').filter({ hasText: 'Synthetic' })).toBeVisible()
+  await button(page, 'Synthetic').click()
+  // Check nested Shinylive content, excluding Atlas navigation in the parent.
+  test.setTimeout(360_000)
+  await expect.poll(async () => {
+    const frames = page.frames().filter(frame => frame !== page.mainFrame())
+    const bodies = await Promise.all(frames.map(frame =>
+      frame.evaluate(() => document.body?.innerText || '').catch(() => '')))
+    return bodies.join(' ')
+  }, { timeout: 240_000, intervals: [4000] }).toMatch(/cohort count|data source|incidence|inclusion rule|cohort definition/i)
 })
 
 test('admin has access to the seeded demo dataset', async ({ page }) => {

@@ -7,7 +7,8 @@ options=()
 args=()
 case "$suite" in
   atlas)
-    options=(-v "$PWD/scripts/d2e/atlas.spec.ts:/work/tests/sibyl.spec.ts:ro")
+    options=(-v "$PWD/scripts/d2e/atlas.spec.ts:/work/tests/sibyl.spec.ts:ro"
+             -v "$PWD/plugins/results-viewer/examples/ohdsi-report-example-results.zip:/work/Synthetic.zip:ro")
     args=(-- tests/sibyl.spec.ts --workers=1 --retries=0 --max-failures=0)
     ;;
   regression) ;; # Only upstream tests and upstream retry policy

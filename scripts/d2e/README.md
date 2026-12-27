@@ -22,7 +22,7 @@ npm publishing credentials. No branch protection changes are required.
 
 * The demo stack uses D2E's upstream CLI, CI overrides and seed data. The
   five UI mounts shadow the bundled plugins. Every served entry point must
-  match the candidate bytes. Results covers local library persistence.
+  match the candidate bytes. Results reopens the example archive and checks the embedded dashboard.
 * The focused suite uses the D2E admin fixture. The Pythia client, Network
   catalog, cohort list and designer capability response are deterministic.
   No external model, coordinator or patient data is required. The upstream
