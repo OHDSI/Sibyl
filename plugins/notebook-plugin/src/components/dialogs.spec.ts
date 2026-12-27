@@ -55,7 +55,7 @@ describe("CreateNotebookDialog", () => {
     const w = mount(CreateNotebookDialog, { props: { open: false, existingNames: [] } });
     await open(w);
     const options = w.findAll("select option");
-    expect(options[0].text()).toBe("— No template (blank notebook) —");
+    expect(options[0].text()).toBe("Blank notebook");
     expect(options[1].text()).toBe("Template One");
   });
 
@@ -66,7 +66,7 @@ describe("CreateNotebookDialog", () => {
     await open(w);
     const options = w.findAll("select option");
     expect(options).toHaveLength(1);
-    expect(options[0].text()).toBe("— No template (blank notebook) —");
+    expect(options[0].text()).toBe("Blank notebook");
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
   });
@@ -95,7 +95,7 @@ describe("CreateNotebookDialog", () => {
     await w.find("input").setValue("taken");
     await actionButtons(w)[1].trigger("click");
     expect(w.emitted("confirm")).toBeFalsy();
-    expect(w.text()).toContain("already exists");
+    expect(w.get('[role="alert"]').text()).toContain("already exists");
   });
 
   it("cannot confirm an empty name", async () => {
@@ -140,7 +140,7 @@ describe("NotebookDetailsDialog", () => {
     await w.findAll("input")[0].setValue("other");
     await actionButtons(w)[1].trigger("click");
     expect(w.emitted("confirm")).toBeFalsy();
-    expect(w.text()).toContain("already exists");
+    expect(w.get('[role="alert"]').text()).toContain("already exists");
   });
 
   it("allows keeping the notebook's own name unchanged", async () => {

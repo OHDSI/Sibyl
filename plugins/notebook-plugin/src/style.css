@@ -6,6 +6,9 @@
    (notebook/src/index.css) imports exactly these two layers for the same reason. */
 @layer base, theme;
 
+/* The host may use a different Atlas build with different Vue scope IDs. */
+@import "@ohdsi/atlas-ui/style.css";
+
 @import "tailwindcss/theme.css" layer(theme);
 
 /* Utilities are deliberately NOT put in a layer.

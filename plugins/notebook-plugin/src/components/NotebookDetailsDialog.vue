@@ -6,11 +6,15 @@
     :max-width="440"
     @close="emit('cancel')"
   >
-    <AtlasTextField v-model="name" label="Notebook Title" placeholder="Enter a title" autofocus />
-    <AtlasTextField v-model="description" label="Description" placeholder="Optional summary" />
-    <div v-if="duplicate" class="notebook-dialog__error">
-      A notebook with this name already exists.
-    </div>
+    <NotebookDialogFields v-model="name" :duplicate="duplicate">
+      <AtlasTextField
+        v-model="description"
+        label="Description"
+        placeholder="Optional summary"
+        hide-details="auto"
+      />
+    </NotebookDialogFields>
+
     <template #actions>
       <AtlasButton variant="ghost" @click="emit('cancel')">Cancel</AtlasButton>
       <AtlasButton variant="primary" :disabled="!trimmed" @click="confirm">Save</AtlasButton>
@@ -25,6 +29,7 @@
 // notebook being edited, so keeping its own name is always allowed.
 import { ref, computed, watch } from 'vue'
 import { AtlasDialog, AtlasButton, AtlasTextField } from '@ohdsi/atlas-ui'
+import NotebookDialogFields from './NotebookDialogFields.vue'
 
 const props = defineProps<{
   open: boolean
@@ -68,11 +73,3 @@ function confirm(): void {
   emit('confirm', { name: value, description: description.value.trim() })
 }
 </script>
-
-<style scoped>
-.notebook-dialog__error {
-  margin-top: 8px;
-  font-size: 12px;
-  color: rgb(var(--v-theme-error, 211, 47, 47));
-}
-</style>

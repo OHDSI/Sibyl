@@ -6,20 +6,17 @@
     :max-width="440"
     @close="emit('cancel')"
   >
-    <AtlasTextField v-model="name" label="Notebook Title" placeholder="Enter a title" autofocus />
-    <div v-if="duplicate" class="notebook-dialog__error">
-      A notebook with this name already exists.
-    </div>
-
-    <AtlasSelect
-      v-model="selectedTemplateId"
-      class="notebook-dialog__template"
-      label="Template"
-      :items="templateItems"
-      item-title="title"
-      item-value="value"
-      :disabled="loadingTemplates"
-    />
+    <NotebookDialogFields v-model="name" :duplicate="duplicate">
+      <AtlasSelect
+        v-model="selectedTemplateId"
+        hide-details="auto"
+        label="Template"
+        :items="templateItems"
+        item-title="title"
+        item-value="value"
+        :disabled="loadingTemplates"
+      />
+    </NotebookDialogFields>
 
     <template #actions>
       <AtlasButton variant="ghost" @click="emit('cancel')">Cancel</AtlasButton>
@@ -32,11 +29,12 @@
 // Port of the React CreateNotebookDialog + TemplateSelect
 // (plugins/ui/apps/webr-notebook/src/components/{CreateNotebookDialog,TemplateSelect}.tsx).
 import { ref, computed, watch, nextTick } from 'vue'
-import { AtlasDialog, AtlasButton, AtlasSelect, AtlasTextField } from '@ohdsi/atlas-ui'
+import { AtlasDialog, AtlasButton, AtlasSelect } from '@ohdsi/atlas-ui'
+import NotebookDialogFields from './NotebookDialogFields.vue'
 import { getTemplates } from '../api/notebookGit'
 import type { NotebookTemplateDto } from '../api/types'
 
-const NO_TEMPLATE_LABEL = '— No template (blank notebook) —'
+const NO_TEMPLATE_LABEL = 'Blank notebook'
 
 const props = defineProps<{ open: boolean; existingNames: string[] }>()
 const emit = defineEmits<{
@@ -120,14 +118,3 @@ function confirm(): void {
 // fetching the template repo a second time.
 defineExpose({ templates })
 </script>
-
-<style scoped>
-.notebook-dialog__error {
-  margin-top: 8px;
-  font-size: 12px;
-  color: rgb(var(--v-theme-error, 211, 47, 47));
-}
-.notebook-dialog__template {
-  margin-top: 16px;
-}
-</style>
