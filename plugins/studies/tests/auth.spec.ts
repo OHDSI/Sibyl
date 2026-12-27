@@ -59,3 +59,30 @@ it('retries a failed exchange and drops the cached token when hosts change', asy
   setAuthToken(second);
   expect(authHeaders()).toEqual({ Authorization: 'Bearer ' + second });
 });
+
+it('does not apply a late exchange after switching users', async () => {
+  let release!: (response: Response) => void;
+  vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => { release = resolve; }));
+  setAuthToken(token('first'));
+  const first = ensureAuthToken();
+  const second = token('second');
+  setAuthToken(second);
+  release(Response.json({ access_token: 'first-native' }));
+  await expect(first).rejects.toThrow('identity changed');
+  expect(authHeaders()).toEqual({ Authorization: 'Bearer ' + second });
+});
+
+it('requests local studies from the host without a client-side token exchange', async () => {
+  const { listLocalItems } = await import('../src/data/local');
+  const network = vi.fn();
+  const host = vi.fn(async () => Response.json({ data: {
+    allNotebookDocuments: { nodes: [{ rowId: 'one', name: 'Study' }] },
+    allNotebookAnalysisDefinitions: { nodes: [] },
+  } }));
+  vi.stubGlobal('fetch', network);
+  vi.stubGlobal('ohdsiRequest', host);
+  setAuthToken(token('atlas'));
+  expect((await listLocalItems()).map((item) => item.id)).toEqual(['one']);
+  expect(host).toHaveBeenCalledTimes(2);
+  expect(network).not.toHaveBeenCalled();
+});
