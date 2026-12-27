@@ -37,7 +37,7 @@ cli stop
 cli start
 healthy
 for dir in candidate/*; do
-  url="https://localhost/atlas/plugins/${dir##*/}/index.system.js"
+  url="https://localhost:${PORT:?}/atlas/plugins/${dir##*/}/index.system.js"
   curl -kfsS --retry 5 --retry-all-errors "$url" | cmp "$dir/index.system.js" -
   sha256sum "$dir/index.system.js" >> "$GITHUB_STEP_SUMMARY"
 done
