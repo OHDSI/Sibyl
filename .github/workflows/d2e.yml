@@ -98,6 +98,7 @@ jobs:
           path: candidate
       - run: bash scripts/d2e/resolve.sh
       - run: bash scripts/d2e/stack.sh start
+      - run: bash scripts/d2e/browser.sh
       - if: failure()
         run: docker ps -a
       - if: always() && hashFiles('_d2e/scripts/dist/cli.js') != ''
