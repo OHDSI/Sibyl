@@ -79,7 +79,7 @@ test('scheduled Prefect work can be located by its request key and cancelled bef
   assert.ok(PREFECT_API_URL && SIBYL_TEST_STUDY && SIBYL_TEST_DATASET);
   const { manifest, spec } = await readStudy(new Blob([await readFile(SIBYL_TEST_STUDY)]));
   const ref = await studyRevision(manifest.studyId, spec);
-  const client = prefect(PREFECT_API_URL, (url, init) => {
+  const client = prefect(PREFECT_API_URL, async (url, init) => {
     if (String(url).endsWith('/create_flow_run')) {
       const body = JSON.parse(String(init.body));
       body.state = { type: 'SCHEDULED', name: 'Scheduled', state_details: {
@@ -87,7 +87,18 @@ test('scheduled Prefect work can be located by its request key and cancelled bef
       } };
       init.body = JSON.stringify(body);
     }
-    return fetch(url, init);
+    // Replay only the identical scheduled request with its original key.
+    // A server error can occur after Prefect has persisted the run.
+    for (let attempt = 1; ; attempt++) {
+      const response = await fetch(url, init);
+      if (response.ok) return response;
+      const status = response.status;
+      await response.body?.cancel();
+      if (!String(url).endsWith('/create_flow_run') || status < 500 || attempt >= 3) {
+        throw Error(`Synthetic Prefect ${init?.method} failed with HTTP ${status}`);
+      }
+      await wait(500 * attempt);
+    }
   });
   const runId = crypto.randomUUID();
   const id = await client.start({

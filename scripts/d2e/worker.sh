@@ -18,7 +18,7 @@ docker run --rm --network none -v "$PWD/$worker:/test:ro" \
 docker build -f scripts/d2e/worker.Dockerfile --build-arg D2E_WORKER="$base" -t sibyl-studies:ci "$context"
 export COMPOSE_PROFILES=studies
 cd _d2e
-cli() { ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node scripts/dist/cli.js -e -v develop -c ./docker-compose-ci.yml "$@"; }
+cli() { ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node scripts/dist/cli.js -e -v develop -c ./docker-compose-ci.yml -s alp-dataflow-gen-worker-studies "$@"; }
 container=d2e-dataflow-gen-worker-studies
 verify_worker() {
   cli start

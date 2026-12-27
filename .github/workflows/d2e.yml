@@ -83,6 +83,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
+      PORT: '41100'
+      CADDY_HTTP_PORT: '0'
       D2E_REF: ${{ inputs.d2e_ref || 'develop' }}
       D2E_TAG: ${{ inputs.d2e_tag }}
     steps:
