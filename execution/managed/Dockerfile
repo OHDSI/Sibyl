@@ -17,9 +17,8 @@ USER 10001:1000
 ENTRYPOINT ["python","-m","managed.serve"]
 CMD []
 
-FROM prefecthq/prefect:3.6.10-python3.12 AS discovery
+FROM prefecthq/prefect:3.9.9-python3.12 AS discovery
 COPY --from=bunny /opt/discovery/.pixi/envs/bunny /opt/discovery/.pixi/envs/bunny
-RUN pip install --no-cache-dir importlib-metadata==8.7.0 fastapi==0.128.0
 WORKDIR /app/execution
 COPY execution/core core
 COPY execution/managed managed
