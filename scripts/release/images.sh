@@ -18,7 +18,6 @@ case "$GROUP" in
   web)
     web=(--secret id=ghtoken,env=GH_TOKEN)
     publish_image sibyl --target standalone "${web[@]}"
-    docker buildx build "${web[@]}" --target npm-assets --output "type=local,dest=$RUNNER_TEMP/assets" .
     base=$(awk '/^x-pythia-trex:/ {print $3}' docker-compose.pythia.yml)
     [[ "$base" == ghcr.io/ohdsi/trexsql@sha256:* ]]
     publish_image sibyl-pythia --target sibyl-pythia --build-arg "TREX_IMAGE=$base" "${web[@]}"
