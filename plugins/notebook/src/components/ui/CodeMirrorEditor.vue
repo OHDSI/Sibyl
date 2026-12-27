@@ -88,7 +88,9 @@ function buildBaseExtensions(): Extension[] {
     EditorState.tabSize.of(props.tabSize),
     keymap.of([
       ...closeBracketsKeymap,
-      ...defaultKeymap,
+      // CodeMirror also binds Shift+Enter to a newline, which would swallow the
+      // notebook's run shortcut.
+      ...defaultKeymap.map((b) => (b.key === 'Enter' ? { ...b, shift: undefined } : b)),
       ...searchKeymap,
       ...historyKeymap,
       ...foldKeymap,
