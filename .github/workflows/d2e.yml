@@ -1,0 +1,104 @@
+name: D2E integration
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/d2e.yml'
+      - 'scripts/d2e/**'
+      - 'scripts/release/**'
+      - 'plugins/**'
+      - 'execution/**'
+      - 'docker/**'
+      - 'Dockerfile'
+      - 'package*.json'
+  workflow_dispatch:
+    inputs:
+      d2e_ref:
+        description: D2E branch or commit
+        default: develop
+        type: string
+      d2e_tag:
+        description: Exact matching image tag (optional)
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: d2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  candidate:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: docker/setup-buildx-action@v3
+      - name: Build candidate distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker buildx build --target npm-assets --secret id=ghtoken,env=GH_TOKEN \
+            --output "type=local,dest=$RUNNER_TEMP/assets" .
+          echo "BASELINE=$(jq -er .commit execution/upstream.json)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: ${{ env.BASELINE }}
+          path: _baseline
+          sparse-checkout: plugins/flows/_shared_flow_utils
+          persist-credentials: false
+      - name: Pack using the release pipeline
+        run: |
+          GITHUB_REF_NAME=v0.0.0-rc.$GITHUB_RUN_ID node scripts/release/npm.mjs pack candidate "$RUNNER_TEMP/assets" _baseline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: d2e-candidate
+          path: candidate/*.tgz
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+
+  stack:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      D2E_REF: ${{ inputs.d2e_ref || 'develop' }}
+      D2E_TAG: ${{ inputs.d2e_tag }}
+    steps:
+      - uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          docker-images: false
+          swap-storage: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: ${{ env.D2E_REF }}
+          path: _d2e
+          fetch-depth: 30
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: d2e-candidate
+          path: candidate
+      - run: bash scripts/d2e/resolve.sh
+      - run: bash scripts/d2e/stack.sh start
+      - if: failure()
+        run: docker ps -a
+      - if: always() && hashFiles('_d2e/scripts/dist/cli.js') != ''
+        run: bash scripts/d2e/stack.sh stop
