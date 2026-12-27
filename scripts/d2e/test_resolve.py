@@ -35,6 +35,14 @@ class ResolveTest(unittest.TestCase):
             "image: ${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-logto:${DOCKER_TAG_NAME:-develop}\n"
         )
         (repo / "docker-compose-ci.yml").touch()
+        for root, version in (
+            (repo / "plugins/flows", "3.6.10"),
+            (self.root / "execution", "3.9.9"),
+        ):
+            (root / "hades").mkdir(parents=True)
+            (root / "hades/pyproject.toml").write_text(
+                f"prefect[docker,shell]=={version}\n"
+            )
         git("add", ".")
         git("commit", "-qm", "published")
         self.published = git("rev-parse", "HEAD")
@@ -48,7 +56,7 @@ class ResolveTest(unittest.TestCase):
         )
         docker.chmod(0o755)
 
-    def resolve(self, ref, tag=""):
+    def resolve(self, ref, tag="", event="push"):
         output = self.root / "out"
         result = subprocess.run(
             ["bash", Path(__file__).resolve().with_name("resolve.sh")],
@@ -57,6 +65,7 @@ class ResolveTest(unittest.TestCase):
             env=dict(
                 os.environ,
                 PATH=f"{self.root}:{os.environ['PATH']}",
+                GITHUB_EVENT_NAME=event,
                 D2E_REF=ref,
                 D2E_TAG=tag,
                 GITHUB_OUTPUT=str(output),
@@ -73,6 +82,16 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual(
             self.resolve("develop"),
             {"revision": self.published, "tag": "develop-" + self.published[:7]},
+        )
+
+    def test_pull_request_requires_compatible_images(self):
+        # No origin exists in this fixture. Selecting the pinned PR must
+        # fail instead of silently running the old worker.
+        self.assertIsNone(self.resolve("develop", event="pull_request"))
+
+    def test_schedule_stays_on_develop(self):
+        self.assertEqual(
+            self.resolve("develop", event="schedule")["revision"], self.published
         )
 
     def test_specific_commit_never_falls_back(self):

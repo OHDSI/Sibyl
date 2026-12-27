@@ -3,6 +3,12 @@
 Run **D2E integration** in GitHub Actions. The default searches up to 30
 first-parent revisions of D2E develop for a complete GHCR image set. To
 reproduce a run, enter the D2E commit and tag recorded in its job summary.
+While the published develop worker uses Prefect 3.6.10, PR checks for Sibyl
+3.9.9 use the pinned D2E #4014 merge build and its corresponding checkout.
+The job summary records the substitution. Scheduled, main and release runs
+always test the published develop stack. Remove the temporary selection in
+`resolve.sh` once the new worker reaches develop.
+
 For a custom branch, supply its corresponding image tag. The operator is
 responsible for matching explicit tags to commits.
 
