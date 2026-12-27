@@ -1,5 +1,10 @@
 name: Execution contracts and flow packages
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        default: false
   workflow_dispatch:
   pull_request:
     paths:
@@ -14,6 +19,7 @@ permissions:
 
 jobs:
   contracts:
+    if: inputs.candidate != true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +80,17 @@ jobs:
           docker build --target discovery -f execution/managed/Dockerfile -t sibyl-discovery:ci .
           docker run --rm --network none --entrypoint python sibyl-discovery:ci \
             -c 'from managed.serve import deployments; from cohort_discovery_plugin.flow import cohort_discovery_plugin'
+      - uses: actions/download-artifact@v4
+        if: inputs.candidate
+        with:
+          name: d2e-candidate
+          path: candidate
+      - name: Use the packaged Bunny code and integration tests
+        if: inputs.candidate
+        run: |
+          tar xzf candidate/sibyl-cohort-discovery-flow-*.tgz
+          mv execution/cohort_discovery execution/discovery-source
+          mv package/flows execution/cohort_discovery
       - name: Verify DuckDB, PostgreSQL, duplicate delivery and distribution disclosure
         env:
           TEST_CDM_USER: postgres

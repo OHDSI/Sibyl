@@ -67,6 +67,17 @@ jobs:
           retention-days: 2
           if-no-files-found: error
 
+  science:
+    needs: candidate
+    uses: ./.github/workflows/runner-integration.yml
+    with:
+      candidate: true
+  relay:
+    needs: candidate
+    uses: ./.github/workflows/execution.yml
+    with:
+      candidate: true
+
   stack:
     needs: candidate
     runs-on: ubuntu-24.04
@@ -99,6 +110,8 @@ jobs:
       - run: bash scripts/d2e/resolve.sh
       - run: bash scripts/d2e/stack.sh start
       - run: bash scripts/d2e/browser.sh
+      - name: Verify worker compatibility, cancellation and rollback
+        run: bash scripts/d2e/worker.sh
       - if: failure()
         run: docker ps -a
       - if: always() && hashFiles('_d2e/scripts/dist/cli.js') != ''
