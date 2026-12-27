@@ -1,5 +1,5 @@
 // Shared auth token for backend calls. Set by main.ts from the host's
-// authContext on mount; read by all API clients. Replaces the
+// authContext on mount; read by the Studies clients. Replaces the
 // sibyl session-cookie assumption — Atlas3 provides a Bearer token instead.
 //
 // Under a d2e/Atlas host the token is a Logto RS256 access token, which trex
@@ -7,14 +7,31 @@
 // grant-less `anon` Postgres role. ensureAuthToken() exchanges it via the
 // /trex-token function for a trex-native token before it is sent. Tokens that
 // already carry aud "authenticated" are trex-native and are sent unchanged.
-let token: string | null = null;
+let source: () => string | null = () => null;
+let exchangedFor: string | null = null;
 let trexToken: string | null = null;
 let exchange: Promise<string | null> | null = null;
 
-export function setAuthToken(t: string | null): void {
-  token = t;
+/** Reads the host token on every request, so a token the host refreshes is picked up. */
+export function setAuthTokenSource(get: () => string | null): void {
+  source = get;
+  exchangedFor = null;
   trexToken = null;
   exchange = null;
+}
+
+export function setAuthToken(t: string | null): void {
+  setAuthTokenSource(() => t);
+}
+
+function hostToken(): string | null {
+  const t = source() ?? null;
+  if (t !== exchangedFor) {
+    exchangedFor = t;
+    trexToken = null;
+    exchange = null;
+  }
+  return t;
 }
 
 function jwtPayload(t: string): Record<string, unknown> | null {
@@ -47,26 +64,54 @@ async function exchangeToken(t: string): Promise<string | null> {
 
 /** Resolve the token authHeaders() will send; await before any backend request. */
 export async function ensureAuthToken(): Promise<void> {
+  const token = hostToken();
   if (!token) return;
   const payload = jwtPayload(token);
   if (!payload || payload.aud === 'authenticated') return;
   if (trexToken && !expiresSoon(trexToken)) return;
-  if (!exchange) {
-    exchange = exchangeToken(token).finally(() => {
-      exchange = null;
-    });
+  const request = exchange ??= exchangeToken(token);
+  try {
+    const result = await request;
+    if (hostToken() !== token) throw new Error('Host identity changed');
+    if (exchange === request) trexToken = result;
+  } finally {
+    if (exchange === request) exchange = null;
   }
-  const p = exchange;
-  trexToken = (await p) ?? trexToken;
 }
 
 export function authHeaders(): Record<string, string> {
-  const t = trexToken ?? token;
+  const host = hostToken();
+  const t = trexToken ?? host;
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
-
-// The execution gateway accepts the original host bearer token.
+/**
+ * Headers carrying the host-provided token without the trex exchange.
+ * The /WebAPI, network-api and hades-api routes validate the host's OIDC token
+ * and reject trex-native (HS256) tokens — the inverse of the trex core
+ * endpoints above.
+ */
 export function hostAuthHeaders(): Record<string, string> {
-  return token ? { Authorization: 'Bearer ' + token } : {};
+  const token = hostToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export type HostRequest = (
+  operation: 'graphql' | 'cohorts' | 'cohort',
+  params?: Record<string, unknown>
+) => Promise<Response | undefined>;
+
+export function hostRequest(): HostRequest | undefined {
+  return (window as Window & { ohdsiRequest?: HostRequest }).ohdsiRequest;
+}
+
+// Older hosts still require a native bearer. A failed exchange cannot
+// silently turn a write into an anonymous request.
+export async function graphqlHeaders(): Promise<Record<string, string>> {
+  const before = hostToken();
+  await ensureAuthToken();
+  if (hostToken() !== before) throw new Error('Host identity changed');
+  const claims = before && jwtPayload(before);
+  if (claims && claims.aud !== 'authenticated' && !trexToken) throw new Error('Token exchange failed');
+  return { 'Content-Type': 'application/json', ...authHeaders() };
 }
