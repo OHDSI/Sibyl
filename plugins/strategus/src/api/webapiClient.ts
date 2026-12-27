@@ -1,8 +1,5 @@
-// Direct OHDSI WebAPI fallback for hosts whose messageBus does not serve the
-// 'data:request' cohorts resource. The /WebAPI routes validate the host's own
-// OIDC token (hostAuthHeaders); the trex-exchanged token is only tried as a
-// fallback for hosts wired the other way around.
-import { ensureAuthToken, authHeaders, hostAuthHeaders } from './authToken';
+// Cohort access belongs to WebAPI. A denial is final.
+import { hostRequest, hostAuthHeaders } from './authToken';
 
 export interface WebApiCohortListItem {
   id: number;
@@ -10,17 +7,19 @@ export interface WebApiCohortListItem {
   description?: string;
 }
 
-async function webapiFetch(path: string): Promise<Response> {
-  let resp = await fetch(`${location.origin}${path}`, { headers: hostAuthHeaders() });
-  if (resp.status === 401 || resp.status === 403) {
-    await ensureAuthToken();
-    resp = await fetch(`${location.origin}${path}`, { headers: authHeaders() });
-  }
-  return resp;
+async function webapiFetch(id?: number): Promise<Response> {
+  const request = hostRequest();
+  if (id !== undefined && (!Number.isSafeInteger(id) || id < 1)) throw new Error('Invalid cohort id');
+  const response = await (id === undefined ? request?.('cohorts') : request?.('cohort', { id }));
+  if (response !== undefined) return response;
+  const suffix = id === undefined ? '' : '/' + id;
+  return fetch(location.origin + '/WebAPI/cohortdefinition' + suffix, {
+    headers: hostAuthHeaders(), redirect: 'error',
+  });
 }
 
 export async function fetchCohortDefinitionList(): Promise<WebApiCohortListItem[]> {
-  const resp = await webapiFetch('/WebAPI/cohortdefinition');
+  const resp = await webapiFetch();
   if (!resp.ok) {
     throw new Error(`WebAPI cohort definition list failed: ${resp.status}`);
   }
@@ -38,7 +37,7 @@ export async function fetchCohortDefinitionList(): Promise<WebApiCohortListItem[
 
 /** Fetch a cohort definition's Circe expression as a JSON string. */
 export async function fetchCohortDefinitionExpression(id: number): Promise<string> {
-  const resp = await webapiFetch(`/WebAPI/cohortdefinition/${id}`);
+  const resp = await webapiFetch(id);
   if (!resp.ok) {
     throw new Error(`WebAPI cohort definition ${id} failed: ${resp.status}`);
   }

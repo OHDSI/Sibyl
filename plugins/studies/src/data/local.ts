@@ -1,4 +1,4 @@
-import { authHeaders, ensureAuthToken } from '../api/authToken';
+import { graphqlHeaders, hostRequest } from '../api/authToken';
 
 export interface LocalItem {
   id: string;
@@ -41,10 +41,10 @@ const LIST_DEFINITIONS = `query {
 }`;
 
 async function graphqlRequest<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  await ensureAuthToken();
-  const res = await fetch(GRAPHQL_ENDPOINT(), {
+  const hosted = await hostRequest()?.('graphql', { query, variables });
+  const res = hosted ?? await fetch(GRAPHQL_ENDPOINT(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    headers: await graphqlHeaders(),
     body: JSON.stringify({ query, variables }),
   });
   if (!res.ok) throw new Error(`graphql ${res.status}`);

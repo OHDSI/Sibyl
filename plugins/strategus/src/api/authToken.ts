@@ -69,14 +69,14 @@ export async function ensureAuthToken(): Promise<void> {
   const payload = jwtPayload(token);
   if (!payload || payload.aud === 'authenticated') return;
   if (trexToken && !expiresSoon(trexToken)) return;
-  if (!exchange) {
-    exchange = exchangeToken(token).finally(() => {
-      exchange = null;
-    });
+  const request = exchange ??= exchangeToken(token);
+  try {
+    const result = await request;
+    if (hostToken() !== token) throw new Error('Host identity changed');
+    if (exchange === request) trexToken = result;
+  } finally {
+    if (exchange === request) exchange = null;
   }
-  const p = exchange;
-  const exchanged = await p;
-  if (exchangedFor === token) trexToken = exchanged ?? trexToken;
 }
 
 export function authHeaders(): Record<string, string> {
@@ -94,4 +94,24 @@ export function authHeaders(): Record<string, string> {
 export function hostAuthHeaders(): Record<string, string> {
   const token = hostToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export type HostRequest = (
+  operation: 'graphql' | 'cohorts' | 'cohort',
+  params?: Record<string, unknown>
+) => Promise<Response | undefined>;
+
+export function hostRequest(): HostRequest | undefined {
+  return (window as Window & { ohdsiRequest?: HostRequest }).ohdsiRequest;
+}
+
+// Older hosts still require a native bearer. A failed exchange cannot
+// silently turn a write into an anonymous request.
+export async function graphqlHeaders(): Promise<Record<string, string>> {
+  const before = hostToken();
+  await ensureAuthToken();
+  if (hostToken() !== before) throw new Error('Host identity changed');
+  const claims = before && jwtPayload(before);
+  if (claims && claims.aud !== 'authenticated' && !trexToken) throw new Error('Token exchange failed');
+  return { 'Content-Type': 'application/json', ...authHeaders() };
 }

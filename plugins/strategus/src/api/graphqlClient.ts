@@ -2,16 +2,17 @@
 // Sends Authorization: Bearer <token> (set via setAuthToken from main.ts);
 // throws on a GraphQL `errors[]` payload. Mirrors the jobs plugin's
 // graphqlClient so the two stay interchangeable.
-import { authHeaders, ensureAuthToken } from './authToken';
+import { graphqlHeaders, hostRequest } from './authToken';
 
 export class GraphqlClient {
   constructor(private endpoint: string) {}
 
   async request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    await ensureAuthToken();
-    const resp = await fetch(this.endpoint, {
+    const hosted = new URL(this.endpoint, location.origin).href === defaultGraphqlEndpoint()
+      ? await hostRequest()?.('graphql', { query, variables }) : undefined;
+    const resp = hosted ?? await fetch(this.endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      headers: await graphqlHeaders(),
       body: JSON.stringify({ query, variables }),
     });
     if (!resp.ok && resp.status !== 400) throw new Error(`graphql ${resp.status}`);
