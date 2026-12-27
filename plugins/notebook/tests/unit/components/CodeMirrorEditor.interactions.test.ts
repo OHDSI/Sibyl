@@ -51,6 +51,23 @@ describe('CodeMirrorEditor interactions', () => {
     expect(emitted()['update:modelValue'].at(-1)).toEqual(['new'])
   })
 
+  it('leaves Shift+Enter to the notebook and still inserts a newline on Enter', () => {
+    render(CodeMirrorEditor, { props: { modelValue: 'x' } })
+    const view = mountedView()
+    view.dispatch({ selection: { anchor: 1 } })
+    const press = (shiftKey: boolean) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter', code: 'Enter', keyCode: 13, shiftKey, bubbles: true, cancelable: true,
+      })
+      view.contentDOM.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(press(true)).toBe(false)
+    expect(view.state.doc.toString()).toBe('x')
+    expect(press(false)).toBe(true)
+    expect(view.state.doc.toString()).toBe('x\n')
+  })
+
   it('switches language without discarding selection, theme or read-only mode', async () => {
     const { rerender } = render(CodeMirrorEditor, {
       props: {
