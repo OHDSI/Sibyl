@@ -46,7 +46,15 @@ test('real Prefect executes one synthetic study and returns a bound, verified ar
   }
   const network = process.env.SIBYL_TEST_NETWORK === 'true';
   const start = { ...ref, network, spec, datasetId, environment, idempotencyKey: crypto.randomUUID() };
-  const run = await request('', start);
+  let run = await request('', start);
+  // The deployment can briefly stop accepting runs after its first READY poll.
+  // Reconcile the same ledger entry and Prefect idempotency key, never submit a new study.
+  const runId = run.id;
+  for (let attempt = 0; attempt < 3 && run.failureStage === 'dispatch' && !run.externalId; attempt++) {
+    await wait(2000);
+    run = await request('/' + runId);
+    assert.equal(run.id, runId);
+  }
   assert.ok(run.externalId, run.error);
   console.log('Synthetic run', run.id, 'Prefect flow', run.externalId);
   assert.equal(await client.find(run.id), run.externalId);

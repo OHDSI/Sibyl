@@ -22,7 +22,14 @@ trap 'docker logs study-worker' EXIT
 export SIBYL_TEST_DATASET=site SIBYL_TEST_STUDY="$RUNNER_TEMP/study/study.zip"
 npm --prefix plugins/execution-api ci
 for attempt in {1..60}; do
-  if curl -fsS "$PREFECT_API_URL/deployments/name/sibyl-study/execute" | grep -q '"READY"'; then break; fi
+  if curl -fsS --max-time 5 "$PREFECT_API_URL/deployments/name/sibyl-study/execute" |
+    jq -e '.id and .status == "READY" and .paused == false' >/dev/null; then
+    break
+  fi
+  if (( attempt == 60 )); then
+    echo "::error::Prefect study deployment did not become ready"
+    exit 1
+  fi
   sleep 2
 done
 npm --prefix plugins/execution-api run test:prefect
