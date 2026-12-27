@@ -96,3 +96,16 @@ it('keeps legacy job progress and logs readable after capability fallback', asyn
   await click('Refresh');
   await vi.waitFor(() => expect(wrapper.text()).toContain('Cannot load legacy jobs (503)'));
 });
+
+it('loads legacy jobs from the root mount when the host sets its own proxy', async () => {
+  vi.stubGlobal('__networkPluginConfig', { proxyUrl: location.origin + '/network-api' });
+  const request = vi.fn(async () => Response.json({ jobs: [] }));
+  vi.stubGlobal('fetch', request);
+  try {
+    const { legacyJobs } = await import('../src/api/execution');
+    await expect(legacyJobs()).resolves.toEqual([]);
+    expect(request).toHaveBeenCalledWith('/hades-api/jobs', expect.any(Object));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

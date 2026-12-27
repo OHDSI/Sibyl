@@ -1,4 +1,5 @@
 import { executionClient } from '../../../../packages/study-package/src/index.ts';
+import { hadesPath } from '../../../../packages/study-package/src/host.ts';
 import { hostAuthHeaders } from './authToken';
 
 export const execution = executionClient(hostAuthHeaders);
@@ -13,7 +14,7 @@ export interface LegacyJob {
 }
 
 async function legacy<T>(path: string): Promise<T> {
-  const response = await fetch('/plugins/hades-api/hades-api/jobs' + path, { headers: hostAuthHeaders() });
+  const response = await fetch(hadesPath() + '/jobs' + path, { headers: hostAuthHeaders() });
   if (!response.ok) throw Error('Cannot load legacy jobs (' + response.status + ')');
   return response.json();
 }
