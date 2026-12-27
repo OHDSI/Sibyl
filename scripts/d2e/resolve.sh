@@ -32,8 +32,8 @@ for rev in $revisions; do
     git fetch --no-tags --depth=1 origin "$rev"
     published "$rev" "$tag"
   fi
-  git checkout --detach "$rev"
-  echo "DOCKER_TAG_NAME=$tag" >> "$GITHUB_ENV"
+  echo "revision=$rev" >> "$GITHUB_OUTPUT"
+  echo "tag=$tag" >> "$GITHUB_OUTPUT"
   echo "Testing $GITHUB_SHA with OHDSI/Data2Evidence@$rev ($tag)" >> "$GITHUB_STEP_SUMMARY"
   exit 0
 done

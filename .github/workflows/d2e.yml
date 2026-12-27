@@ -1,11 +1,24 @@
 name: D2E integration
 on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/d2e.yml'
       - 'scripts/d2e/**'
       - 'scripts/release/**'
+      - '.github/workflows/release.yml'
+      - 'packages/**'
+      - '.github/workflows/runner-integration.yml'
+      - '.github/workflows/execution.yml'
       - 'plugins/**'
       - 'execution/**'
       - 'docker/**'
@@ -13,6 +26,10 @@ on:
       - 'package*.json'
   workflow_dispatch:
     inputs:
+      full:
+        description: Run the complete D2E regression suite on a separate stack
+        type: boolean
+        default: true
       d2e_ref:
         description: D2E branch or commit
         default: develop
@@ -58,13 +75,15 @@ jobs:
           persist-credentials: false
       - name: Pack using the release pipeline
         run: |
-          GITHUB_REF_NAME=v0.0.0-rc.$GITHUB_RUN_ID node scripts/release/npm.mjs pack candidate "$RUNNER_TEMP/assets" _baseline
+          python3 scripts/execution/check-upstream.py _baseline
+          if [[ $GITHUB_REF_TYPE != tag ]]; then export GITHUB_REF_NAME=v0.0.0-rc.$GITHUB_RUN_ID; fi
+          node scripts/release/npm.mjs pack candidate "$RUNNER_TEMP/assets" _baseline
       - uses: actions/upload-artifact@v4
         with:
           name: d2e-candidate
           path: candidate/*.tgz
           compression-level: 0
-          retention-days: 2
+          retention-days: 7
           if-no-files-found: error
 
   science:
@@ -78,15 +97,43 @@ jobs:
     with:
       candidate: true
 
-  stack:
-    needs: candidate
+  resolve:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 15
+    outputs:
+      revision: ${{ steps.match.outputs.revision }}
+      tag: ${{ steps.match.outputs.tag }}
+    env:
+      D2E_REF: ${{ inputs.d2e_ref || 'develop' }}
+      D2E_TAG: ${{ inputs.d2e_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Data2Evidence
+          ref: ${{ env.D2E_REF }}
+          path: _d2e
+          fetch-depth: 30
+          persist-credentials: false
+      - run: python3 scripts/d2e/test_resolve.py
+      - id: match
+        run: bash scripts/d2e/resolve.sh
+
+  stack:
+    needs: [candidate, resolve]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON((inputs.full || github.event_name == 'schedule') && '["atlas","regression"]' || '["atlas"]') }}
     env:
       PORT: '41100'
       CADDY_HTTP_PORT: '0'
-      D2E_REF: ${{ inputs.d2e_ref || 'develop' }}
-      D2E_TAG: ${{ inputs.d2e_tag }}
+      DOCKER_TAG_NAME: ${{ needs.resolve.outputs.tag }}
     steps:
       - uses: jlumbroso/free-disk-space@v1.3.1
         with:
@@ -98,9 +145,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: OHDSI/Data2Evidence
-          ref: ${{ env.D2E_REF }}
+          ref: ${{ needs.resolve.outputs.revision }}
           path: _d2e
-          fetch-depth: 30
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -109,12 +155,24 @@ jobs:
         with:
           name: d2e-candidate
           path: candidate
-      - run: bash scripts/d2e/resolve.sh
       - run: bash scripts/d2e/stack.sh start
-      - run: bash scripts/d2e/browser.sh
+      - run: sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+      - run: bash scripts/d2e/browser.sh "${{ matrix.suite }}"
       - name: Verify worker compatibility, cancellation and rollback
+        if: matrix.suite == 'atlas'
         run: bash scripts/d2e/worker.sh
       - if: failure()
-        run: docker ps -a
+        run: |
+          mkdir -p diagnostics
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' | tee diagnostics/containers.txt
+          df -h > diagnostics/disk.txt
+          git -C _d2e rev-parse HEAD > diagnostics/d2e-revision.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2e-${{ matrix.suite }}-diagnostics
+          path: diagnostics/
+          if-no-files-found: ignore
+          retention-days: 3
       - if: always() && hashFiles('_d2e/scripts/dist/cli.js') != ''
         run: bash scripts/d2e/stack.sh stop

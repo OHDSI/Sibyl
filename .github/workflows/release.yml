@@ -45,8 +45,18 @@ jobs:
         if: github.event_name == 'push'
         run: node scripts/release/npm.mjs config >> "$GITHUB_OUTPUT"
 
-  build:
+  integration:
     needs: check
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/d2e.yml
+    with:
+      full: true
+
+  build:
+    needs: [check, integration]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -72,26 +82,12 @@ jobs:
           GROUP: ${{ matrix.group }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/release/images.sh
-      - uses: actions/setup-node@v4
+      - name: Reuse the eight tested npm distributions
         if: matrix.group == 'web'
+        uses: actions/download-artifact@v4
         with:
-          node-version: 22
-      - id: upstream
-        if: matrix.group == 'web'
-        run: echo "sha=$(jq -r .commit execution/upstream.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: matrix.group == 'web'
-        with:
-          repository: OHDSI/Data2Evidence
-          ref: ${{ steps.upstream.outputs.sha }}
-          path: _baseline
-          sparse-checkout: plugins/flows/_shared_flow_utils
-          persist-credentials: false
-      - name: Package and verify all eight distributions
-        if: matrix.group == 'web'
-        run: |
-          python3 scripts/execution/check-upstream.py _baseline
-          node scripts/release/npm.mjs pack release "$RUNNER_TEMP/assets" _baseline
+          name: d2e-candidate
+          path: release
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.group }}
