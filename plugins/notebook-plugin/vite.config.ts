@@ -115,6 +115,7 @@ export default defineConfig({
     // it is not installed for local/CI unit runs. Component tests resolve it to
     // minimal stubs instead. Production builds use the real package.
     alias: {
+      '@ohdsi/atlas-ui/style.css': path.resolve(__dirname, './tests/stubs/atlas-ui.css'),
       '@ohdsi/atlas-ui': path.resolve(__dirname, './tests/stubs/atlas-ui.ts'),
     },
   },
