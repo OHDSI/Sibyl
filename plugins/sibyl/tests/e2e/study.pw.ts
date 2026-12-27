@@ -42,6 +42,19 @@ async function mockStudies(page: Page, failFirstCreate = false) {
   return { rowId, creates, updates }
 }
 
+test('study controls use the Atlas primary color for checked and selected states', async ({ page }) => {
+  await mockStudies(page)
+  await page.goto(editor + 'new=1')
+  await page.getByText('Start blank instead').click()
+  const outcomes = page.locator('#sec-outcomes')
+  const primary = await page.locator('.text-primary').first().evaluate(el => getComputedStyle(el).color)
+  const checkbox = outcomes.getByRole('checkbox', { name: 'Detect on descendants' })
+  await checkbox.check()
+  await expect(outcomes.locator('.v-checkbox .v-icon').first()).toHaveCSS('color', primary)
+  await outcomes.locator('.v-select').click()
+  await expect(page.locator('.v-list-item--active').first()).toHaveCSS('color', primary)
+})
+
 test('a failed save retains edits and reopening a saved design performs no write', async ({ page }) => {
   const { rowId, creates, updates } = await mockStudies(page, true)
   await page.goto(editor + 'new=1')

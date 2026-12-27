@@ -35,34 +35,35 @@
         <template #item.label="{ item }">
           <AtlasTextField
             v-model="item.label"
+            class="window-label"
           />
         </template>
         <template #item.riskWindowStart="{ item }">
           <AtlasTextField
             v-model.number="item.riskWindowStart"
             type="number"
-            style="max-width: 80px"
+            class="window-days"
           />
         </template>
         <template #item.startAnchor="{ item }">
           <AtlasSelect
             v-model="item.startAnchor"
             :items="anchorOptions"
-            style="min-width: 140px"
+            class="window-anchor"
           />
         </template>
         <template #item.riskWindowEnd="{ item }">
           <AtlasTextField
             v-model.number="item.riskWindowEnd"
             type="number"
-            style="max-width: 80px"
+            class="window-days"
           />
         </template>
         <template #item.endAnchor="{ item }">
           <AtlasSelect
             v-model="item.endAnchor"
             :items="anchorOptions"
-            style="min-width: 140px"
+            class="window-anchor"
           />
         </template>
         <template #item.actions="{ index }">
@@ -119,34 +120,35 @@
               <template #item.label="{ item }">
                 <AtlasTextField
                   v-model="item.label"
+                  class="window-label"
                 />
               </template>
               <template #item.riskWindowStart="{ item }">
                 <AtlasTextField
                   v-model.number="item.riskWindowStart"
                   type="number"
-                  style="max-width: 80px"
+                  class="window-days"
                 />
               </template>
               <template #item.startAnchor="{ item }">
                 <AtlasSelect
                   v-model="item.startAnchor"
                   :items="anchorOptions"
-                  style="min-width: 140px"
+                  class="window-anchor"
                 />
               </template>
               <template #item.riskWindowEnd="{ item }">
                 <AtlasTextField
                   v-model.number="item.riskWindowEnd"
                   type="number"
-                  style="max-width: 80px"
+                  class="window-days"
                 />
               </template>
               <template #item.endAnchor="{ item }">
                 <AtlasSelect
                   v-model="item.endAnchor"
                   :items="anchorOptions"
-                  style="min-width: 140px"
+                  class="window-anchor"
                 />
               </template>
               <template #item.actions="{ index }">
@@ -195,34 +197,35 @@
             <template #item.label="{ item }">
               <AtlasTextField
                 v-model="item.label"
+                class="window-label"
               />
             </template>
             <template #item.riskWindowStart="{ item }">
               <AtlasTextField
                 v-model.number="item.riskWindowStart"
                 type="number"
-                style="max-width: 80px"
+                class="window-days"
               />
             </template>
             <template #item.startAnchor="{ item }">
               <AtlasSelect
                 v-model="item.startAnchor"
                 :items="anchorOptions"
-                style="min-width: 140px"
+                class="window-anchor"
               />
             </template>
             <template #item.riskWindowEnd="{ item }">
               <AtlasTextField
                 v-model.number="item.riskWindowEnd"
                 type="number"
-                style="max-width: 80px"
+                class="window-days"
               />
             </template>
             <template #item.endAnchor="{ item }">
               <AtlasSelect
                 v-model="item.endAnchor"
                 :items="anchorOptions"
-                style="min-width: 140px"
+                class="window-anchor"
               />
             </template>
             <template #item.actions="{ index }">
@@ -326,6 +329,11 @@ function removePlpWindow(idx: number) {
 </script>
 
 <style scoped>
+/* Keep the table scrollable instead of collapsing the day inputs. */
+.window-label { min-width: 160px; }
+.window-days { min-width: 100px; }
+.window-anchor { min-width: 168px; }
+
 :deep(.v-field__input) {
   padding-top: 4px;
   padding-bottom: 4px;

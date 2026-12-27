@@ -8,8 +8,9 @@
   import '@mdi/font/css/materialdesignicons.css'
   import '@ohdsi/atlas-ui/tokens.css'
   import { buildVuetifyOptions } from '@ohdsi/atlas-ui'
+  import { editorDefaults } from '/src/editorDefaults.ts'
   import StrategusApp from '/src/StrategusApp.vue'
 
   createApp(StrategusApp, { authContext: null, messageBus: null })
-    .use(createPinia()).use(createVuetify(buildVuetifyOptions())).mount('#editor')
+    .use(createPinia()).use(createVuetify({ ...buildVuetifyOptions(), defaults: editorDefaults() })).mount('#editor')
 </script>

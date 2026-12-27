@@ -89,6 +89,7 @@ const statusColor = computed(() => {
 
 <style scoped>
 .sidebar-item {
+  grid-template-columns: auto minmax(0, 1fr) auto;
   flex-shrink: 0;
   text-align: left;
   letter-spacing: normal;
