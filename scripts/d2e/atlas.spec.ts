@@ -4,6 +4,10 @@ import { acceptAtlasLicense } from "./fixtures"
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const overview = '/atlas/#/plugins/studies-plugin/'
 
+// ignoreHTTPSErrors alone does not cover Shinylive service worker registration.
+const spki = process.env.D2E_LOCAL_CERT_SPKI
+if (spki) test.use({ launchOptions: { args: [`--ignore-certificate-errors-spki-list=${spki}`] } })
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(240_000)
   await page.goto('/atlas/')
@@ -126,6 +130,7 @@ test('Network parcel lists a synthetic site study and Results retains a local im
   await page.reload()
   await button(page, 'Results').click()
   await button(page, 'Synthetic').click()
+  await expect(page.locator('iframe[title="Shiny application viewer"]')).toBeVisible({ timeout: 30_000 })
   // Check nested Shinylive content, excluding Atlas navigation in the parent.
   test.setTimeout(360_000)
   await expect.poll(async () => {

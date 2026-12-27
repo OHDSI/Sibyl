@@ -7,7 +7,13 @@ options=()
 args=()
 case "$suite" in
   atlas)
-    options=(-v "$PWD/scripts/d2e/atlas.spec.ts:/work/tests/sibyl.spec.ts:ro"
+    # Chromium validates service-worker scripts separately from page navigation.
+    # Trust only the disposable local Caddy certificate in the Atlas browser.
+    spki=$(openssl s_client -connect localhost:443 -servername localhost </dev/null 2>/dev/null |
+      openssl x509 -noout -pubkey | openssl pkey -pubin -outform der |
+      openssl dgst -sha256 -binary | openssl base64 -A)
+    options=(-e "D2E_LOCAL_CERT_SPKI=$spki"
+             -v "$PWD/scripts/d2e/atlas.spec.ts:/work/tests/sibyl.spec.ts:ro"
              -v "$PWD/plugins/results-viewer/examples/ohdsi-report-example-results.zip:/work/Synthetic.zip:ro")
     args=(-- tests/sibyl.spec.ts --workers=1 --retries=0 --max-failures=0)
     ;;
