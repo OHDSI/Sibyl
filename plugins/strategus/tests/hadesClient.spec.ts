@@ -1,5 +1,19 @@
-import { describe, it, expect, vi } from 'vitest';
-import { HadesClient } from '../src/api/hadesClient';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { HadesClient, defaultBase } from '../src/api/hadesClient';
+
+describe('strategus defaultBase', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [undefined, '/plugins/hades-api/hades-api'],
+    [{}, '/plugins/hades-api/hades-api'],
+    [{ proxyUrl: 'http://x/plugins/network-api' }, '/plugins/hades-api/hades-api'],
+    [{ proxyUrl: 'http://x/network-api' }, '/hades-api'],
+  ])('with host config %o uses %s', (config, path) => {
+    vi.stubGlobal('__networkPluginConfig', config);
+    expect(defaultBase()).toBe(location.origin + path);
+  });
+});
 
 describe('strategus HadesClient.execute', () => {
   it('POSTs spec + cdmSchema + envName and returns jobId', async () => {

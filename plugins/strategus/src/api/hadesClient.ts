@@ -1,4 +1,5 @@
 import type { HadesJob, HadesJobDetail, HadesEnv, RunRequest } from './types';
+import { hadesPath } from '../../../../packages/study-package/src/host.ts';
 import { hostAuthHeaders } from './authToken';
 
 export class HadesClient {
@@ -38,4 +39,4 @@ export class HadesClient {
   }
 }
 
-export const defaultBase = (): string => `${location.origin}/plugins/hades-api/hades-api`;
+export const defaultBase = (): string => location.origin + hadesPath();
