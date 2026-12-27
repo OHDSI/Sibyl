@@ -17,7 +17,7 @@ services:
       SIBYL_DISCOVERY_ENABLED: ${SIBYL_DISCOVERY_ENABLED:-false}
       SIBYL_DISCOVERY_ADMINS: ${SIBYL_DISCOVERY_ADMINS:-}
   prefect:
-    image: prefecthq/prefect:3.6.10-python3.12
+    image: prefecthq/prefect:3.9.9-python3.12
     environment:
       PREFECT_HOME: /state
       PREFECT_SERVER_ANALYTICS_ENABLED: "false"

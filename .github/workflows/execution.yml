@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          pip install pytest jsonschema prefect==3.6.10 importlib-metadata==8.7.0 fastapi==0.128.0
+          pip install pytest jsonschema prefect==3.9.9
           PYTHONPATH=execution:execution/cohort_discovery PREFECT_SERVER_ANALYTICS_ENABLED=false \
             python -m pytest -q execution/tests execution/cohort_discovery -m 'not integration'
       - uses: actions/checkout@v4

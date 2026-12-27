@@ -9,7 +9,7 @@ mkdir -p "$SIBYL_RESULTS_DIR"
 sudo chown 10001:"$(id -g)" "$SIBYL_RESULTS_DIR"
 sudo chmod 2750 "$SIBYL_RESULTS_DIR"
 docker run -d --name orchestration --network runner-ci \
-  -e PREFECT_SERVER_ANALYTICS_ENABLED=false prefecthq/prefect:3.6.10-python3.12 \
+  -e PREFECT_SERVER_ANALYTICS_ENABLED=false prefecthq/prefect:3.9.9-python3.12 \
   prefect server start --no-ui --host 0.0.0.0
 ip=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' orchestration)
 export PREFECT_API_URL="http://$ip:4200/api"
