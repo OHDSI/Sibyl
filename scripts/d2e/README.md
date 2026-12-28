@@ -49,3 +49,31 @@ npm publishing credentials. No branch protection changes are required.
 
 Run `python3 scripts/d2e/test_resolve.py` locally to check revision selection.
 Run the stack scripts only on disposable Linux runners with Docker.
+
+## Sibyl studies worker release
+
+The tag workflow stages the two native worker builds in GHCR and verifies
+the AMD64 and ARM64 child digests in the index. A staging tag is temporary
+in purpose and must never be used as a deployment pin. The version tag and
+npm publication wait for the integration suite. The suite uses the immutable
+index reference through D2E's existing canonical studies image override.
+No D2E pilot route or alias registration is required.
+
+* The synthetic runner job executes the worker's private HADES archive
+  against PostgreSQL and compares Strategus CSVs and all 100 cohort IDs.
+* Discovery runs the worker's packaged Bunny child against both fixture
+  databases and the local Relay. The suite runs on AMD64. Each architecture
+  independently runs offline entry point, wheel and Prefect import checks.
+* The stack job checks startup and history on the original worker, the
+  staged image and the original again. It records the private archive hashes
+  extracted from the image, the tested D2E commit and the Sibyl build in
+  studies-worker.json. Use this file alongside images.txt and SHA256SUMS.
+  The npm archives are distinct and cannot supply these hashes.
+
+For a rehearsal, dispatch D2E integration with full enabled and worker_image
+set to `ghcr.io/ohdsi/sibyl-d2e-studies-worker@sha256:<index-digest>`.
+Leave it empty for the existing npm overlay tests.
+This rehearsal does not publish or alter a running site. Failures block
+promotion. For a site rollback, drain the queue and restore the previous
+digest and configuration together. Scientific validation on site-specific
+databases and identity providers remains a separate operator responsibility.

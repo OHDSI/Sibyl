@@ -38,6 +38,7 @@ jobs:
           path: _baseline
           sparse-checkout: plugins/flows/_shared_flow_utils
           persist-credentials: false
+      - run: python3 scripts/release/test_worker.py
       - run: node --test scripts/release/npm.test.mjs
         env:
           BASELINE: _baseline
@@ -45,8 +46,89 @@ jobs:
         if: github.event_name == 'push'
         run: node scripts/release/npm.mjs config >> "$GITHUB_OUTPUT"
 
-  integration:
+  stage-worker:
     needs: check
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: execution/worker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: FLOW_VERSION=${{ needs.check.outputs.version }}
+          secrets: |
+            github_pat=${{ github.token }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: false
+          outputs: type=image,name=ghcr.io/ohdsi/sibyl-d2e-studies-worker,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=studies-${{ runner.arch }}
+      - env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: echo "$DIGEST" > ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worker-digest-${{ matrix.arch }}
+          path: ${{ matrix.arch }}
+          if-no-files-found: error
+
+  worker-index:
+    needs: stage-worker
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.index.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: worker-digest-*
+          merge-multiple: true
+          path: digests
+      - id: index
+        run: bash scripts/release/worker-index.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-worker
+          path: release/images-worker.txt
+          if-no-files-found: error
+
+  integration:
+    needs: [check, worker-index]
     if: github.event_name == 'push'
     permissions:
       contents: read
@@ -54,6 +136,7 @@ jobs:
     uses: ./.github/workflows/d2e.yml
     with:
       full: true
+      worker_image: ${{ needs.worker-index.outputs.image }}
 
   build:
     needs: [check, integration]
@@ -96,7 +179,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [check, build]
+    needs: [check, build, worker-index]
     runs-on: ubuntu-24.04
     environment: npm
     permissions:
@@ -115,6 +198,11 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      - name: Check image inventory and tested worker digest
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          TESTED_WORKER: ${{ needs.worker-index.outputs.image }}
+        run: python3 scripts/release/validate-images.py
       - name: Publish public npm tarballs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPMJS }}
@@ -128,8 +216,6 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          cat release/images-*.txt > release/images.txt
-          test "$(wc -l < release/images.txt)" -eq 5
           while read -r ref; do
             docker buildx imagetools create --prefer-index=false --tag "${ref%@*}:$VERSION" "$ref"
           done < release/images.txt
@@ -139,9 +225,9 @@ jobs:
           CHANNEL: ${{ needs.check.outputs.channel }}
         run: |
           cd release
-          sha256sum *.tgz images.txt > SHA256SUMS
+          sha256sum *.tgz images.txt studies-worker.json > SHA256SUMS
           args=()
           if [[ "$CHANNEL" == next ]]; then args+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${args[@]}" \
-            --notes "Linux AMD64 images are listed in images.txt. Execution features require separate scientific validation before production use." \
-            *.tgz images.txt SHA256SUMS
+            --notes "images.txt lists immutable image references. The D2E studies worker supports Linux AMD64 and ARM64. Other images support Linux AMD64. Execution features require separate scientific validation before production use." \
+            *.tgz images.txt studies-worker.json SHA256SUMS

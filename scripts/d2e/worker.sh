@@ -15,7 +15,16 @@ docker pull "$base"
 docker run --rm --network none -v "$PWD/$worker:/test:ro" \
   -e PREFECT_SERVER_ANALYTICS_ENABLED=false --entrypoint /opt/worker/.pixi/envs/default/bin/python \
   "$base" /test/test_prefect.py
-docker build -f scripts/d2e/worker.Dockerfile --build-arg D2E_WORKER="$base" -t sibyl-studies:ci "$context"
+if [[ -n ${SIBYL_WORKER_IMAGE:-} ]]; then
+  bash scripts/d2e/pull-worker.sh
+  candidate_image=$SIBYL_WORKER_IMAGE
+  docker run --rm --network none --entrypoint cat "$candidate_image" /app/sibyl/pins.json \
+    | jq -e --arg ref "$candidate_image" --arg rev "$(git -C _d2e rev-parse HEAD)" \
+        --arg source "$GITHUB_SHA" '. + {image: $ref, d2e: $rev, sibyl: $source}' > studies-worker.json
+else
+  candidate_image=sibyl-studies:ci
+  docker build -f scripts/d2e/worker.Dockerfile --build-arg D2E_WORKER="$base" -t "$candidate_image" "$context"
+fi
 export COMPOSE_PROFILES=studies
 cd _d2e
 cli() { ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node scripts/dist/cli.js -e -v develop -c ./docker-compose-ci.yml -s alp-dataflow-gen-worker-studies "$@"; }
@@ -35,7 +44,7 @@ trap 'cli stop' EXIT
 export SIBYL_STUDIES_WORKER_IMAGE=$base
 verify_worker
 before=$(snapshot)
-for image in sibyl-studies:ci "$base"; do
+for image in "$candidate_image" "$base"; do
   cli stop
   export SIBYL_STUDIES_WORKER_IMAGE=$image
   verify_worker

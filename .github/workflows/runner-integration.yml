@@ -2,6 +2,9 @@ name: Scientific runner integration
 on:
   workflow_call:
     inputs:
+      worker_image:
+        type: string
+        default: ""
       candidate:
         type: boolean
         default: false
@@ -136,6 +139,18 @@ jobs:
           }
           replay /repo/_baseline/plugins/flows --original
           replay /candidate
+      - name: Replay the staged studies image against the native R reference
+        if: inputs.worker_image != ''
+        env:
+          SIBYL_WORKER_IMAGE: ${{ inputs.worker_image }}
+          WORKER_PULL_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/d2e/pull-worker.sh
+          docker run --rm --network runner-ci --tmpfs /tmp:exec \
+            -e CDM_USER=synthetic -e CDM_PASSWORD=ci-only \
+            -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/site:/site:ro" \
+            -v "$RUNNER_TEMP/study:/study:ro" -v runner-data:/output:ro \
+            --entrypoint python3 "$SIBYL_WORKER_IMAGE" /repo/scripts/d2e/replay-worker.py
       - name: Exercise Prefect dispatch, replay, cancellation and Network conversion
         run: bash scripts/execution/managed-ci.sh
       - name: Check the packaged viewer in Chromium
