@@ -29,36 +29,11 @@
           {{ store.description }}
         </p>
       </div>
-      <div class="d-flex gap-2 mt-1">
-        <AtlasButton
-          variant="ghost"
-          size="sm"
-          prepend-icon="mdi-import"
-          @click="triggerImport"
-        >
-          Import JSON
-        </AtlasButton>
-        <AtlasButton
-          variant="primary"
-          size="sm"
-          prepend-icon="mdi-export"
-          @click="store.activePanel = 'export'"
-        >
-          Export
-        </AtlasButton>
-      </div>
     </div>
 
-    <!-- Hidden file input for import (triggered by Import JSON button) -->
-    <input
-      ref="fileInput"
-      type="file"
-      accept=".json"
-      aria-label="Import JSON analysis specification file"
-      style="display: none"
-      @change="handleFileImport"
-    >
-
+    <p role="status" class="text-body-2">
+      {{ validation.canExport.value ? 'Ready to run' : 'Review the sections that need input before running this study.' }}
+    </p>
     <!-- Study Design section -->
     <div class="section-label text-overline text-medium-emphasis mt-4 mb-2">
       Study Design
@@ -72,12 +47,10 @@
         sm="6"
         lg="4"
       >
-        <OverviewCard
-          :icon="card.icon"
-          :icon-color="card.iconColor"
+        <AtlasSummaryCard class="overview-tile"
           :title="card.title"
           :description="card.description"
-          :status="card.status"
+          :status="readiness(card.status)"
           @click="card.anchor ? goToDesignSection(card.anchor) : store.activePanel = card.panel"
         />
       </AtlasCol>
@@ -86,7 +59,7 @@
     <!-- Enabled Modules section -->
     <template v-if="enabledModules.length > 0">
       <div class="section-label text-overline text-medium-emphasis mt-4 mb-2">
-        Enabled Modules
+        Enabled Modules ({{ enabledModules.length }})
       </div>
       <AtlasRow dense>
         <AtlasCol
@@ -96,92 +69,58 @@
           sm="6"
           lg="4"
         >
-          <OverviewCard
-            :icon="mod.icon"
-            :icon-color="mod.iconColor"
+          <AtlasSummaryCard class="overview-tile"
             :title="mod.title"
             :description="mod.description"
-            :status="mod.status"
+            :status="readiness(mod.status)"
             @click="goToModuleSection(mod.anchor)"
           />
         </AtlasCol>
       </AtlasRow>
     </template>
 
-    <!-- Disabled Modules section -->
-    <template v-if="disabledModules.length > 0">
-      <div class="section-label text-overline text-medium-emphasis mt-4 mb-2">
-        Disabled Modules
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <AtlasChip
-          v-for="mod in disabledModules"
-          :key="mod.panel"
-          size="sm"
-          :prepend-icon="mod.icon"
-          tone="neutral"
-          class="disabled-chip"
-          @click="goToModuleSection(mod.anchor)"
-        >
-          {{ mod.title }}
-        </AtlasChip>
-      </div>
-    </template>
-
-    <!-- Import error snackbar -->
-    <AtlasSnackbar
-      v-model="importError"
-      :timeout="4000"
-      severity="danger"
-      :text="importErrorMessage"
-      location="bottom"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { AtlasAlert, AtlasButton, AtlasRow, AtlasCol, AtlasChip, AtlasSnackbar } from '@ohdsi/atlas-ui';
+import { computed, nextTick } from 'vue';
+import { AtlasAlert, AtlasSummaryCard, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useValidation } from '../store/validation';
-import { importSpec } from '../services/SpecDeserializer';
 import { getPreset } from '../services/StudyTypePresets';
-import type { AnalysisSpecification } from '../models/AnalysisSpec';
 import type { SidebarItem } from '../models/Validation';
-import OverviewCard from './OverviewCard.vue';
+import { readiness } from './readiness';
 
 const store = useStrategusStore();
 const validation = useValidation();
 
 const studyTypePreset = computed(() => store.studyType ? getPreset(store.studyType) : null);
 
-const fileInput = ref<HTMLInputElement | null>(null);
-const importError = ref(false);
-const importErrorMessage = ref('');
-
 // ── Design cards ──────────────────────────────────────────────────────────────
 
 function goToDesignSection(anchorId: string) {
   store.activePanel = 'study';
   // wait for next tick so the panel renders before scrolling
-  setTimeout(() => {
-    document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 50);
+  void nextTick(() => {
+    const target = document.getElementById(anchorId);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 function goToModuleSection(anchorId: string) {
   store.activePanel = 'modules';
-  setTimeout(() => {
-    document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 50);
+  void nextTick(() => {
+    const target = document.getElementById(anchorId);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 const designCards = computed(() => [
   {
     panel: 'study' as SidebarItem,
     anchor: 'sec-setup',
-    icon: 'mdi-information-outline',
-    iconColor: 'primary',
     title: 'Setup',
     description: setupDescription.value,
     status: validation.statusFor('setup'),
@@ -189,8 +128,6 @@ const designCards = computed(() => [
   {
     panel: 'study' as SidebarItem,
     anchor: 'sec-cohorts',
-    icon: 'mdi-account-group',
-    iconColor: 'success',
     title: 'Cohorts',
     description: cohortDescription.value,
     status: validation.statusFor('cohorts'),
@@ -198,8 +135,6 @@ const designCards = computed(() => [
   {
     panel: 'study' as SidebarItem,
     anchor: 'sec-comparisons',
-    icon: 'mdi-compare-horizontal',
-    iconColor: 'accent',
     title: 'Comparisons',
     description: comparisonDescription.value,
     status: validation.statusFor('comparisons'),
@@ -207,8 +142,6 @@ const designCards = computed(() => [
   {
     panel: 'study' as SidebarItem,
     anchor: 'sec-outcomes',
-    icon: 'mdi-target',
-    iconColor: 'error',
     title: 'Outcomes',
     description: outcomeDescription.value,
     status: validation.statusFor('outcomes'),
@@ -216,8 +149,6 @@ const designCards = computed(() => [
   {
     panel: 'study' as SidebarItem,
     anchor: 'sec-tar',
-    icon: 'mdi-clock-outline',
-    iconColor: 'warning',
     title: 'Time-at-Risk',
     description: tarDescription.value,
     status: validation.statusFor('tar'),
@@ -261,15 +192,15 @@ const tarDescription = computed(() => {
 // ── Module definitions ────────────────────────────────────────────────────────
 
 const allModuleDefinitions = [
-  { panel: 'cohortDiagnostics', anchor: 'sec-cohortDiagnostics', icon: 'mdi-stethoscope', title: 'Cohort Diagnostics', moduleName: 'CohortDiagnostics', iconColor: 'info' },
-  { panel: 'characterization', anchor: 'sec-characterization', icon: 'mdi-chart-bar', title: 'Characterization', moduleName: 'Characterization', iconColor: 'success' },
-  { panel: 'cohortIncidence', anchor: 'sec-cohortIncidence', icon: 'mdi-chart-timeline-variant', title: 'Cohort Incidence', moduleName: 'CohortIncidence', iconColor: 'primary' },
-  { panel: 'cohortMethod', anchor: 'sec-cohortMethod', icon: 'mdi-scale-balance', title: 'Cohort Method', moduleName: 'CohortMethod', iconColor: 'error' },
-  { panel: 'sccs', anchor: 'sec-sccs', icon: 'mdi-swap-horizontal', title: 'SCCS', moduleName: 'SCCS', iconColor: 'orange' },
-  { panel: 'plp', anchor: 'sec-plp', icon: 'mdi-brain', title: 'Prediction', moduleName: 'PLP', iconColor: 'accent' },
-  { panel: 'plpValidation', anchor: 'sec-plpValidation', icon: 'mdi-check-decagram-outline', title: 'PLP Validation', moduleName: 'PLPValidation', iconColor: 'success' },
-  { panel: 'treatmentPatterns', anchor: 'sec-treatmentPatterns', icon: 'mdi-swap-vertical', title: 'Treatment Patterns', moduleName: 'TreatmentPatterns', iconColor: 'primary' },
-  { panel: 'evidenceSynthesis', anchor: 'sec-evidenceSynthesis', icon: 'mdi-chart-scatter-plot', title: 'Evidence Synthesis', moduleName: 'EvidenceSynthesis', iconColor: 'info' },
+  { panel: 'cohortDiagnostics', anchor: 'sec-cohortDiagnostics', title: 'Cohort Diagnostics', moduleName: 'CohortDiagnostics' },
+  { panel: 'characterization', anchor: 'sec-characterization', title: 'Characterization', moduleName: 'Characterization' },
+  { panel: 'cohortIncidence', anchor: 'sec-cohortIncidence', title: 'Cohort Incidence', moduleName: 'CohortIncidence' },
+  { panel: 'cohortMethod', anchor: 'sec-cohortMethod', title: 'Cohort Method', moduleName: 'CohortMethod' },
+  { panel: 'sccs', anchor: 'sec-sccs', title: 'SCCS', moduleName: 'SCCS' },
+  { panel: 'plp', anchor: 'sec-plp', title: 'Prediction', moduleName: 'PLP' },
+  { panel: 'plpValidation', anchor: 'sec-plpValidation', title: 'PLP Validation', moduleName: 'PLPValidation' },
+  { panel: 'treatmentPatterns', anchor: 'sec-treatmentPatterns', title: 'Treatment Patterns', moduleName: 'TreatmentPatterns' },
+  { panel: 'evidenceSynthesis', anchor: 'sec-evidenceSynthesis', title: 'Evidence Synthesis', moduleName: 'EvidenceSynthesis' },
 ] as const;
 
 const enabledModules = computed(() =>
@@ -283,52 +214,8 @@ const enabledModules = computed(() =>
     }))
 );
 
-const disabledModules = computed(() =>
-  allModuleDefinitions.filter(
-    (m) => !store.isModuleEnabled(m.moduleName as Parameters<typeof store.isModuleEnabled>[0])
-  )
-);
-
-// ── Import ────────────────────────────────────────────────────────────────────
-
-function triggerImport() {
-  fileInput.value?.click();
-}
-
-function handleFileImport(event: Event) {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const text = e.target?.result as string;
-      const json = JSON.parse(text) as AnalysisSpecification;
-      importSpec(json, store);
-    } catch {
-      importErrorMessage.value = 'Failed to import: invalid JSON or unrecognized format.';
-      importError.value = true;
-    } finally {
-      // Reset so the same file can be re-imported if needed
-      target.value = '';
-    }
-  };
-  reader.onerror = () => {
-    importErrorMessage.value = 'Failed to read file.';
-    importError.value = true;
-    target.value = '';
-  };
-  reader.readAsText(file);
-}
 </script>
 
 <style scoped>
-.section-label {
-  letter-spacing: 0.1em;
-}
-
-.disabled-chip {
-  cursor: pointer;
-}
+.overview-tile { width: 100%; height: 100%; }
 </style>

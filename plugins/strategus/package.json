@@ -24,7 +24,7 @@
     "reports:refresh": "vitest run tests/round-trip-deep.spec.ts tests/fidelity-guard.spec.ts && node -e \"require('node:fs').cpSync('coverage/round-trip', 'tests/__diff_reports__', { recursive: true })\""
   },
   "dependencies": {
-    "@ohdsi/atlas-ui": "^0.1.0-20260605045838-e3c7c92",
+    "@ohdsi/atlas-ui": "0.0.0-next.52248122827.1.g90c93c10",
     "pinia": "^2.1.0",
     "vue": "^3.4.0",
     "vuetify": "^3.5.0",

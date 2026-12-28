@@ -94,7 +94,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   const currentRowId = ref<string | null>(null);
   const savedFingerprint = ref<string | null>(null);
   const dirty = computed(() => mode.value === 'editor' && savedFingerprint.value !== fingerprint(buildPayload()));
-  let version: string | undefined;
+  const lastSavedAt = ref<string>();
   const saving = ref(false);
   // Only the latest navigation may hydrate the shared editor.
   let openGeneration = 0;
@@ -194,7 +194,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     if (typeof def.name === 'string' && def.name) strategus.studyName = def.name;
     if (typeof def.description === 'string') strategus.description = def.description;
 
-    version = def.updatedAt;
+    lastSavedAt.value = def.updatedAt;
     currentRowId.value = rowId;
     savedFingerprint.value = fingerprint(buildPayload());
     mode.value = 'editor';
@@ -204,7 +204,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
     draftId.value = crypto.randomUUID();
     openGeneration++;
     currentRowId.value = null;
-    version = undefined;
+    lastSavedAt.value = undefined;
     savedFingerprint.value = null;
     mode.value = 'editor';
   }
@@ -212,13 +212,13 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
   function closeEditor(): void {
     openGeneration++;
     currentRowId.value = null;
-    version = undefined;
+    lastSavedAt.value = undefined;
     savedFingerprint.value = null;
     mode.value = 'list';
   }
 
   async function revisionPatch(gql: GraphqlClient, id: string) {
-    if (!version) return {};
+    if (!lastSavedAt.value) return {};
     type Definition = { allNotebookAnalysisDefinitions: { nodes: ServerDefinition[] } };
     const withVersion = getDefinition('revisionNumber');
     let data: Definition;
@@ -230,7 +230,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
       data = await gql.request<Definition>(GET_DEFINITION, { id });
     }
     const row = data.allNotebookAnalysisDefinitions.nodes[0];
-    if (!row || row.deletedAt || row.updatedAt !== version) {
+    if (!row || row.deletedAt || row.updatedAt !== lastSavedAt.value) {
       throw Error('Another editor changed this study. Export your changes before reopening.');
     }
     return row.revisionNumber === undefined ? {} : { revisionNumber: row.revisionNumber };
@@ -261,7 +261,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
         : verify((await gql.request<{createNotebookAnalysisDefinition: Mutation}>(CREATE_DEFINITION,
           { name, description, spec })).createNotebookAnalysisDefinition);
       if (generation !== openGeneration) throw Error('The open study changed');
-      version = row.updatedAt;
+      lastSavedAt.value = row.updatedAt;
       currentRowId.value = row.rowId;
       savedFingerprint.value = sent;
       if (sent !== fingerprint(buildPayload())) throw Error('New edits remain unsaved');
@@ -304,6 +304,7 @@ export const useStudiesStore = defineStore('strategus-studies', () => {
 
   return {
     draftId,
+    lastSavedAt,
     dirty,
     saving,
     mode,

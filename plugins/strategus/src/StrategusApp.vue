@@ -143,11 +143,4 @@ onMounted(() => {
     goToStudiesOverview();
   }
 });
-function warnOnReload(event: BeforeUnloadEvent) {
-  if (!studiesStore.dirty) return;
-  event.preventDefault();
-  event.returnValue = true;
-}
-onMounted(() => window.addEventListener('beforeunload', warnOnReload));
-onUnmounted(() => window.removeEventListener('beforeunload', warnOnReload));
 </script>

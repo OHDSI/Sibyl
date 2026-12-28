@@ -51,24 +51,15 @@
         />
       </template>
     </AtlasDataTable>
-    <div
-      v-else
-      class="empty-state-compact"
-    >
-      No cohorts yet.
+    <AtlasEmptyState v-else inline class="mb-2" title="No cohorts yet." :hint="'Choose a cohort and assign its role.'">
+      <template #actions>
+        <AtlasButton variant="secondary" size="sm" icon="mdi-plus" @click="showAddDialog = true">Add Cohort</AtlasButton>
+      </template>
+    </AtlasEmptyState>
+    <div v-if="store.cohorts.length" class="d-flex justify-end mb-2">
+      <AtlasButton variant="secondary" size="sm" icon="mdi-plus" @click="showAddDialog = true">Add Cohort</AtlasButton>
     </div>
 
-    <div class="d-flex justify-end mb-2">
-      <AtlasButton
-        variant="tonal"
-        tone="primary"
-        size="sm"
-        prepend-icon="mdi-plus"
-        @click="showAddDialog = true"
-      >
-        Add Cohort
-      </AtlasButton>
-    </div>
 
     <!-- CohortPicker Dialog -->
     <CohortPicker
@@ -329,7 +320,7 @@
 
 <script setup lang="ts">
 import { ref, computed, inject } from 'vue';
-import { AtlasDataTable, AtlasDialog, AtlasButton, AtlasIconButton, AtlasSelect, AtlasCheckbox, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
+import { AtlasDataTable, AtlasEmptyState, AtlasDialog, AtlasButton, AtlasIconButton, AtlasSelect, AtlasCheckbox, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
 import { syncOutcomeEntry } from '../commands/outcomes';
 import { useStrategusStore } from '../store/useStrategusStore';
 import type { CohortEntry, CohortRole, CohortSubsetDefinition, CohortSubsetOperator } from '../store/useStrategusStore';

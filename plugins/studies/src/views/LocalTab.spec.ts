@@ -38,7 +38,7 @@ describe('LocalTab', () => {
     expect(text).toContain('NB one');
     expect(text).toContain('Study one');
     expect(text).toContain('Notebook');
-    expect(text).toContain('Strategus');
+    expect(text).toContain('Study Builder');
   });
 
   it('navigates via the message bus on row click, not window.location', async () => {

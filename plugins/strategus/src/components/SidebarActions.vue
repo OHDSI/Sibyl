@@ -1,14 +1,25 @@
 <template>
   <div class="sidebar-actions">
-    <div class="sidebar-actions__row">
-      <AtlasButton size="sm" :loading="saving" :disabled="!store.studyName.trim()" @click="onSave">Save</AtlasButton>
-      <AtlasButton size="sm" variant="ghost" :disabled="!validation.canExport.value" @click="runOpen = true">Run</AtlasButton>
-      <AtlasButton v-if="canSubmitToNetwork" size="sm" variant="ghost" @click="submitOpen = true">Submit</AtlasButton>
-    </div>
-    <div class="sidebar-actions__row">
-      <AtlasButton size="sm" variant="ghost" tone="danger" :disabled="!studies.currentRowId" @click="confirmOpen = true">Delete</AtlasButton>
-      <span class="sidebar-actions__state" :class="{ 'is-error': stateError }">{{ stateText }}</span>
-    </div>
+    <AtlasActionToolbar overflow-label="More study actions">
+      <template #actions>
+        <AtlasButton size="sm" :loading="saving" :disabled="!store.studyName.trim()" @click="onSave">Save</AtlasButton>
+        <AtlasButton size="sm" variant="secondary" :disabled="!validation.canExport.value" @click="runOpen = true">Run</AtlasButton>
+      </template>
+      <template #overflow>
+        <AtlasList>
+          <AtlasListItem @click="fileInput?.click()">Import JSON</AtlasListItem>
+          <AtlasListItem v-if="canSubmitToNetwork" @click="submitOpen = true">Submit</AtlasListItem>
+          <AtlasListItem class="text-error" :aria-disabled="!studies.currentRowId" :disabled="!studies.currentRowId" @click="confirmOpen = true">Delete study</AtlasListItem>
+        </AtlasList>
+      </template>
+    </AtlasActionToolbar>
+    <AtlasFileInput ref="fileInput" accept=".json" aria-label="Import JSON analysis specification file" hidden @change="handleFileImport" />
+    <AtlasUnsavedChangesDialog :model-value="!!pendingImport" title="Replace the study design?"
+      stay-label="Cancel" discard-label="Replace design" @cancel="pendingImport = null" @discard="applyImport">
+      This replaces the current configuration, including any unsaved edits. Your study name and dates will be kept.
+    </AtlasUnsavedChangesDialog>
+    <AtlasSnackbar v-model="importError" :timeout="4000" severity="danger" :text="importErrorMessage" />
+    <span class="sidebar-actions__state" :class="{ 'is-error': stateError }">{{ stateText }}</span>
     <RunAnalysisDialog :open="runOpen" :spec="spec" @close="runOpen = false" @submitted="onRun" />
     <SubmitToNetworkDialog :open="submitOpen" @close="submitOpen = false" @submitted="onNetworkSubmitted" />
     <AtlasSnackbar v-model="snack" :timeout="3000" :text="snackText" severity="success" location="bottom" />
@@ -25,7 +36,9 @@
 <script setup lang="ts">
 import { runKey } from '../../../../packages/study-package/src/browser.ts';
 import { ref, computed, onMounted, watch } from 'vue';
-import { AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
+import { importSpec } from '../services/SpecDeserializer';
+import type { AnalysisSpecification } from '../models/AnalysisSpec';
+import { AtlasFileInput, AtlasUnsavedChangesDialog, AtlasActionToolbar, AtlasList, AtlasListItem, AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import RunAnalysisDialog from './RunAnalysisDialog.vue';
 import SubmitToNetworkDialog from './SubmitToNetworkDialog.vue';
 import { useStrategusStore } from '../store/useStrategusStore';
@@ -89,10 +102,42 @@ function onNetworkSubmitted() {
   snackText.value = 'Submitted to network';
   snack.value = true;
 }
+const fileInput = ref<{ click(): void } | null>(null);
+const importError = ref(false);
+const importErrorMessage = ref('');
+const pendingImport = ref<AnalysisSpecification | null>(null);
+
+function applyImport() {
+  if (!pendingImport.value) return;
+  try {
+    importSpec(pendingImport.value, store);
+  } catch {
+    importErrorMessage.value = 'Unrecognized study specification.';
+    importError.value = true;
+  } finally {
+    pendingImport.value = null;
+  }
+}
+
+async function handleFileImport(event: Event) {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+  target.value = '';
+  try {
+    const spec = JSON.parse(await file.text());
+    if (!Array.isArray(spec?.sharedResources) || !Array.isArray(spec?.moduleSpecifications)) {
+      throw Error('Invalid study specification');
+    }
+    pendingImport.value = spec;
+  } catch {
+    importErrorMessage.value = 'Could not read a study specification from this JSON file.';
+    importError.value = true;
+  }
+}
 </script>
 <style scoped>
 .sidebar-actions { padding: 8px 10px; border-top: 1px solid rgba(var(--v-theme-on-surface), .06); display:flex; flex-direction:column; gap:6px; }
-.sidebar-actions__row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .sidebar-actions__state { font-size:11px; color: rgba(var(--v-theme-on-surface), .5); }
 .sidebar-actions__state.is-error { color:rgb(var(--v-theme-error)); }
 </style>
