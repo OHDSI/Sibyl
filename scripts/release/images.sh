@@ -26,7 +26,8 @@ case "$GROUP" in
     node --test docker/pythia.test.mjs
     ;;
   runner)
-    publish_image sibyl-runner -f execution/docker/Dockerfile --network none
+    publish_image sibyl-runner -f execution/docker/Dockerfile \
+      --secret id=github_pat,env=GH_TOKEN
     publish_image sibyl-study -f execution/managed/Dockerfile --target study \
       --build-arg "RUNNER_IMAGE=$registry/sibyl-runner@$digest"
     ;;

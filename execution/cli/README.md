@@ -25,10 +25,10 @@ Each execution creates a unique work schema and drops only that schema on normal
 
 ## Container
 
-Build at the repository root on Linux AMD64 with Docker BuildKit. Installation uses a verified upstream image digest and copies its scientific environment. The container invokes R directly. No study files, site settings or credentials are included in the build context.
+Build at the repository root on Linux AMD64 with Docker BuildKit. The builder restores the Sibyl Pixi and R locks over the network. Optionally pass `--secret id=github_pat,env=GITHUB_TOKEN` to raise GitHub download limits. Runner installation and smoke checks run offline. The container invokes R directly. No study files, site settings or credentials are included in the build context.
 
 ```sh
-docker build --network none -t sibyl-runner:local -f execution/docker/Dockerfile .
+docker build -t sibyl-runner:local -f execution/docker/Dockerfile .
 ```
 
 In a separate directory, put study.zip in study/, and site.yml and postgresql.jar in site/. Use the driver path /site/postgresql.jar and a database hostname reachable from the container. Make output/ writable by UID 10001 and make the inputs readable by that user. Limit network access to the site database. Supply the credential variables from the environment.
