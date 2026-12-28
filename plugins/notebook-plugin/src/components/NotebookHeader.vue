@@ -24,6 +24,7 @@
 
     <div class="notebook-header__actions">
       <AtlasButton variant="secondary" :disabled="!props.activeId" @click="emit('export')">Export</AtlasButton>
+      <AtlasButton variant="secondary" :disabled="!props.hasResults" @click="emit('download')">Download outputs</AtlasButton>
       <AtlasButton variant="secondary" @click="emit('import')">Import</AtlasButton>
       <AtlasButton variant="secondary" @click="emit('create')">New</AtlasButton>
       <AtlasButton
@@ -59,6 +60,7 @@ const props = defineProps<{
   notebooks: NotebookSummary[]
   activeId: string | null
   canSave: boolean
+  hasResults?: boolean
   dirty?: boolean
   readOnly?: boolean
 }>()
@@ -71,6 +73,7 @@ const emit = defineEmits<{
   (e: 'delete'): void
   (e: 'import'): void
   (e: 'export'): void
+  (e: 'download'): void
   (e: 'synced'): void
   (e: 'feedback', type: 'success' | 'error' | 'warning', message: string): void
 }>()

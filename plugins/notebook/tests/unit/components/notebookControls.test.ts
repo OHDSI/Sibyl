@@ -271,3 +271,24 @@ it('replaces the expanded preview with fresh output when a cell runs again', asy
   expect(view.get('pre').text()).toBe('fresh result')
   expect(screen.queryByRole('button', { name: /Show less|Show more/ })).toBeNull()
 })
+
+it('loads another document without reporting edits or retaining undo history', async () => {
+  const { api, change } = setup([createMarkdownCell('Old')])
+  api.addCell('code')
+  change.mockClear()
+  api.setNotebookData({ metadata: {}, cells: [createMarkdownCell('New')] })
+  await nextTick()
+  expect(change).not.toHaveBeenCalled()
+  expect(api.canUndo()).toBe(false)
+  expect(api.canRedo()).toBe(false)
+  api.undo()
+  expect(api.getNotebookData().cells[0].source).toBe('New')
+})
+
+it('inserts a cell in a gap and supports undo', async () => {
+  const { api, view } = setup([createMarkdownCell('First'), createMarkdownCell('Last')])
+  await view.get('[aria-label="Insert after cell 1"] button').trigger('click')
+  expect(api.getNotebookData().cells).toMatchObject([{ source: 'First' }, { language: 'python' }, { source: 'Last' }])
+  api.undo()
+  expect(api.getNotebookData().cells).toHaveLength(2)
+})
