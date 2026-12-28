@@ -80,3 +80,14 @@ Only after approval, publish the exact tested R archive and both scoped flow tar
 - Linux AMD64, PostgreSQL 17 and the extracted pinned runtime passed the synthetic 100-person Cohort Generator comparison in native R, CLI, the runner container, Prefect and both the upstream and staged kernel functions. Both generator R scripts returned all 100 expected members. The kernel test supplies trusted connection details directly. It does not exercise D2E identity services. DatabaseConnector emitted a Java library version warning during the kernel checks.
 - Local Prefect and the API adapter passed duplicate dispatch, interrupted publication, cancellation before execution and Network conversion. The ledger used PGlite. The discovery test used the pinned Bunny child, PostgreSQL and a loopback Relay stub. Two deliveries produced one response. DuckDB availability and PostgreSQL demographic and generic distribution checks also passed.
 - Browser tests used synthetic services. The packaged viewer test verifies the transport to the iframe. Full Shiny rendering, live Trex, Central/S3, D2E worker provisioning and rollback, crash recovery, supported scientific modules beyond this fixture, the complete Compose stack, ARM64 and independent signoff remain open gates.
+
+### Private process worker archives
+
+Run `python3 execution/build/package.py --worker --output dist --version 0.2.0`
+from the repository root to write private, unscoped packages to `dist/worker/`.
+This mode needs no D2E checkout. Install the base image's d2e-flow-client
+wheel into the Python environment that imports the flow before running
+`execution/build/verify.py`. Discovery uses the HADES parent interpreter for
+database access and a separate Bunny child. Keep these archives out of npm.
+The existing `--d2e` release path continues to bundle the shared utilities
+for deployments that lack a wheel.

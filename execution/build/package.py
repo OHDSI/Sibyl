@@ -41,24 +41,31 @@ def build(group, d2e, output, version, unscoped=False):
         assets["SibylRunner/R/prepared.R"] = (
             ROOT / "SibylRunner/R/prepared.R"
         ).read_bytes()
-    archive = subprocess.check_output(
-        [
-            "git",
-            "-C",
-            d2e,
-            "archive",
-            PIN,
-            "LICENSE",
-            "plugins/flows/__init__.py",
-            "plugins/flows/_shared_flow_utils",
-        ]
-    )
-    with tarfile.open(fileobj=io.BytesIO(archive)) as original:
-        for member in original:
-            if member.isfile():
-                assets[member.name.removeprefix("plugins/flows/")] = (
-                    original.extractfile(member).read()
-                )
+    if d2e is None:
+        # The process worker installs the base image's wheel in its own
+        # interpreter. A local _shared_flow_utils would shadow that install.
+        package["private"] = True
+        assets["__init__.py"] = b""
+        assets["LICENSE"] = (ROOT.parent / "LICENSE").read_bytes()
+    else:
+        archive = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                d2e,
+                "archive",
+                PIN,
+                "LICENSE",
+                "plugins/flows/__init__.py",
+                "plugins/flows/_shared_flow_utils",
+            ]
+        )
+        with tarfile.open(fileobj=io.BytesIO(archive)) as original:
+            for member in original:
+                if member.isfile():
+                    assets[member.name.removeprefix("plugins/flows/")] = (
+                        original.extractfile(member).read()
+                    )
     assets["NOTICE.md"] = (ROOT / "NOTICE.md").read_bytes()
     package["files"] = sorted({key.split("/")[0] for key in assets})
     assets["package.json"] = json.dumps(package, indent=2).encode()
@@ -78,11 +85,16 @@ def build(group, d2e, output, version, unscoped=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--d2e", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--d2e", help="D2E checkout for self-contained npm packages")
+    mode.add_argument("--worker", action="store_true", help="Private archives for a wheel-equipped worker")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", default="0.1.0-rc.1")
     parser.add_argument("--unscoped", action="store_true", help="Use public npm names")
     args = parser.parse_args()
+    if args.worker:
+        args.output = args.output / "worker"
+        args.unscoped = True
     args.output.mkdir(parents=True, exist_ok=True)
     for group in ("hades", "cohort_discovery"):
         print(build(group, args.d2e, args.output, args.version, args.unscoped))
