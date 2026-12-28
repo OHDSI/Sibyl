@@ -19,6 +19,7 @@
     "build:pkg": "OUT_DIR=dist vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:r": "Rscript tests/r/rD2EFlowRun.test.R",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "vue-tsc --noEmit"
