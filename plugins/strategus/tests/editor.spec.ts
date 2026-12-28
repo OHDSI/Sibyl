@@ -170,6 +170,52 @@ describe('study sidebar', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
   });
 
+  async function selectJson(contents: string) {
+    const input = root.querySelector<HTMLInputElement>('.sidebar-actions input[type=file]')!;
+    const file = new File([contents], 'study.json', { type: 'application/json' });
+    Object.defineProperty(file, 'text', { value: async () => contents });
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await nextTick();
+  }
+
+  it('waits for confirmation and preserves the name and dates when replacing a design', async () => {
+    seedCohorts();
+    store.studyName = 'Existing draft';
+    store.studyStartDate = '2025-01-01';
+    store.studyEndDate = '2025-12-31';
+    await render(SidebarNav);
+    const emptyDesign = JSON.stringify({ sharedResources: [], moduleSpecifications: [] });
+    await selectJson(emptyDesign);
+    expect(dialog().textContent).toContain('Replace the study design?');
+    await clickAction(dialog(), 'Cancel');
+    expect(store.cohorts.map(c => c.cohortId)).toEqual([12, 47]);
+    await selectJson(emptyDesign);
+    await clickAction(dialog(), 'Replace design');
+    expect(store.cohorts).toEqual([]);
+    expect(store.studyName).toBe('Existing draft');
+    expect(store.studyStartDate).toBe('2025-01-01');
+    expect(store.studyEndDate).toBe('2025-12-31');
+  });
+
+  it.each(['{', '{"sharedResources":[]}'])('rejects invalid JSON input %s before replacing the draft', async contents => {
+    seedCohorts();
+    await render(SidebarNav);
+    await selectJson(contents);
+    expect(document.body.textContent).toContain('Could not read a study specification from this JSON file.');
+    expect(store.cohorts.map(c => c.cohortId)).toEqual([12, 47]);
+  });
+
+  it('keeps the draft when the confirmed specification contains an invalid module', async () => {
+    seedCohorts();
+    await render(SidebarNav);
+    await selectJson(JSON.stringify({ sharedResources: [], moduleSpecifications: [{}] }));
+    await clickAction(dialog(), 'Replace design');
+    expect(document.body.textContent).toContain('Unrecognized study specification.');
+    expect(store.cohorts.map(c => c.cohortId)).toEqual([12, 47]);
+  });
+
   it('blocks execution when risk windows or cohorts become invalid', async () => {
     seedCohorts();
     store.studyName = 'Incidence';
