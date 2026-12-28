@@ -1,0 +1,57 @@
+name: D2E studies worker
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/studies-worker.yml'
+      - 'execution/worker/**'
+      - 'execution/build/package.py'
+      - 'execution/hades/**'
+      - 'execution/cohort_discovery/**'
+      - 'execution/adapters/d2e/**'
+      - 'execution/SibylRunner/R/prepared.R'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python execution/worker/pack.py 0.0.0-ci
+          python execution/worker/test_candidate.py
+          python execution/worker/test_canonical.py
+          python execution/worker/deployment.py
+      - name: Verify registration and cancellation on disposable Prefect
+        env:
+          PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+        run: |
+          python -m pip install prefect==3.9.9
+          python execution/worker/test_prefect.py
+  worker:
+    needs: contracts
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: execution/worker/Dockerfile
+          secrets: |
+            github_pat=${{ github.token }}
+          cache-from: type=gha,scope=studies-${{ runner.arch }}
+          cache-to: type=gha,scope=studies-${{ runner.arch }},mode=max,ignore-error=true

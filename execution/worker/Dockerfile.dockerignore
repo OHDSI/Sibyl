@@ -1,0 +1,14 @@
+**
+!LICENSE
+!execution/NOTICE.md
+!execution/SibylRunner/R/prepared.R
+!execution/build/package.py
+!execution/adapters/d2e/__init__.py
+!execution/worker/*.py
+!execution/worker/*.sh
+!execution/hades/*
+!execution/cohort_discovery/*
+**/.pixi
+**/__pycache__
+**/.env*
+**/node_modules
