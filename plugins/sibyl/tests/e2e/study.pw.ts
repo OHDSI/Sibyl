@@ -281,3 +281,23 @@ test('prefect submission saves the reviewed specification once and retries the s
   })
   expect(starts[1]).toEqual(starts[0])
 })
+
+test('the study menu opens the Atlas JSON picker and cancel preserves the draft', async ({ page }) => {
+  await mockStudies(page)
+  await page.goto(editor + 'new=1')
+  await page.getByText('Start blank instead').click()
+  const name = page.locator('#sec-setup input').first()
+  await name.fill('Draft before import')
+  await page.getByRole('button', { name: 'More study actions' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Import JSON', { exact: true }).click()
+  await (await chooser).setFiles({
+    name: 'example.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ sharedResources: [], moduleSpecifications: [] })),
+  })
+  const dialog = page.getByRole('dialog', { name: 'Replace the study design?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).not.toBeVisible()
+  await expect(name).toHaveValue('Draft before import')
+})

@@ -13,7 +13,7 @@
         </AtlasList>
       </template>
     </AtlasActionToolbar>
-    <input ref="fileInput" type="file" accept=".json" aria-label="Import JSON analysis specification file" hidden @change="handleFileImport">
+    <AtlasFileInput ref="fileInput" accept=".json" aria-label="Import JSON analysis specification file" hidden @change="handleFileImport" />
     <AtlasUnsavedChangesDialog :model-value="!!pendingImport" title="Replace the study design?"
       stay-label="Cancel" discard-label="Replace design" @cancel="pendingImport = null" @discard="applyImport">
       This replaces the current configuration, including any unsaved edits. Your study name and dates will be kept.
@@ -38,7 +38,7 @@ import { runKey } from '../../../../packages/study-package/src/browser.ts';
 import { ref, computed, onMounted, watch } from 'vue';
 import { importSpec } from '../services/SpecDeserializer';
 import type { AnalysisSpecification } from '../models/AnalysisSpec';
-import { AtlasUnsavedChangesDialog, AtlasActionToolbar, AtlasList, AtlasListItem, AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
+import { AtlasFileInput, AtlasUnsavedChangesDialog, AtlasActionToolbar, AtlasList, AtlasListItem, AtlasButton, AtlasDialog, AtlasSnackbar } from '@ohdsi/atlas-ui';
 import RunAnalysisDialog from './RunAnalysisDialog.vue';
 import SubmitToNetworkDialog from './SubmitToNetworkDialog.vue';
 import { useStrategusStore } from '../store/useStrategusStore';
@@ -102,7 +102,7 @@ function onNetworkSubmitted() {
   snackText.value = 'Submitted to network';
   snack.value = true;
 }
-const fileInput = ref<HTMLInputElement | null>(null);
+const fileInput = ref<{ click(): void } | null>(null);
 const importError = ref(false);
 const importErrorMessage = ref('');
 const pendingImport = ref<AnalysisSpecification | null>(null);
