@@ -10,7 +10,6 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = json.loads((ROOT / "upstream.json").read_text())["commit"]
 
 
 def build(group, d2e, output, version, unscoped=False):
@@ -54,7 +53,7 @@ def build(group, d2e, output, version, unscoped=False):
                 "-C",
                 d2e,
                 "archive",
-                PIN,
+                json.loads((ROOT / "upstream.json").read_text())["commit"],
                 "LICENSE",
                 "plugins/flows/__init__.py",
                 "plugins/flows/_shared_flow_utils",

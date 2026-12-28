@@ -1,4 +1,6 @@
 import os
+import time
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from deployment import ARCHIVES, PACKAGES, api, check_canonical, register_all, verify
@@ -48,10 +50,23 @@ def test_registration():
         register_all("process-pool", 1)
         assert ids() == before
         for dep in before:
-            run = api(
-                f"/deployments/{dep}/create_flow_run",
-                {"tags": ["synthetic"], "enforce_parameter_schema": False},
-            )
+            # The ephemeral server can briefly return 503 during startup.
+            # Reuse the idempotency key if it persisted a run before replying.
+            for attempt in range(4):
+                try:
+                    run = api(
+                        f"/deployments/{dep}/create_flow_run",
+                        {
+                            "tags": ["synthetic"],
+                            "enforce_parameter_schema": False,
+                            "idempotency_key": f"test-{dep}",
+                        },
+                    )
+                    break
+                except HTTPError as error:
+                    if error.code != 503 or attempt == 3:
+                        raise
+                    time.sleep(2 ** attempt)
             assert run["deployment_id"] == dep
             api(
                 f"/flow_runs/{run['id']}/set_state",
