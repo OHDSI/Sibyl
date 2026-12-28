@@ -2,6 +2,9 @@ name: Execution contracts and flow packages
 on:
   workflow_call:
     inputs:
+      worker_image:
+        type: string
+        default: ""
       candidate:
         type: boolean
         default: false
@@ -104,3 +107,16 @@ jobs:
             -e TEST_CDM_USER -e TEST_CDM_PASSWORD -e PGPORT \
             --entrypoint /opt/discovery/.pixi/envs/bunny/bin/python sibyl-discovery:ci \
             /repo/execution/tests/reference/relay.py
+      - name: Check discovery from the staged worker with the same synthetic databases
+        if: inputs.worker_image != ''
+        env:
+          SIBYL_WORKER_IMAGE: ${{ inputs.worker_image }}
+          WORKER_PULL_TOKEN: ${{ github.token }}
+          TEST_CDM_USER: postgres
+          TEST_CDM_PASSWORD: synthetic
+          PGPORT: '5432'
+        run: |
+          bash scripts/d2e/pull-worker.sh
+          docker run --rm --network host -v "$PWD:/repo:ro" \
+            -e TEST_CDM_USER -e TEST_CDM_PASSWORD -e PGPORT \
+            --entrypoint python3 "$SIBYL_WORKER_IMAGE" /repo/scripts/d2e/replay-worker.py discovery

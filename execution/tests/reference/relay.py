@@ -77,7 +77,7 @@ with (
                     "generate_series(1,100) AS people(i)", "range(1,101) AS people(i)"
                 )
             )
-    group = Path(__file__).resolve().parents[2] / "cohort_discovery"
+    group = Path(os.environ.get("TEST_DISCOVERY_GROUP", Path(__file__).resolve().parents[2] / "cohort_discovery"))
     task["collection"] = "ds-test"
     subprocess.run(
         [
@@ -134,7 +134,7 @@ with (
         subprocess.run(
             [sys.executable, "-m", "cohort_discovery_plugin.bunny_runner"],
             env=env,
-            cwd=Path(__file__).resolve().parents[2] / "cohort_discovery",
+            cwd=group,
             check=True,
             timeout=60,
         )
