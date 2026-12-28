@@ -5,3 +5,9 @@
 !execution/SibylRunner/man/*.Rd
 !execution/SibylRunner/R/*.R
 !execution/cli/sibyl-runner
+!execution/hades/pyproject.toml
+!execution/hades/pixi.lock
+!execution/hades/renv.lock
+!execution/hades/renv.aarch64.lock
+!execution/hades/setup_r.sh
+!execution/hades/rprofile_java.R

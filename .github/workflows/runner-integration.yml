@@ -18,6 +18,9 @@ on:
       - 'execution/docker/Dockerfile*'
       - 'execution/environments/**'
       - 'execution/hades/*.lock'
+      - 'execution/hades/pyproject.toml'
+      - 'execution/hades/setup_r.sh'
+      - 'execution/hades/rprofile_java.R'
       - 'execution/hades/strategus_plugin/patch_treatment_patterns.R'
       - 'execution/tests/reference/**'
       - 'packages/results-package/**'
@@ -30,13 +33,23 @@ permissions:
 jobs:
   synthetic-cdm:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
-      - name: Build the runner without access to site settings
+      - name: Check runner patch
         run: |
           cmp execution/hades/strategus_plugin/patch_treatment_patterns.R execution/SibylRunner/inst/patch_treatment_patterns.R
-          docker build --network none -t sibyl-runner:local -f execution/docker/Dockerfile .
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: execution/docker/Dockerfile
+          tags: sibyl-runner:local
+          load: true
+          secrets: |
+            github_pat=${{ github.token }}
+          cache-from: type=gha,scope=sibyl-science
+          cache-to: type=gha,scope=sibyl-science,mode=max,ignore-error=true
       - name: Check the R package offline
         run: |
           docker run --rm --network none -v "$PWD/execution/SibylRunner:/src:ro" \
