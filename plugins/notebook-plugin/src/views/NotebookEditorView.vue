@@ -18,6 +18,8 @@
       @delete="deleteOpen = true"
       @import="triggerImport"
       @export="exportNotebook"
+      :has-results="!!activeId && outputCells.length > 0"
+      @download="downloadOutputs"
       @synced="reloadActive"
       @feedback="showFeedback"
     />
@@ -466,14 +468,28 @@ async function onFileChange(event: Event): Promise<void> {
   }
 }
 
+const outputCells = computed(() => current.value.cells.flatMap((cell, index) =>
+  cell.type === 'code' && cell.outputs.length ? [{ cell: index + 1, outputs: cell.outputs }] : [],
+))
+
+function downloadOutputs(): void {
+  const doc = activeNotebook.value
+  if (!doc || !outputCells.value.length) return
+  downloadJson(JSON.stringify(outputCells.value, null, 2), doc.name + '-outputs.json')
+}
+
 function exportNotebook(): void {
   const doc = activeNotebook.value
   if (!doc) return
-  const blob = new Blob([serializeIpynb(current.value)], { type: 'application/json' })
+  downloadJson(serializeIpynb(current.value), doc.name + '.ipynb')
+}
+
+function downloadJson(content: string, filename: string): void {
+  const blob = new Blob([content], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${doc.name}.ipynb`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
@@ -529,7 +545,7 @@ onUnmounted(() => {
   justify-content: center;
 }
 .notebook-editor__card {
-  overflow: auto;
+  min-width: 0;
 }
 .notebook-editor__file {
   display: none;

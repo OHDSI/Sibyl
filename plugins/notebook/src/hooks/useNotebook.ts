@@ -35,6 +35,7 @@ export interface NotebookActions {
   appendCellOutput: (cellId: CellId, output: CodeCellData['outputs'][number]) => void
   setCellLanguage: (cellId: CellId, language: CellLanguage) => void
   setCellExecutionCount: (cellId: CellId, count: number | null) => void
+  loadNotebook: (notebook: NotebookData) => void
   setNotebook: (notebook: NotebookData) => void
 }
 
@@ -252,6 +253,13 @@ export function useNotebook(options: UseNotebookOptions = {}): UseNotebookReturn
     setCellExecutionState,
     appendCellOutput,
     setCellExecutionCount,
+    // Replacing the document is a navigation event. Undo must stay within it.
+    loadNotebook(data) {
+      notebook.value = data
+      selectedCellId.value = null
+      past.value = []
+      future.value = []
+    },
     setNotebook,
   }
 
