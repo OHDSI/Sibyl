@@ -37,6 +37,15 @@ import SidebarNav from './SidebarNav.vue';
      :deep() only pierces direct descendants of the scoped component;
      slotted content rendered by sibling Vue components is out of scope. -->
 <style>
+.strategus-detail .module-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .strategus-detail .module-checks { grid-template-columns: 1fr; }
+}
+
 /* Page header — match the compact AtlasPageShell title (26px light) */
 .strategus-detail h1.text-h4 { font-size: 26px !important; font-weight: 300 !important; line-height: 1.2; letter-spacing: 0.01em; color: rgb(var(--v-theme-primary)); }
 .strategus-detail .text-subtitle-1 { font-size: 14px !important; font-weight: 400; color: rgba(var(--v-theme-on-surface), .62); }

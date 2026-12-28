@@ -296,10 +296,12 @@ async function handleBack(): Promise<void> {
 }
 
 .sidebar-nav__anchors {
+  flex-shrink: 0;
   padding: 0 0 2px;
 }
 
 .sidebar-nav__anchor {
+  grid-template-columns: auto minmax(0, 1fr) auto;
   width: 100%;
   padding-inline: 24px 12px;
   text-align: left;
@@ -308,6 +310,7 @@ async function handleBack(): Promise<void> {
 }
 .sidebar-nav__anchor :deep(.v-btn__content) {
   width: 100%;
+  gap: 6px;
   min-width: 0;
 }
 .sidebar-nav__anchor-label {

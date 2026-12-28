@@ -32,7 +32,7 @@
         </h3>
         <AtlasDivider />
         <div class="card-body">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+          <div class="module-checks">
             <AtlasCheckbox
               v-model="store.characterizationSettings.includeTimeToEvent"
               label="Time-to-event"

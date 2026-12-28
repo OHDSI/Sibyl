@@ -1,7 +1,9 @@
+// The host can ship a different Atlas build with different Vue scope IDs.
+import '@ohdsi/atlas-ui/style.css';
 import { h, createApp } from 'vue';
 import { setAuthTokenSource } from './api/authToken';
 import { createPinia } from 'pinia';
-import { buildVuetifyOptions } from '@ohdsi/atlas-ui';
+import { editorDefaults } from './editorDefaults';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi';
 import singleSpaVue from 'single-spa-vue';
@@ -62,16 +64,6 @@ export interface PluginProps {
   };
 }
 
-// Read host's shared Vuetify config if available; otherwise use minimal fallback.
-// The host exposes its actual `buildVuetifyOptions()` output on window so the
-// plugin's components inherit the same density, rounding, and variant defaults
-// without hand-mirroring (which would silently drift if the host's theme changed).
-function getSharedDefaults() {
-  const config = typeof window === 'undefined' ? undefined
-    : (window as Window & { __atlasUiConfig?: ReturnType<typeof buildVuetifyOptions> }).__atlasUiConfig;
-  return config?.defaults ?? buildVuetifyOptions().defaults;
-}
-
 const vuetify = createVuetify({
   theme: false as never,  // host's CSS already provides theme via :root tokens
   icons: {
@@ -79,7 +71,7 @@ const vuetify = createVuetify({
     aliases,
     sets: { mdi },
   },
-  defaults: getSharedDefaults(),
+  defaults: editorDefaults(),
 });
 
 const vueLifecycles = singleSpaVue({

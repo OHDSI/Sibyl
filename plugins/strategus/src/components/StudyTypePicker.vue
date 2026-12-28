@@ -1,6 +1,7 @@
 <template>
   <AtlasDialog
     :model-value="modelValue"
+    content-class="strategus-study-picker"
     eyebrow="NEW STUDY"
     title="Choose a study type"
     subtitle="Pick a typical OHDSI study. It pre-selects the right modules and defaults — you can change anything afterward."
@@ -47,7 +48,16 @@ function choose(id: StudyTypeId | null) {
 </script>
 
 <style scoped>
-.study-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+:global(.strategus-study-picker .atlas-dialog__actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: rgb(var(--v-theme-surface));
+  border-top: 1px solid rgba(var(--v-theme-on-surface), .12);
+  flex-wrap: wrap;
+}
+
+.study-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .study-type-card-wrapper { cursor: pointer; }
 .study-type-card { height: 100%; }
 .study-type-card__label { font-weight: 600; color: rgb(var(--v-theme-primary)); margin-bottom: 4px; }
