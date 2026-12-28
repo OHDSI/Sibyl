@@ -289,7 +289,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyDown))
 
 defineExpose({
   getNotebookData: () => notebook.value,
-  setNotebookData: (newData: NotebookData) => actions.setNotebook(newData),
+  setNotebookData: (newData: NotebookData) => actions.loadNotebook(newData),
   addCell: actions.addCell,
   deleteCell: actions.deleteCell,
   moveCell: actions.moveCell,
@@ -323,6 +323,7 @@ defineExpose({
 <template>
   <div :class="cn('atlas-notebook flex flex-col gap-3', props.class)" :style="themeStyle">
     <NotebookToolbar
+      class="notebook-sticky-toolbar"
       v-if="showToolbar && !readOnly"
       :kernel-status="effectiveStatus"
       :is-executing="isExecuting"
@@ -381,24 +382,36 @@ defineExpose({
           class="flex flex-col gap-2"
         >
           <template #item="{ element: cell, index }">
-            <SortableCell
-              :cell="cell"
-              :is-selected="selectedCellId === cell.id"
-              :show-line-numbers="showLineNumbers"
-              :read-only="readOnly"
-              :kernel-ready="kernelReady"
-              :use-virtualization="useVirtualization"
-              :can-move-up="index > 0"
-              :can-move-down="index < notebook.cells.length - 1"
-              @select="handleSelectCell(cell.id)"
-              @update-source="(source) => actions.updateCellSource(cell.id, source)"
-              @run="runCell(cell.id)"
-              @delete="actions.deleteCell(cell.id)"
-              @move-up="handleMoveCell(cell.id, 'up')"
-              @move-down="handleMoveCell(cell.id, 'down')"
-              @duplicate="handleDuplicateCell(cell.id)"
-              @change-language="(lang) => actions.setCellLanguage(cell.id, lang)"
-            />
+            <div>
+              <SortableCell
+                :cell="cell"
+                :is-selected="selectedCellId === cell.id"
+                :show-line-numbers="showLineNumbers"
+                :read-only="readOnly"
+                :kernel-ready="kernelReady"
+                :use-virtualization="useVirtualization"
+                :can-move-up="index > 0"
+                :can-move-down="index < notebook.cells.length - 1"
+                @select="handleSelectCell(cell.id)"
+                @update-source="(source) => actions.updateCellSource(cell.id, source)"
+                @run="runCell(cell.id)"
+                @delete="actions.deleteCell(cell.id)"
+                @move-up="handleMoveCell(cell.id, 'up')"
+                @move-down="handleMoveCell(cell.id, 'down')"
+                @duplicate="handleDuplicateCell(cell.id)"
+                @change-language="(lang) => actions.setCellLanguage(cell.id, lang)"
+              />
+              <div v-if="!readOnly && index < notebook.cells.length - 1"
+                class="flex justify-center gap-2" role="group" :aria-label="`Insert after cell ${index + 1}`">
+                <AtlasButton v-for="language in (['python', 'r'] as const)" :key="language"
+                  variant="ghost" size="xs" @click="actions.addCell('code', index + 1, language)">
+                  + {{ language === 'r' ? 'R' : 'Python' }}
+                </AtlasButton>
+                <AtlasButton variant="ghost" size="xs" @click="actions.addCell('markdown', index + 1)">
+                  + Markdown
+                </AtlasButton>
+              </div>
+            </div>
           </template>
         </draggable>
 
@@ -447,5 +460,14 @@ defineExpose({
   width: 28px;
   height: 28px;
   padding: 0;
+}
+</style>
+
+<style scoped>
+.notebook-sticky-toolbar {
+  position: sticky;
+  top: var(--notebook-toolbar-offset, 0);
+  z-index: 5;
+  background-color: var(--color-background, rgb(var(--v-theme-surface)));
 }
 </style>

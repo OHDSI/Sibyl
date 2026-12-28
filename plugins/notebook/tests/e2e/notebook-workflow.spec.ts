@@ -49,3 +49,16 @@ test('undo and redo restore deleted source via keyboard shortcuts', async ({ pag
   await page.keyboard.press('ControlOrMeta+y')
   await expect(page.locator('.cm-content')).toHaveText(['mean(c(1, 3))'])
 })
+
+test('inserts between cells, keeps Run All visible and hides insertion when read-only', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 360 })
+  await openNotebook(page, 'mixed')
+  const gap = page.getByRole('group', { name: 'Insert after cell 1' })
+  await gap.getByRole('button', { name: '+ Python' }).click()
+  await expect(page.locator('.cm-content')).toHaveText(['print(6 * 7)', '', 'mean(c(1, 3))'])
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Run All' })).toBeInViewport()
+  await openNotebook(page, 'read-only')
+  await expect(gap).toHaveCount(0)
+})

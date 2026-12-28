@@ -271,3 +271,15 @@ it('exports the latest draft and outputs for offline recovery after a failed sav
   expect(editor.text()).toContain('Unsaved')
   expect(fetch).toHaveBeenCalledOnce()
 })
+
+it('downloads the latest outputs separately from code and metadata', async () => {
+  const { edit, click } = await open()
+  await edit()
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:outputs')
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await click('Download outputs')
+  const blob = create.mock.calls[0][0] as Blob
+  expect(JSON.parse(await blob.text())).toEqual([{ cell: 1, outputs: [{ type: 'stream', name: 'stdout', text: '42' }] }])
+  expect(download.mock.contexts[0].download).toBe('Study-outputs.json')
+})
