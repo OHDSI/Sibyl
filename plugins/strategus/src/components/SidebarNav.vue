@@ -17,12 +17,15 @@
       <div class="sidebar-nav__study-name text-truncate">
         {{ store.studyName.trim() || 'Untitled Study' }}
       </div>
-      <div class="sidebar-nav__draft-badge text-caption text-medium-emphasis">
-        {{ studiesStore.currentRowId && !studiesStore.dirty ? 'SAVED' : 'UNSAVED' }}
-      </div>
+      <AtlasSaveStatus :state="saveState" :label="saveLabel" :saved-at="studiesStore.lastSavedAt" :timestamp="timestamp" />
     </div>
 
+    <AtlasUnsavedChangesDialog :model-value="showDialog" title="Discard unsaved changes?"
+      stay-label="Stay" discard-label="Discard changes" @cancel="cancelLeave" @discard="confirmLeave">
+      Give this study a name and save it before leaving to keep your changes.
+    </AtlasUnsavedChangesDialog>
     <div class="sidebar-nav__body">
+      <SidebarItem icon="mdi-view-dashboard-outline" label="Study summary" panel="overview" />
       <!-- Study Design section -->
       <SidebarItem
         icon="mdi-pencil-ruler"
@@ -125,7 +128,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { AtlasButton, AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
+import { AtlasSaveStatus, AtlasUnsavedChangesDialog, useLeaveConfirmation, AtlasButton, AtlasIcon, AtlasTooltip, AtlasSwitch } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import { useStudiesStore } from '../store/useStudiesStore';
 import { useValidation } from '../store/validation';
@@ -170,7 +173,7 @@ const designAnchors = computed<DesignAnchor[]>(() => {
     { id: 'sec-setup', label: 'Setup', key: 'setup' },
     { id: 'sec-cohorts', label: 'Cohorts', key: 'cohorts' },
     { id: 'sec-comparisons', label: 'Comparisons', key: 'comparisons' },
-    { id: 'sec-outcomes', label: 'Outcomes & NC', key: 'outcomes' },
+    { id: 'sec-outcomes', label: 'Outcomes & negative controls', key: 'outcomes' },
     { id: 'sec-tar', label: 'Time-at-Risk', key: 'tar' },
   ];
   return defs.map(d => {
@@ -228,6 +231,15 @@ function scrollTo(anchorId: string) {
 }
 
 const saveError = ref('');
+const { showDialog, canLeave, cancelLeave, confirmLeave } = useLeaveConfirmation(() => studiesStore.dirty);
+const saveState = computed(() => studiesStore.saving ? 'saving' : studiesStore.dirty || !studiesStore.currentRowId ? 'unsaved' : 'saved');
+const saveLabel = computed(() => ({ saving: 'Saving…', saved: 'Saved', unsaved: 'Unsaved changes' })[saveState.value]);
+const timestamp = computed(() => {
+  if (!studiesStore.lastSavedAt) return undefined;
+  const date = new Date(studiesStore.lastSavedAt);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return 'Last saved ' + date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+});
 async function handleBack(): Promise<void> {
   // Only persist if the study already exists on the server or the user gave
   // it a name — an untitled, never-saved study shouldn't be created on Back.
@@ -239,7 +251,7 @@ async function handleBack(): Promise<void> {
       saveError.value = e instanceof Error ? e.message : String(e);
       return;
     }
-  }
+  } else if (!canLeave(() => studiesStore.closeEditor())) return;
   studiesStore.closeEditor();
 }
 </script>
@@ -301,6 +313,8 @@ async function handleBack(): Promise<void> {
 }
 
 .sidebar-nav__anchor {
+  height: auto;
+  min-height: 30px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   width: 100%;
   padding-inline: 24px 12px;
@@ -315,9 +329,8 @@ async function handleBack(): Promise<void> {
 }
 .sidebar-nav__anchor-label {
   flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.25;
 }
 .sidebar-nav__anchor-row {
   display: flex;
@@ -326,6 +339,8 @@ async function handleBack(): Promise<void> {
   min-height: 0;
 }
 .sidebar-nav__anchor-row .sidebar-nav__anchor {
+  height: auto;
+  min-height: 30px;
   flex: 1;
   min-width: 0;
   padding-right: 4px;

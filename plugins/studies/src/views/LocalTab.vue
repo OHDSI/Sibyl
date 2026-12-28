@@ -30,6 +30,7 @@
       :loading="loading"
       item-value="id"
     >
+      <template #item.type="{ item }">{{ item.type === 'Strategus' ? 'Study Builder' : item.type }}</template>
       <template #item.name="{ item }">
         <AtlasButton
           variant="ghost"

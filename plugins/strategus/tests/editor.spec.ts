@@ -79,7 +79,7 @@ describe('analysis modules', () => {
     setting().click();
     await nextTick();
     expect(store.cohortDiagnosticsSettings.runInclusionStatistics).toBe(!before);
-    root.querySelector<HTMLInputElement>('#sec-cohortDiagnostics h2 input')!.click();
+    root.querySelector<HTMLInputElement>('#sec-cohortDiagnostics [data-testid="cs-header"] input')!.click();
     await nextTick();
     expect(root.textContent).toContain('No modules enabled');
     store.toggleModule('CohortDiagnostics');
@@ -113,8 +113,8 @@ it('shows configured time-at-risk labels in order and a fallback when no windows
   store.timeAtRisk = [{ ...window, label: 'First month' }, { ...window, label: 'Follow-up' }];
   await render(OverviewPanel);
   const description = () => Array.from(root.querySelectorAll('.overview-tile'))
-    .find(tile => tile.querySelector('.overview-tile__title')?.textContent === 'Time-at-Risk')
-    ?.querySelector('.overview-tile__desc')?.textContent;
+    .find(tile => tile.querySelector('strong')?.textContent === 'Time-at-Risk')
+    ?.querySelector('.summary-description')?.textContent;
   expect(description()).toBe('First month, Follow-up');
   store.timeAtRisk = [];
   await nextTick();
@@ -211,15 +211,23 @@ describe('study sidebar', () => {
     await render(SidebarNav);
     const entries = root.querySelectorAll<HTMLButtonElement>('button.sidebar-item');
     entries[0].click();
-    expect(store.activePanel).toBe('study');
+    expect(store.activePanel).toBe('overview');
     entries[1].click();
+    expect(store.activePanel).toBe('study');
+    entries[2].click();
     expect(store.activePanel).toBe('modules');
     await nextTick();
-    expect(entries[1].getAttribute('aria-current')).toBe('page');
+    expect(entries[2].getAttribute('aria-current')).toBe('page');
     expect(button('.sidebar-actions', 'Save').disabled).toBe(true);
     button('.sidebar-nav', 'All Studies').click();
     await nextTick();
     expect(save).not.toHaveBeenCalled();
+    expect(studies.mode).toBe('editor');
+    await clickAction(dialog(), 'Stay');
+    expect(studies.mode).toBe('editor');
+    button('.sidebar-nav', 'All Studies').click();
+    await nextTick();
+    await clickAction(dialog(), 'Discard changes');
     expect(studies.mode).toBe('list');
   });
 });
@@ -529,6 +537,28 @@ it('reports unresolved cohorts, then exports the repaired study as a pinned revi
   expect(JSON.parse(localStorage.getItem('sibyl:study-revisions')!)[0]).toMatchObject({
     name:'Test study', revision: expect.stringMatching(/^[a-f0-9]{64}$/),
   });
+  await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:study'), { timeout: 3000 });
   clicked.mockRestore();
   localStorage.removeItem('sibyl:study-revisions');
+});
+
+it('explains comparison prerequisites and keeps the design sections expanded', async () => {
+  store.cohorts = [];
+  await render(StudyPanel);
+  const comparisons = root.querySelector('#sec-comparisons')!;
+  expect(comparisons.textContent).toContain('Add a Target and a Comparator cohort first.');
+  expect(comparisons.textContent).not.toContain('Add Comparison');
+  expect(root.querySelectorAll('.study-section')).toHaveLength(5);
+  expect(root.querySelector('.study-section [aria-expanded][data-testid="cs-header"]')).toBeNull();
+});
+
+it('renders the complete navigation label and updates save feedback while editing', async () => {
+  const studies = useStudiesStore(pinia);
+  studies.openNew();
+  await render(SidebarNav);
+  expect(root.textContent).toContain('Outcomes & negative controls');
+  expect(root.querySelector('[role=status]')?.textContent).toContain('Unsaved changes');
+  studies.saving = true;
+  await nextTick();
+  expect(root.querySelector('[role=status]')?.textContent).toContain('Saving');
 });

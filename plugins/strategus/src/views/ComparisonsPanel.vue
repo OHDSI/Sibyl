@@ -32,24 +32,15 @@
         @delete="removeComparison(idx)"
       />
     </div>
-    <div
-      v-else
-      class="empty-state-compact"
-    >
-      No comparisons yet.
+    <AtlasEmptyState v-else inline class="mb-2" title="No comparisons yet." :hint="canCompare ? 'Pair a target with a comparator.' : 'Add a Target and a Comparator cohort first.'">
+      <template #actions>
+        <AtlasButton v-if="canCompare" variant="secondary" size="sm" icon="mdi-plus" @click="openAddDialog">Add Comparison</AtlasButton>
+      </template>
+    </AtlasEmptyState>
+    <div v-if="store.comparisons.length" class="d-flex justify-end mb-2">
+      <AtlasButton variant="secondary" size="sm" icon="mdi-plus" @click="openAddDialog">Add Comparison</AtlasButton>
     </div>
 
-    <div class="d-flex justify-end">
-      <AtlasButton
-        variant="tonal"
-        tone="primary"
-        size="sm"
-        prepend-icon="mdi-plus"
-        @click="openAddDialog"
-      >
-        Add Comparison
-      </AtlasButton>
-    </div>
 
     <!-- Add/Edit Dialog -->
     <AtlasDialog
@@ -155,7 +146,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { AtlasDialog, AtlasButton, AtlasSelect, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
+import { AtlasEmptyState, AtlasDialog, AtlasButton, AtlasSelect, AtlasTextField, AtlasRow, AtlasCol } from '@ohdsi/atlas-ui';
 import { useStrategusStore } from '../store/useStrategusStore';
 import type { TciDefinition } from '../store/useStrategusStore';
 import TciCard from '../components/TciCard.vue';
@@ -173,6 +164,7 @@ const genderOptions = [
 
 const targetItems = computed(() => store.cohortsByRole('Target'));
 const comparatorItems = computed(() => store.cohortsByRole('Comparator'));
+const canCompare = computed(() => targetItems.value.length > 0 && comparatorItems.value.length > 0);
 const indicationItems = computed(() => [
   { title: 'None', value: null },
   ...store.cohortsByRole('Indication').map(c => ({ title: c.cohortName, value: c.cohortId })),
